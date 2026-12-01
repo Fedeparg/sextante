@@ -29,7 +29,7 @@ x-api-image: &api-image
 
 services:
   postgres:
-    image: postgres:17.11-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-sextante}
@@ -161,7 +161,7 @@ services:
   # Sextante's: that way neither the GDPR export/deletion nor the app backups mix it with
   # user data, and losing it compromises nothing (it holds aggregated metrics).
   analytics-db:
-    image: postgres:17.11-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: umami
