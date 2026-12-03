@@ -2,7 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 
 import type { PositionResponse } from '../positions/position.mapper.js';
 import { PositionsService } from '../positions/positions.service.js';
-import { PriceReadService, type FxRates, type PriceInfo } from '../prices/price-read.service.js';
+import { PriceReadService } from '../prices/price-read.service.js';
+import type { FxRates, PriceInfo } from '@sextante/core/portfolio/types';
 import { aggregatePortfolio, type PortfolioAggregate } from '@sextante/core/portfolio/aggregate';
 import { buildBreakdown, type BreakdownGroupBy, type BreakdownResult } from '@sextante/core/portfolio/breakdown';
 
@@ -13,16 +14,7 @@ const UNKNOWN_BROKER_LABEL = 'Sin bróker';
  * (`PositionList`): it is only computed with a price in the position's own currency;
  * conversion lives in the aggregate.
  */
-export interface PositionValuation {
-  id: string;
-  ticker: string;
-  name: string | null;
-  quantity: number;
-  avgPrice: number;
-  broker: string | null;
-  currency: string;
-  /** Derivative: Sextante does not track its price and it stays out of the aggregate. */
-  isDerivative: boolean;
+export type PositionValuation = Omit<PositionResponse, 'assetClass' | 'createdAt'> & {
   /** Cost (quantity · average price), in the position's currency. */
   invested: number;
   /** Latest market price in the position's currency, or null if it cannot be valued. */
@@ -41,7 +33,7 @@ export interface PositionValuation {
   priced: boolean;
   /** Why it was not valued, if applicable. */
   unpricedReason?: 'no_price' | 'currency_mismatch';
-}
+};
 
 /**
  * Prices (by ticker) and FX rates already read from the cache. The nightly capture reads them ONCE

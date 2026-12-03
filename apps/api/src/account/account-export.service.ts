@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 
-import type { SavedScenarioResponse } from '@sextante/core/contracts';
+import type { ConnectedApp, SavedScenarioResponse } from '@sextante/core/contracts';
 import type { HistoryPointDto } from '@sextante/core/portfolio/types';
 import type { SessionUser } from '../auth/auth.service.js';
 import { NotificationSettingsService } from '../notifications/notification-settings.service.js';
 import { OAuthGrantsService } from '../oauth/oauth-grants.service.js';
+import { toConnectedApp } from './connected-app.mapper.js';
 import { PortfolioSnapshotsService, HISTORY_MAX_DAYS } from '../portfolio/portfolio-snapshots.service.js';
 import type { IncomeEvent } from '@sextante/core/fiscal/income';
 import type { PendingNegative } from '@sextante/core/fiscal/savings-base';
@@ -15,14 +16,8 @@ import type { PositionLotResponse, PositionResponse } from '../positions/positio
 import { PositionsService } from '../positions/positions.service.js';
 import { SavedScenariosService } from '../scenarios/saved-scenarios.service.js';
 
-/** A connected OAuth/MCP application, as it appears in the GDPR export. */
-export type ConnectedAppExport = {
-  clientId: string;
-  clientName: string | null;
-  scopes: string[];
-  createdAt: string;
-  lastUsedAt: string | null;
-};
+/** A connected OAuth/MCP application, as it appears in the GDPR export (without the client URL). */
+export type ConnectedAppExport = Omit<ConnectedApp, 'clientUri'>;
 
 /**
  * GDPR export of the user's data (right of access/portability). Includes the account email,
@@ -91,13 +86,10 @@ export class AccountExportService {
       this.notifications.get(user.id),
       this.grants.listWithClients(user.id),
     ]);
-    const connectedApps: ConnectedAppExport[] = grants.map((g) => ({
-      clientId: g.clientId,
-      clientName: g.clientName,
-      scopes: g.scopes,
-      createdAt: g.createdAt.toISOString(),
-      lastUsedAt: g.lastUsedAt ? g.lastUsedAt.toISOString() : null,
-    }));
+    const connectedApps = grants.map((grant): ConnectedAppExport => {
+      const { clientId, clientName, scopes, createdAt, lastUsedAt } = toConnectedApp(grant);
+      return { clientId, clientName, scopes, createdAt, lastUsedAt };
+    });
     return {
       email: user.email,
       exportedAt: new Date().toISOString(),

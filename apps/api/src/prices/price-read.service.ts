@@ -13,28 +13,7 @@ import { instrumentPrices, instrumentSplits } from '../db/schema.js';
 import type { DatabaseOrTransaction } from '../positions/position-access.js';
 import { FX_CURRENCY_BY_SYMBOL, FX_QUOTE } from './fx-symbols.js';
 import { SYMBOL_RESOLVER, type SymbolResolver } from './symbol-resolver.js';
-
-/** Price of an instrument as the frontend consumes it (read from our DB). */
-export interface PriceInfo {
-  symbol: string;
-  close: number;
-  currency: string;
-  date: string;
-  /** Instant (ISO) of the fetch: the intraday refresh rewrites the day's row. */
-  fetchedAt: string;
-  /** Close before `date` (`null` for the first data point), for the day's change. */
-  previousClose: number | null;
-}
-
-/**
- * Exchange rates for the aggregated portfolio total. `rates[CCY]` = USD per unit of that
- * currency (USD = 1), so converting A→B is `amount * rates[A] / rates[B]`.
- */
-export interface FxRates {
-  rates: Record<string, number>;
-  /** Date (YYYY-MM-DD) of the most recent rate, or null if there are none. */
-  asOf: string | null;
-}
+import type { FxRates, PriceInfo } from '@sextante/core/portfolio/types';
 
 /**
  * READS from the price cache (`instrument_prices`, `instrument_splits`): latest close, FX rates

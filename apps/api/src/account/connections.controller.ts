@@ -5,6 +5,7 @@ import type { SessionUser } from '../auth/auth.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { OAuthGrantsService } from '../oauth/oauth-grants.service.js';
+import { toConnectedApp } from './connected-app.mapper.js';
 
 /**
  * Management of "Connected applications" (GDPR): list and revoke the OAuth/MCP clients the
@@ -21,14 +22,7 @@ export class ConnectionsController {
   @Get()
   async list(@CurrentUser() user: SessionUser): Promise<ConnectedApp[]> {
     const grants = await this.grants.listWithClients(user.id);
-    return grants.map((g) => ({
-      clientId: g.clientId,
-      clientName: g.clientName,
-      clientUri: g.clientUri,
-      scopes: g.scopes,
-      createdAt: g.createdAt.toISOString(),
-      lastUsedAt: g.lastUsedAt ? g.lastUsedAt.toISOString() : null,
-    }));
+    return grants.map(toConnectedApp);
   }
 
   /** Revokes a client's access: deletes the consent and all its tokens. */
