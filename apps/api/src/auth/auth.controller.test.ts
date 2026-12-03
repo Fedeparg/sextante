@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, i
 
 import type { Env } from '../config/env.js';
 import type { Database } from '../db/database.module.js';
-import { loginTokens, users } from '../db/schema.js';
+import { loginTokens, oauthAuthCodes, oauthGrants, oauthTokens, users } from '../db/schema.js';
 import { DevEmailService } from '../email/dev-email.service.js';
 import { createHttpApp } from '../http-app.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
@@ -501,6 +501,49 @@ describe('AuthController (HTTP)', () => {
       expect(cookieValue(sessionSetCookie(res) ?? 'x')).toBe('');
       expect((await me(laptop)).status).toBe(401);
       expect((await me(phone)).status).toBe(401);
+    });
+
+    it('POST /auth/sessions/revoke also disconnects every connected app, and only those of the user', async () => {
+      const jwt = await login('a@example.com');
+      const a = firstItem(await db.select({ id: users.id }).from(users)).id;
+      const b = await insertUser(db, 'b@example.com');
+      for (const userId of [a, b]) {
+        await db.insert(oauthGrants).values({ userId, clientId: 'claude', scopes: ['portfolio:read'] });
+        await db.insert(oauthTokens).values({
+          tokenHash: sha256(`${userId}-refresh`),
+          type: 'refresh',
+          userId,
+          clientId: 'claude',
+          scopes: ['portfolio:read'],
+          audience: `${APP_URL}/api/mcp`,
+          expiresAt: new Date(Date.now() + 3_600_000),
+        });
+        await db.insert(oauthAuthCodes).values({
+          codeHash: sha256(`${userId}-code`),
+          userId,
+          clientId: 'claude',
+          scopes: ['portfolio:read'],
+          codeChallenge: 'challenge',
+          redirectUri: 'https://claude.ai/callback',
+          expiresAt: new Date(Date.now() + 60_000),
+        });
+      }
+
+      expect((await postWithSession('sessions/revoke', jwt)).status).toBe(200);
+
+      for (const table of [oauthGrants, oauthTokens, oauthAuthCodes]) {
+        expect(await db.select({ userId: table.userId }).from(table)).toEqual([{ userId: b }]);
+      }
+    });
+
+    it('a plain logout keeps the connected apps (signing out of one browser must not disconnect them)', async () => {
+      const jwt = await login('a@example.com');
+      const userId = firstItem(await db.select({ id: users.id }).from(users)).id;
+      await db.insert(oauthGrants).values({ userId, clientId: 'claude', scopes: ['portfolio:read'] });
+
+      await postWithSession('logout', jwt);
+
+      expect(await db.select().from(oauthGrants)).toHaveLength(1);
     });
 
     it('POST /auth/sessions/revoke requires a session', async () => {

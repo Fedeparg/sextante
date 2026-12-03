@@ -66,7 +66,10 @@ export class AuthController {
     return { ok: true };
   }
 
-  /** Closes every open session of the user, on all their devices, including this one. */
+  /**
+   * Closes every open session of the user, on all their devices, including this one, and
+   * disconnects every connected app (OAuth/MCP), which would otherwise outlive a compromise.
+   */
   @Post('sessions/revoke')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
@@ -74,7 +77,7 @@ export class AuthController {
     @CurrentUser() user: SessionUser,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ ok: true }> {
-    await this.sessions.revokeAll(user.id);
+    await this.sessions.revokeAllIncludingApps(user.id);
     res.clearCookie(SESSION_COOKIE, { ...this.cookieOptions(), maxAge: undefined });
     return { ok: true };
   }

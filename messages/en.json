@@ -1885,7 +1885,7 @@
     },
     "sessions": {
       "title": "Open sessions",
-      "description": "Sign out on every device where you have signed in, including this one. Use it if you signed in on someone else's computer or think someone may be using your account.",
+      "description": "Sign out on every device where you have signed in, including this one, and disconnect every connected app (for example, AI assistants over MCP), which will have to ask for access again. Use it if you signed in on someone else's computer or think someone may be using your account.",
       "button": "Sign out everywhere",
       "revoking": "Signing out…",
       "error": "Couldn't sign out your sessions. Please try again."

@@ -4,8 +4,8 @@ import { eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 
 import { SESSION_COOKIE, type SessionUser } from '@sextante/core/contracts';
-import { DRIZZLE, type Database } from '../db/database.module.js';
-import { users } from '../db/schema.js';
+import { DRIZZLE, type Database, type DatabaseOrTransaction } from '../db/database.module.js';
+import { oauthAuthCodes, oauthGrants, oauthTokens, users } from '../db/schema.js';
 
 /**
  * Session JWT payload. `ver` is the user's session version when it was signed: if the DB one has
@@ -67,7 +67,27 @@ export class SessionService {
    * issued (on this or any other device) stop being valid.
    */
   async revokeAll(userId: string): Promise<void> {
-    await this.db
+    await this.bumpSessionVersion(this.db, userId);
+  }
+
+  /**
+   * "Sign out everywhere": closes every browser session AND disconnects every connected app
+   * (OAuth/MCP consents, access and refresh tokens, pending codes), all in one transaction. It is
+   * the button a user presses when they suspect a compromise, and an app connected by whoever got
+   * in would otherwise keep full access through its refresh token. A plain logout does not do
+   * this: signing out of one browser must not disconnect the user's AI clients.
+   */
+  async revokeAllIncludingApps(userId: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await this.bumpSessionVersion(tx, userId);
+      await tx.delete(oauthTokens).where(eq(oauthTokens.userId, userId));
+      await tx.delete(oauthAuthCodes).where(eq(oauthAuthCodes.userId, userId));
+      await tx.delete(oauthGrants).where(eq(oauthGrants.userId, userId));
+    });
+  }
+
+  private async bumpSessionVersion(db: DatabaseOrTransaction, userId: string): Promise<void> {
+    await db
       .update(users)
       .set({ sessionVersion: sql`${users.sessionVersion} + 1`, updatedAt: new Date() })
       .where(eq(users.id, userId));

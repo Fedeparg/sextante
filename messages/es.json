@@ -1885,7 +1885,7 @@
     },
     "sessions": {
       "title": "Sesiones abiertas",
-      "description": "Cierra la sesión en todos los dispositivos donde hayas entrado, este incluido. Úsalo si has iniciado sesión en un equipo ajeno o crees que alguien puede estar usando tu cuenta.",
+      "description": "Cierra la sesión en todos los dispositivos donde hayas entrado, este incluido, y desconecta todas las aplicaciones conectadas (por ejemplo, asistentes de IA por MCP), que tendrán que volver a pedir acceso. Úsalo si has iniciado sesión en un equipo ajeno o crees que alguien puede estar usando tu cuenta.",
       "button": "Cerrar todas las sesiones",
       "revoking": "Cerrando sesiones…",
       "error": "No se pudieron cerrar las sesiones. Inténtalo de nuevo."
