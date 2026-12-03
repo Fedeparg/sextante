@@ -17,7 +17,11 @@ function service(): ResendEmailService {
   const email = new ResendEmailService(config);
   // The Resend SDK answers API failures as `{ error }` rather than throwing.
   const resend = (email as unknown as { resend: { emails: { send: unknown } } }).resend;
-  resend.emails.send = vi.fn().mockResolvedValue({ data: null, error: { message: 'rate limited' } });
+  // A validation error whose free-text message echoes the recipient, as Resend's can.
+  resend.emails.send = vi.fn().mockResolvedValue({
+    data: null,
+    error: { name: 'validation_error', statusCode: 422, message: `Invalid \`to\` field: ${RECIPIENT}` },
+  });
   return email;
 }
 
@@ -49,7 +53,7 @@ describe('ResendEmailService', () => {
 
     expect(logged).toHaveBeenCalledTimes(2);
     for (const [message] of logged.mock.calls) {
-      expect(String(message)).toContain('rate limited');
+      expect(String(message)).toContain('validation_error (422)');
       expect(String(message)).not.toContain(RECIPIENT);
     }
   });
