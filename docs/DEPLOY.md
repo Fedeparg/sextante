@@ -362,11 +362,18 @@ too.
     keep working.
   - `POSTGRES_PASSWORD` and `ANALYTICS_DB_PASSWORD` (generate with `openssl rand -hex 24`:
     base64 can contain `/`, which breaks the `DATABASE_URL` the services build from it):
-    the Postgres image only reads them when it first creates the volume, so change the role's password in the database
-    **first**, then the secret, then deploy:
-    `docker compose -f docker-compose.prod.yml exec postgres psql -U sextante -d sextante -c "ALTER ROLE sextante PASSWORD '<new>'"`
-    (and in `analytics-db` with `-U umami -d umami` and `ALTER ROLE umami`). Between the two steps the API cannot
-    reconnect, so do it in one sitting.
+    the Postgres image only reads them when it first creates the volume, so change the
+    role's password in the database **first**, then the secret, then deploy. Open psql interactively and use `\password`,
+    which prompts for the new password and sends it already hashed (so it never appears
+    on a command line, in shell history or in `ps`):
+    ```bash
+    docker compose -f docker-compose.prod.yml exec postgres psql -U sextante -d sextante
+    # sextante=# \password sextante
+    docker compose -f docker-compose.prod.yml exec analytics-db psql -U umami -d umami
+    # umami=# \password umami
+    ```
+    Between changing it in the database and deploying, the API cannot reconnect, so do it
+    in one sitting.
   - `BACKUP_GPG_PASSPHRASE`: only backups taken after the change use the new one. **Keep
     the old passphrase** (in your password manager) until every backup encrypted with it
     has rotated out (`BACKUP_RETENTION_DAYS`, 7 by default), or you cannot restore them.
