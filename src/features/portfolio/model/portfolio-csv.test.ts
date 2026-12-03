@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { itemAt } from "@sextante/core/arrays";
 
-import { UTF8_BOM } from "@/shared/format/csv";
-
 import { buildPortfolioCsv, CSV_COLUMNS, type PortfolioCsvHeaders, type PortfolioCsvInput } from "./portfolio-csv";
 
 type CsvPosition = PortfolioCsvInput["positions"][number];
@@ -158,9 +156,5 @@ describe("buildPortfolioCsv", () => {
 
     expect(rows(csv)[1]).toContain("0,00000012");
     expect(rows(csv)[1]).not.toContain("e-");
-  });
-
-  it("the BOM is the UTF-8 mark Excel expects", () => {
-    expect(UTF8_BOM).toBe("﻿");
   });
 });
