@@ -9,6 +9,3 @@ export const DEFAULT_LOCALE: Locale = "es";
 export function asLocale(value: string): Locale {
   return isOneOf(LOCALES, value) ? value : DEFAULT_LOCALE;
 }
-
-/** A string translated into the supported locales. */
-export type Localized = Record<Locale, string>;

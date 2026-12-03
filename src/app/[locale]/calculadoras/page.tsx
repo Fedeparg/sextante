@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CALCULATORS, getUsedCategories } from "@/features/calculators/registry";
-import { CATEGORIES } from "@/features/calculators/types";
-import { asLocale } from "@/i18n/types";
+import { CATEGORY_LABEL_KEYS } from "@/features/calculators/types";
 import { buildMetadata } from "@/shared/seo/seo";
 import Selector, { type SelectorItem } from "@/features/calculators/components/Selector";
 import RouteMessages from "@/i18n/RouteMessages";
@@ -24,7 +23,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CalculatorsIndex({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const l = asLocale(locale);
   const t = await getTranslations("selector");
   const tCatalog = await getTranslations("catalog");
 
@@ -40,7 +38,8 @@ export default async function CalculatorsIndex({ params }: Props) {
     };
   });
 
-  const categories = getUsedCategories().map((id) => ({ id, label: CATEGORIES[id][l] }));
+  const tRoot = await getTranslations();
+  const categories = getUsedCategories().map((id) => ({ id, label: tRoot(CATEGORY_LABEL_KEYS[id]) }));
 
   return (
     <RouteMessages route="calculadoras">

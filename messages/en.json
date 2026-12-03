@@ -88,7 +88,16 @@
     "allCategories": "All",
     "noResults": "No calculators match your search.",
     "open": "Open",
-    "resultsCount": "{count, plural, =0 {No results} =1 {1 calculator} other {# calculators}}"
+    "resultsCount": "{count, plural, =0 {No results} =1 {1 calculator} other {# calculators}}",
+    "categories": {
+      "inversion": "Investing & compound interest",
+      "fire": "FIRE & planning",
+      "hipoteca": "Mortgage & housing",
+      "ahorro": "Savings & deposits",
+      "fiscalidad": "Taxes (Spain)",
+      "deuda": "Debt",
+      "herramientas": "Tools"
+    }
   },
   "catalog": {
     "interes-compuesto": {

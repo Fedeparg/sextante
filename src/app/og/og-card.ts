@@ -5,7 +5,7 @@ import { createTranslator } from "next-intl";
 import en from "../../../messages/en.json";
 import es from "../../../messages/es.json";
 import { CALCULATORS, isCalculatorSlug } from "@/features/calculators/registry";
-import { CATEGORIES } from "@/features/calculators/types";
+import { CATEGORY_LABEL_KEYS } from "@/features/calculators/types";
 import { getArticle, getLegalDoc } from "@/features/wiki/content";
 import { asLocale, type Locale } from "@/i18n/types";
 import { isOneOf } from "@/shared/is-one-of";
@@ -49,7 +49,7 @@ export async function resolveOgCard(params: URLSearchParams): Promise<ResolvedOg
     const category = CALCULATORS.find((c) => c.slug === calc)?.category;
     return {
       title: t(`calc.${calc}.title`),
-      subtitle: category ? CATEGORIES[category][locale] : null,
+      subtitle: category ? t(CATEGORY_LABEL_KEYS[category]) : null,
       locale,
     };
   }
