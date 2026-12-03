@@ -155,7 +155,7 @@ export class AuthService {
     const [user] = await this.db.select().from(users).where(eq(users.email, email));
     if (!user) {
       // Should never happen (we have just ensured it exists).
-      this.logger.error(`User not found after upsert: ${email}`);
+      this.logger.error('User not found after upsert');
       throw new UnauthorizedException();
     }
     return user;

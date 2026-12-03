@@ -45,7 +45,8 @@ export class ResendEmailService implements EmailService {
     });
 
     if (error) {
-      this.logger.error(`Error sending magic link to ${to}: ${error.message}`);
+      // The recipient stays out of the log (personal data); Resend's own log has the details.
+      this.logger.error(`Error sending magic link: ${error.message}`);
       throw new Error('Could not send the email');
     }
   }
@@ -67,7 +68,7 @@ export class ResendEmailService implements EmailService {
     });
 
     if (error) {
-      this.logger.error(`Error sending milestone notice to ${to}: ${error.message}`);
+      this.logger.error(`Error sending milestone notice: ${error.message}`);
       throw new Error('Could not send the email');
     }
   }
