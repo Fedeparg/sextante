@@ -68,7 +68,7 @@ export function registerWriteTools(runner: ToolRunner, deps: WriteToolDeps): voi
         'Updates the given fields of an existing position (by id). Only the fields sent are ' +
         'changed. Requires write permission.',
       inputSchema: {
-        id: z.string().min(1).describe('Id of the position to edit.'),
+        id: z.uuid().describe('Id of the position to edit.'),
         ...updatePositionSchema.shape,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
@@ -88,7 +88,7 @@ export function registerWriteTools(runner: ToolRunner, deps: WriteToolDeps): voi
         "quantity and price. The currency must match the position's. Requires write " +
         'permission.',
       inputSchema: {
-        id: z.string().min(1).describe('Id of the existing position.'),
+        id: z.uuid().describe('Id of the existing position.'),
         ...combinePositionSchema.shape,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
@@ -105,7 +105,7 @@ export function registerWriteTools(runner: ToolRunner, deps: WriteToolDeps): voi
       title: 'Delete a position',
       description: 'Deletes a position from the portfolio (by id). This cannot be undone. Requires write permission.',
       inputSchema: {
-        id: z.string().min(1).describe('Id of the position to delete.'),
+        id: z.uuid().describe('Id of the position to delete.'),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
@@ -127,7 +127,7 @@ export function registerWriteTools(runner: ToolRunner, deps: WriteToolDeps): voi
         'what builds the history. A sell larger than the holding is rejected. Requires write ' +
         'permission.',
       inputSchema: {
-        positionId: z.string().min(1).describe('Id of the position.'),
+        positionId: z.uuid().describe('Id of the position.'),
         ...createPositionLotSchema.shape,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
@@ -148,8 +148,8 @@ export function registerWriteTools(runner: ToolRunner, deps: WriteToolDeps): voi
         'the way to record a sell (for that, `add_position_lot` with kind "sell"). Requires ' +
         'write permission.',
       inputSchema: {
-        positionId: z.string().min(1).describe('Id of the position.'),
-        lotId: z.string().min(1).describe('Id of the lot to delete.'),
+        positionId: z.uuid().describe('Id of the position.'),
+        lotId: z.uuid().describe('Id of the lot to delete.'),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
@@ -202,7 +202,7 @@ export function registerWriteTools(runner: ToolRunner, deps: WriteToolDeps): voi
       title: 'Delete a payment',
       description: 'Deletes a payment (by id). This cannot be undone. Requires write permission.',
       inputSchema: {
-        id: z.string().min(1).describe('Id of the payment to delete.'),
+        id: z.uuid().describe('Id of the payment to delete.'),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },

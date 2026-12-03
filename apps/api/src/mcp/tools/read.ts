@@ -69,7 +69,7 @@ export function registerReadTools(runner: ToolRunner, deps: ReadToolDeps): void 
         "Returns a position by its id, with its market value and P&L in the position's " +
         'currency. Get the id from `list_positions` or `get_portfolio_valuation`. Read-only.',
       inputSchema: {
-        id: z.string().min(1).describe('Id of the position.'),
+        id: z.uuid().describe('Id of the position.'),
       },
     },
     async ({ id }) => {
@@ -141,7 +141,7 @@ export function registerReadTools(runner: ToolRunner, deps: ReadToolDeps): void 
         'DERIVED from these lots (moving average cost). Get the id from `list_positions`. ' +
         'Read-only.',
       inputSchema: {
-        positionId: z.string().min(1).describe('Id of the position.'),
+        positionId: z.uuid().describe('Id of the position.'),
       },
     },
     async ({ positionId }) => {
