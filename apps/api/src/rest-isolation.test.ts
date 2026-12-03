@@ -1,9 +1,7 @@
 import { JwtService } from '@nestjs/jwt';
-import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { firstItem } from '@sextante/core/arrays';
 import { SESSION_COOKIE } from '@sextante/core/contracts';
-import cookieParser from 'cookie-parser';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
@@ -18,6 +16,7 @@ import {
   savedScenarios,
   savingsPendingBalances,
 } from './db/schema.js';
+import { createHttpApp } from './http-app.js';
 import { createTestDb, insertUser, resetDb } from '../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../test/startup-jobs.js';
 
@@ -155,13 +154,9 @@ describe('REST authorization (HTTP)', () => {
 
     ({ db, close: closeDb } = createTestDb());
     disableStartupBackfill();
-    app = await NestFactory.create<NestExpressApplication>(await loadAppModule(), {
-      abortOnError: false,
-      logger: false,
-    });
+    // The production middleware stack (same-origin check, JSON-only body parser), without MCP.
+    app = await createHttpApp(await loadAppModule(), { abortOnError: false, logger: false });
     app.set('trust proxy', 1);
-    app.use(cookieParser());
-    app.setGlobalPrefix('api');
     await app.listen(0, '127.0.0.1');
     api = `${await app.getUrl()}/api`;
     await waitForStartupJobs(app);
@@ -232,6 +227,8 @@ describe('REST authorization (HTTP)', () => {
   /** Routes that are public on purpose: login, health, donations and the unsubscribe link. */
   const PUBLIC_ROUTES = [
     'POST /auth/request',
+    // Magic-link preview: authorised by the link token in the body, like verify; it never redeems it.
+    'POST /auth/link',
     'POST /auth/verify',
     'POST /auth/logout',
     'GET /health',
