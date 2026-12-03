@@ -15,6 +15,7 @@ import {
 import { PRICE_PROVIDER, type PriceProvider } from './price-provider.interface.js';
 import { normalizeQuery, type SymbolResolver } from './symbol-resolver.js';
 import { fetchJson, sleep } from '../common/http.js';
+import { logSafe } from '../common/log-safe.js';
 
 /** OpenFIGI v3 endpoint (v2 EOL 2026-07-01). POST with a JSON body. */
 const OPENFIGI_MAPPING_URL = 'https://api.openfigi.com/v3/mapping';
@@ -272,7 +273,7 @@ export class OpenFigiSymbolResolver implements SymbolResolver {
         return symbol;
       }
       // Matches without a quote: coverage gap or 429. Not cached; retried.
-      this.logger.warn(`OpenFIGI ${query}: ${outcome.listings.length} listings, none has a quote`);
+      this.logger.warn(`OpenFIGI ${logSafe(query)}: ${outcome.listings.length} listings, none has a quote`);
       return null;
     }
 
@@ -327,7 +328,7 @@ export class OpenFigiSymbolResolver implements SymbolResolver {
       body: JSON.stringify([{ idType: 'ID_ISIN', idValue: isin }]),
     });
     if (!result.ok) {
-      this.logger.warn(`OpenFIGI ${isin}: ${result.error}`);
+      this.logger.warn(`OpenFIGI ${logSafe(isin)}: ${result.error}`);
       return { kind: 'error' };
     }
     const body = result.body as OpenFigiResultItem[];
