@@ -38,7 +38,8 @@ import { randomToken, sha256Hex } from '../common/crypto.js';
  * `_local/mcp-integracion.md`.
  *
  * Security invariants we own (the SDK does not cover them):
- *  - Codes and tokens are only stored hashed (SHA-256), never in plain text.
+ *  - Authorization codes and access/refresh tokens are only stored hashed (SHA-256), never in
+ *    plain text. (DCR client secrets are the exception, see `OAuthClientsStore.registerClient`.)
  *  - Atomic single-use codes (`UPDATE … WHERE consumedAt IS NULL … RETURNING`).
  *  - Audience binding (RFC 8707): the token is issued and VERIFIED against the canonical URI
  *    `…/api/mcp`; a token for another resource is rejected.

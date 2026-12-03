@@ -265,6 +265,17 @@ describe('mountMcp (HTTP)', () => {
     });
   });
 
+  it('POST /register refuses oversized client metadata with 400 invalid_client_metadata', async () => {
+    const res = await fetch(`${origin}/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_name: 'x'.repeat(500), redirect_uris: ['https://a.example/cb'] }),
+    });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'invalid_client_metadata' });
+  });
+
   describe('OAuth /authorize errors (no open redirect)', () => {
     const PHISH = 'https://phish.example/landing';
     const CHALLENGE = createHash('sha256').update('verifier').digest('base64url');
