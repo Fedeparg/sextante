@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 
 import { DRIZZLE, type Database } from '../db/database.module.js';
-import { oauthClients, oauthGrants, oauthTokens } from '../db/schema.js';
+import { oauthAuthCodes, oauthClients, oauthGrants, oauthTokens } from '../db/schema.js';
 
 /** A consent with its client's readable data. */
 export interface GrantWithClient {
@@ -73,8 +73,10 @@ export class OAuthGrantsService {
   }
 
   /**
-   * Revokes a client's access for a user: deletes the consent and all its tokens (access and
-   * refresh). Used by "Connected apps" (Phase D) and on refresh-token reuse. Scoping by `userId`
+   * Revokes a client's access for a user: deletes the consent, all its tokens (access and
+   * refresh) and its pending authorization codes. Without the codes, one issued just before
+   * "Disconnect" (they live 60 s) could still be exchanged for fresh tokens afterwards. Used by
+   * "Connected apps", on refresh-token reuse and on authorization-code replay. Scoping by `userId`
    * prevents revoking someone else's.
    */
   async revoke(userId: string, clientId: string): Promise<void> {
@@ -82,6 +84,9 @@ export class OAuthGrantsService {
     // other way round), and the connected apps screen would lie.
     await this.db.transaction(async (inner) => {
       await inner.delete(oauthTokens).where(and(eq(oauthTokens.userId, userId), eq(oauthTokens.clientId, clientId)));
+      await inner
+        .delete(oauthAuthCodes)
+        .where(and(eq(oauthAuthCodes.userId, userId), eq(oauthAuthCodes.clientId, clientId)));
       await inner.delete(oauthGrants).where(and(eq(oauthGrants.userId, userId), eq(oauthGrants.clientId, clientId)));
     });
   }

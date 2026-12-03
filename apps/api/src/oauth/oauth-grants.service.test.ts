@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { firstItem, itemAt } from '@sextante/core/arrays';
 
 import type { Database } from '../db/database.module.js';
-import { oauthClients, oauthGrants, oauthTokens } from '../db/schema.js';
+import { oauthAuthCodes, oauthClients, oauthGrants, oauthTokens } from '../db/schema.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { OAuthGrantsService } from './oauth-grants.service.js';
 
@@ -138,6 +138,38 @@ describe('OAuthGrantsService (Postgres integration)', () => {
 
       expect(await service.hasConsent(userId, 'c1', ['portfolio:read'])).toBe(false);
       expect(await db.select().from(oauthTokens).where(eq(oauthTokens.userId, userId))).toEqual([]);
+    });
+
+    it('also deletes the pending authorization codes of that client, and only those', async () => {
+      const userA = await insertUser(db, 'a@example.com');
+      const userB = await insertUser(db, 'b@example.com');
+      const insertCode = async (userId: string, clientId: string): Promise<void> => {
+        await db.insert(oauthAuthCodes).values({
+          codeHash: randomHash(),
+          userId,
+          clientId,
+          scopes: ['portfolio:read'],
+          codeChallenge: 'challenge',
+          redirectUri: 'https://client.example/cb',
+          expiresAt: new Date(Date.now() + 60_000),
+        });
+      };
+      await insertCode(userA, 'c1');
+      await insertCode(userA, 'c2');
+      await insertCode(userB, 'c1');
+
+      await service.revoke(userA, 'c1');
+
+      const left = await db
+        .select({ userId: oauthAuthCodes.userId, clientId: oauthAuthCodes.clientId })
+        .from(oauthAuthCodes);
+      expect(left).toHaveLength(2);
+      expect(left).toEqual(
+        expect.arrayContaining([
+          { userId: userA, clientId: 'c2' },
+          { userId: userB, clientId: 'c1' },
+        ]),
+      );
     });
 
     it('does not touch the consents or tokens of another client of the same user', async () => {
