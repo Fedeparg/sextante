@@ -6,11 +6,10 @@ import { computeRetirement } from "@sextante/core/calculators/ahorro-jubilacion"
 import { useFormat } from "@/shared/format/use-format";
 import Stat from "@/shared/ui/Stat";
 import Notice from "@/shared/ui/Notice";
-import TimeSeriesChart from "@/shared/charts/TimeSeriesChart";
-import BreakdownDonut from "@/shared/charts/BreakdownDonut";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
 import { useBoundNumberField } from "./CalculatorState";
 import NumField from "./NumField";
+import GrowthCharts from "./GrowthCharts";
 import { useInputs } from "./use-inputs";
 import StatGrid from "@/shared/ui/StatGrid";
 
@@ -65,27 +64,11 @@ export default function RetirementCalculator() {
             <Stat label={t("yearsToRetirement")} value={formatNumber(result.yearsToRetirement)} />
           </StatGrid>
 
-          <TimeSeriesChart
-            title={t("chartTitle")}
-            data={result.series}
-            xKey="year"
-            stack={[
-              { key: "contributed", name: t("seriesContributed"), color: "var(--brand)" },
-              { key: "interest", name: t("seriesInterest"), color: "var(--accent)" },
-            ]}
+          <GrowthCharts
+            series={result.series}
+            totals={{ contributed: result.totalContributed, interest: result.totalInterest }}
+            names={{ contributed: t("seriesContributed"), interest: t("seriesInterest") }}
             lines={[{ key: "realValue", name: t("seriesReal"), color: "var(--muted)" }]}
-            valueKey="value"
-            contributedKey="contributed"
-            interestKey="interest"
-          />
-
-          <BreakdownDonut
-            title={t("donutTitle")}
-            centerLabel={t("donutCenter")}
-            data={[
-              { name: t("seriesContributed"), value: result.totalContributed, color: "var(--brand)" },
-              { name: t("seriesInterest"), value: result.totalInterest, color: "var(--accent)" },
-            ]}
           />
         </>
       }

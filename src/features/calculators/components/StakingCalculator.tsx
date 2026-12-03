@@ -7,11 +7,10 @@ import { computeStaking } from "@sextante/core/calculators/staking";
 import { useFormat } from "@/shared/format/use-format";
 import Stat from "@/shared/ui/Stat";
 import Notice from "@/shared/ui/Notice";
-import TimeSeriesChart from "@/shared/charts/TimeSeriesChart";
-import BreakdownDonut from "@/shared/charts/BreakdownDonut";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
 import { useBoundNumberField } from "./CalculatorState";
 import NumField from "./NumField";
+import GrowthCharts from "./GrowthCharts";
 import { useInputs } from "./use-inputs";
 import StatGrid from "@/shared/ui/StatGrid";
 
@@ -48,26 +47,10 @@ export default function StakingCalculator() {
             <Stat label={t("netRewards")} value={formatEUR(result.netRewards)} />
           </StatGrid>
 
-          <TimeSeriesChart
-            title={t("chartTitle")}
-            data={result.series}
-            xKey="year"
-            stack={[
-              { key: "contributed", name: t("seriesPrincipal"), color: "var(--brand)" },
-              { key: "interest", name: t("seriesRewards"), color: "var(--accent)" },
-            ]}
-            valueKey="value"
-            contributedKey="contributed"
-            interestKey="interest"
-          />
-
-          <BreakdownDonut
-            title={t("donutTitle")}
-            centerLabel={t("donutCenter")}
-            data={[
-              { name: t("seriesPrincipal"), value: inputs.principal, color: "var(--brand)" },
-              { name: t("seriesRewards"), value: result.rewards, color: "var(--accent)" },
-            ]}
+          <GrowthCharts
+            series={result.series}
+            totals={{ contributed: inputs.principal, interest: result.rewards }}
+            names={{ contributed: t("seriesPrincipal"), interest: t("seriesRewards") }}
           />
         </>
       }

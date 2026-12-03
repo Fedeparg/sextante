@@ -8,18 +8,16 @@ import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/shared/format/use-format";
 import SelectField from "@/shared/ui/SelectField";
 import Stat from "@/shared/ui/Stat";
-import TimeSeriesChart from "@/shared/charts/TimeSeriesChart";
-import BreakdownDonut from "@/shared/charts/BreakdownDonut";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
 import { useBoundNumberField, useBoundOptionField } from "./CalculatorState";
 import NumField from "./NumField";
+import GrowthCharts from "./GrowthCharts";
 import { useInputs } from "./use-inputs";
 
 export default function FireCalculator() {
   const t = useTranslations("calc.independencia-financiera");
   const { formatEUR } = useFormat();
   const tf = useTranslations("frequency");
-  const tc = useTranslations("chart");
 
   const annualExpenses = useBoundNumberField("annualExpenses", 24000);
   const currentSavings = useBoundNumberField("currentSavings", 20000);
@@ -78,30 +76,11 @@ export default function FireCalculator() {
             <Stat label={t("yearsToFire")} value={yearsLabel} />
           </div>
 
-          <TimeSeriesChart
-            title={t("chartTitle")}
-            data={result.series}
-            xKey="year"
-            stack={[
-              { key: "contributed", name: tc("contributed"), color: "var(--brand)" },
-              { key: "interest", name: tc("interest"), color: "var(--accent)" },
-            ]}
+          <GrowthCharts
+            series={result.series}
+            totals={firePoint ?? null}
             lines={[{ key: "target", name: t("seriesTarget"), color: "var(--muted)" }]}
-            valueKey="value"
-            contributedKey="contributed"
-            interestKey="interest"
           />
-
-          {firePoint && (
-            <BreakdownDonut
-              title={t("donutTitle")}
-              centerLabel={t("donutCenter")}
-              data={[
-                { name: tc("contributed"), value: firePoint.contributed, color: "var(--brand)" },
-                { name: tc("interest"), value: firePoint.interest, color: "var(--accent)" },
-              ]}
-            />
-          )}
 
           <p className="text-sm text-muted">
             <Link
