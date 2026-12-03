@@ -112,16 +112,18 @@ describe.each([
 
 /**
  * Independent oracle for the wealth and gift tax scales: the cumulative "cuota íntegra" column
- * published with each scale in the law (BOE). The scale objects above are only checked against
- * themselves; these figures are typed from the official tables, not computed by the code. The
- * official column is rounded to cents, so the comparison allows one cent.
+ * published with each scale in the law. The scale objects above are only checked against
+ * themselves; these figures are typed from the consolidated BOE texts (BOE-A-1991-14392 art. 30,
+ * BOE-A-1987-28141 art. 21.2, checked on 2026-12-03), not computed by the code. The official
+ * column is rounded to cents (71,362.33 and 183,670.29 are a fraction of a cent below the exact
+ * sums), so the comparison allows one cent.
  */
 describe("state scales match the official cumulative tax column", () => {
   const withinOneCent = (base: number, scale: readonly Bracket[], official: number): void => {
     expect(Math.abs(applyProgressiveBrackets(base, scale) - official), `base ${base}`).toBeLessThanOrEqual(0.01);
   };
 
-  // Ley 19/1991, art. 30.1 (Impuesto sobre el Patrimonio), top rate 3.5% since Ley 11/2021.
+  // Ley 19/1991, art. 30.2 (Impuesto sobre el Patrimonio), top rate 3.5% since Ley 11/2020 (from 2021).
   it.each([
     [167129.45, 334.26],
     [334252.88, 835.63],
@@ -173,9 +175,11 @@ describe("tax review reminder", () => {
     expect(Number(FISCAL_REVIEW_BY.slice(0, 4))).toBe(FISCAL_YEAR + 1);
 
     if (todayUtc() >= FISCAL_REVIEW_BY) {
-      console.warn(
+      // Written to stderr directly: Vitest swallows `console.*` of passing tests, and a GitHub
+      // Actions workflow command must start at column 0 of the log line.
+      process.stderr.write(
         `::warning title=Tax figures overdue for review::Since ${FISCAL_REVIEW_BY} the ${FISCAL_YEAR} ` +
-          "figures (scales, allowances, withholdings) must be reviewed: see FISCAL_REVIEW_BY in packages/core/src/fiscal/brackets.ts",
+          "figures (scales, allowances, withholdings) must be reviewed: see FISCAL_REVIEW_BY in packages/core/src/fiscal/brackets.ts\n",
       );
     }
   });
