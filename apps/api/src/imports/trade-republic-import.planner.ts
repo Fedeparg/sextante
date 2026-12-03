@@ -24,11 +24,10 @@ import {
   TRADE_REPUBLIC_BROKER,
   type InstrumentGroup,
 } from './trade-republic-import.model.js';
+import { findImportedIds } from './imported-ids.js';
 
 /** Cap on distinct ISINs: a real export has dozens; prevents a huge `IN (...)` from a malicious file. */
 const MAX_INSTRUMENTS = 2_000;
-/** In batches: a large export must not produce an IN with thousands of parameters. */
-const ID_BATCH_SIZE = 500;
 
 /** The file's instruments, already split into new/duplicate, with their Trade Republic position if any. */
 export type LoadedInstruments = {
@@ -119,7 +118,7 @@ export class TradeRepublicImportPlanner {
       });
     }
 
-    const known = await this.findImportedIds(userId, trades);
+    const known = await findImportedIds(this.db, positionLots, userId, trades.map(externalIdOf));
     const groups = new Map<string, InstrumentGroup>();
     for (const trade of trades) {
       const group = groups.get(trade.isin) ?? {
@@ -137,20 +136,6 @@ export class TradeRepublicImportPlanner {
       groups.set(trade.isin, group);
     }
     return [...groups.values()];
-  }
-
-  /** `external_id`s of the file's trades that the user has already imported. */
-  private async findImportedIds(userId: string, trades: readonly ImportedTrade[]): Promise<Set<string>> {
-    const known = new Set<string>();
-    const ids = trades.map(externalIdOf);
-    for (let i = 0; i < ids.length; i += ID_BATCH_SIZE) {
-      const rows = await this.db
-        .select({ externalId: positionLots.externalId })
-        .from(positionLots)
-        .where(and(eq(positionLots.userId, userId), inArray(positionLots.externalId, ids.slice(i, i + ID_BATCH_SIZE))));
-      for (const row of rows) if (row.externalId) known.add(row.externalId);
-    }
-    return known;
   }
 
   private async findExistingPositions(
