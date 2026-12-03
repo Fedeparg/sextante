@@ -677,6 +677,16 @@ describe('AuthController (HTTP)', () => {
       },
     );
 
+    it('rejects a cross-site request before parsing its body (403, not a JSON parse error)', async () => {
+      const res = await fetch(`${baseUrl}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
+        body: '{not json',
+      });
+
+      expect(res.status).toBe(403);
+    });
+
     it('accepts Sec-Fetch-Site: same-origin', async () => {
       const token = await requestToken('a@example.com');
 

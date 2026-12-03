@@ -29,11 +29,12 @@ export type HttpAppOptions = Omit<NestApplicationOptions, 'bodyParser'> & {
  * routes later, on `listen()`):
  *  1. `cookieParser`, which the OAuth `/authorize` needs.
  *  2. The OAuth/MCP routes, which parse their own bodies (`/token` is form-encoded by spec).
- *  3. A JSON-only body parser for the Nest controllers. Nest's default would also parse
+ *  3. The same-origin check for every state-changing `/api` request, BEFORE any body parsing:
+ *     a cross-site request is rejected without reading its body.
+ *  4. A JSON-only body parser for the Nest controllers. Nest's default would also parse
  *     `application/x-www-form-urlencoded`, which an HTML form on another site can send without a
  *     CORS preflight; JSON cannot be sent that way, so every endpoint with a body schema now
  *     rejects a form post with a 400.
- *  4. The same-origin check for every state-changing `/api` request.
  */
 export async function createHttpApp(
   module: Parameters<typeof NestFactory.create>[0],
@@ -48,7 +49,6 @@ export async function createHttpApp(
   app.setGlobalPrefix('api');
   if (mcp) mountMcp(app);
 
-  app.useBodyParser('json');
   app.use(
     '/api',
     sameOriginGuard({
@@ -56,5 +56,6 @@ export async function createHttpApp(
       exemptPaths: CROSS_SITE_PATHS,
     }),
   );
+  app.useBodyParser('json');
   return app;
 }
