@@ -51,7 +51,8 @@ describe('PortfolioValuationService per-position rows', () => {
     expect(row?.marketValue).toBeCloseTo(2000, 9);
     expect(row?.pnlAbs).toBeCloseTo(400, 9);
     expect(row?.pnlPct).toBeCloseTo(25, 9);
-    expect(row?.currentPrice).toBeCloseTo(500, 9);
+    // The quote stays as listed, next to its currency; only value and P&L are converted.
+    expect(row?.currentPrice).toBe(550);
   });
 
   it('values the single position of get_position the same way', async () => {

@@ -7,7 +7,6 @@ import type { FxRates, PriceInfo } from '@sextante/core/portfolio/types';
 import { aggregatePortfolio, type PortfolioAggregate } from '@sextante/core/portfolio/aggregate';
 import { buildBreakdown, type BreakdownGroupBy, type BreakdownResult } from '@sextante/core/portfolio/breakdown';
 import { valuePosition } from '@sextante/core/portfolio/positions';
-import { convertCurrency } from '@sextante/core/fx';
 
 const UNKNOWN_BROKER_LABEL = 'Sin bróker';
 
@@ -19,7 +18,7 @@ const UNKNOWN_BROKER_LABEL = 'Sin bróker';
 export type PositionValuation = Omit<PositionResponse, 'assetClass' | 'createdAt'> & {
   /** Cost (quantity · average price), in the position's currency. */
   invested: number;
-  /** Latest market price converted to the position's currency, or null if it cannot be valued. */
+  /** Latest quote as listed, in `priceCurrency` (like the web), or null if it cannot be valued. */
   currentPrice: number | null;
   /** Currency of the cached price (may differ from the position's). */
   priceCurrency: string | null;
@@ -148,7 +147,7 @@ export class PortfolioValuationService {
   private valuateRow(p: PositionResponse, price: PriceInfo | undefined, rates: FxRates['rates']): PositionValuation {
     const { invested, marketValue, pnlAbs, pnlPct } = valuePosition(p, price, rates);
     const priced = marketValue !== null;
-    const currentPrice = priced && price ? convertCurrency(price.close, price.currency, p.currency, rates) : null;
+    const currentPrice = priced && price ? price.close : null;
 
     return {
       id: p.id,
