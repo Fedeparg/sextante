@@ -5,6 +5,7 @@ import {
   HISTORY_MAX_DAYS,
   type PortfolioSnapshotsService,
 } from '../../portfolio/portfolio-snapshots.service.js';
+import { currencySchema } from '../../common/dto/primitives.js';
 import { incomeQuerySchema } from '../../income/dto/income-query.dto.js';
 import type { IncomeService } from '../../income/income.service.js';
 import type { PortfolioValuationService } from '../../portfolio/portfolio-valuation.service.js';
@@ -12,7 +13,6 @@ import type { PositionLotsService } from '../../positions/position-lots.service.
 import type { PositionsService } from '../../positions/positions.service.js';
 import type { InstrumentSearchProvider } from '../../prices/instrument-search.js';
 import { jsonResult } from '../mcp-results.js';
-import { CURRENCY_VALUES } from './tool-schemas.js';
 import type { ToolRunner } from './tool-runner.js';
 
 export type ReadToolDeps = {
@@ -52,7 +52,7 @@ export function registerReadTools(runner: ToolRunner, deps: ReadToolDeps): void 
         'Derivatives (`isDerivative`) are recorded but Sextante does not track their price: they ' +
         'never count towards the total. Read-only.',
       inputSchema: {
-        display: z.enum(CURRENCY_VALUES).optional().describe('Currency of the aggregate total (default EUR).'),
+        display: currencySchema.optional().describe('Currency of the aggregate total (default EUR).'),
       },
     },
     async ({ display }) => {
@@ -122,7 +122,7 @@ export function registerReadTools(runner: ToolRunner, deps: ReadToolDeps): void 
           .max(HISTORY_MAX_DAYS)
           .optional()
           .describe(`Look-back window in days (default ${HISTORY_DEFAULT_DAYS}).`),
-        display: z.enum(CURRENCY_VALUES).optional().describe('Currency to return the amounts in (default EUR).'),
+        display: currencySchema.optional().describe('Currency to return the amounts in (default EUR).'),
       },
     },
     async ({ days, display }) => {

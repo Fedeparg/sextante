@@ -5,9 +5,9 @@
 import { compareStrings } from "../compare.js";
 import { canConvert, convertCurrency } from "../fx.js";
 
-export type BreakdownGroupBy = "asset" | "broker" | "currency";
+export const BREAKDOWN_GROUPS = ["asset", "broker", "currency"] as const;
 
-export const BREAKDOWN_GROUPS: readonly BreakdownGroupBy[] = ["asset", "broker", "currency"];
+export type BreakdownGroupBy = (typeof BREAKDOWN_GROUPS)[number];
 
 export interface BreakdownInput {
   positions: readonly {

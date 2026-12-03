@@ -1,5 +1,7 @@
 import { FIRE_SEARCH_MAX_YEARS } from '@sextante/core/calculators/fire';
 import { MAX_RETIREMENT_YEARS, MAX_VOLATILITY } from '@sextante/core/calculators/fire-montecarlo';
+import { frequency } from '@sextante/core/calculators/schema-helpers';
+import { BREAKDOWN_GROUPS } from '@sextante/core/portfolio/breakdown';
 import {
   computeGoalProgress,
   resolveGoalTarget,
@@ -9,12 +11,12 @@ import {
 import { z } from 'zod';
 
 import { fiscalYearSchema } from '../../common/dto/fiscal-year.js';
+import { currencySchema } from '../../common/dto/primitives.js';
 import type { PortfolioValuationService } from '../../portfolio/portfolio-valuation.service.js';
 import type { SavedScenariosService } from '../../scenarios/saved-scenarios.service.js';
 import type { TaxReturnService } from '../../tax-return/tax-return.service.js';
 import { jsonResult } from '../mcp-results.js';
 import { InvalidToolInputError } from '../tool-errors.js';
-import { BREAKDOWN_VALUES, CURRENCY_VALUES, FREQUENCY_VALUES } from './tool-schemas.js';
 import type { ToolRunner } from './tool-runner.js';
 
 export type AnalysisToolDeps = {
@@ -113,8 +115,8 @@ export function registerAnalysisTools(runner: ToolRunner, deps: AnalysisToolDeps
         'without a price or in a non-convertible currency are left out and counted; ' +
         'derivatives are not included. Read-only.',
       inputSchema: {
-        groupBy: z.enum(BREAKDOWN_VALUES).describe('Grouping: asset (by security), broker or currency.'),
-        display: z.enum(CURRENCY_VALUES).optional().describe('Currency of the breakdown (default EUR).'),
+        groupBy: z.enum(BREAKDOWN_GROUPS).describe('Grouping: asset (by security), broker or currency.'),
+        display: currencySchema.optional().describe('Currency of the breakdown (default EUR).'),
       },
     },
     async ({ groupBy, display }) =>
@@ -153,7 +155,7 @@ export function registerAnalysisTools(runner: ToolRunner, deps: AnalysisToolDeps
           .optional()
           .describe('Amount mode: term in whole years.'),
         contribution: z.number().min(0).max(1e12).describe('Contribution per period.'),
-        frequency: z.enum(FREQUENCY_VALUES).optional().describe('Contribution frequency (default monthly).'),
+        frequency,
         annualReturn: z.number().min(-99).max(100).describe('Expected REAL annual return, on a base of 100.'),
         volatility: z
           .number()
@@ -167,7 +169,7 @@ export function registerAnalysisTools(runner: ToolRunner, deps: AnalysisToolDeps
           .max(MAX_RETIREMENT_YEARS)
           .optional()
           .describe('Years the money must last, for the Monte Carlo simulation.'),
-        display: z.enum(CURRENCY_VALUES).optional().describe('Currency of the goal and the portfolio (default EUR).'),
+        display: currencySchema.optional().describe('Currency of the goal and the portfolio (default EUR).'),
       },
     },
     async ({
