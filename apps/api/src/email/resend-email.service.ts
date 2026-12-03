@@ -5,6 +5,7 @@ import { Resend } from 'resend';
 import type { EmailService } from './email.service.js';
 import { renderFireMilestoneEmail, type EmailLocale, type FireMilestoneEmail } from './templates/fire-milestone.js';
 import { renderMagicLinkEmail } from './templates/magic-link.js';
+import { publicAppUrl } from '../common/app-url.js';
 import type { Env } from '../config/env.js';
 
 /**
@@ -31,7 +32,7 @@ export class ResendEmailService implements EmailService {
 
     // Absolute base for the email logo (mail clients don't resolve relative paths). The PNG is
     // served by the frontend at `/email-logo.png`.
-    this.appUrl = config.getOrThrow('APP_URL', { infer: true });
+    this.appUrl = publicAppUrl(config);
   }
 
   async sendMagicLink(to: string, link: string, locale: EmailLocale): Promise<void> {
