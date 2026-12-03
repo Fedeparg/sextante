@@ -9,6 +9,7 @@ import { buildPositionRows, type GainMode } from "@/features/portfolio/model/row
 import {
   DEFAULT_SORT_DIR,
   DEFAULT_SORT_KEY,
+  initialSortDir,
   sortPositions,
   type SortDir,
   type SortKey,
@@ -80,13 +81,13 @@ export default function PositionList({
   const [sortDir, setSortDir] = useState<SortDir>(DEFAULT_SORT_DIR);
   const [gainMode, setGainMode] = useState<GainMode>("total");
 
-  // First click on a column: highest first. Subsequent clicks: toggle the direction.
+  // First click on a column: its initial direction. Subsequent clicks: toggle the direction.
   function handleSort(key: SortKey) {
     if (key === sortKey) {
       setSortDir((d) => (d === "desc" ? "asc" : "desc"));
     } else {
       setSortKey(key);
-      setSortDir("desc");
+      setSortDir(initialSortDir(key));
     }
   }
 
@@ -122,7 +123,7 @@ export default function PositionList({
             optionLabel={(key) => t(`sort.${key}`)}
             onChange={(key) => {
               setSortKey(key);
-              setSortDir(key === "name" ? "asc" : "desc");
+              setSortDir(initialSortDir(key));
             }}
             className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-foreground"
           />
