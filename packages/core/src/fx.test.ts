@@ -1,5 +1,7 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
+import { defined } from "./assert.js";
 import { canConvert, convertCurrency } from "./fx.js";
 
 // USD per unit: 1 EUR = 1.10 USD; 1 GBP = 1.25 USD; USD = 1.
@@ -45,5 +47,47 @@ describe("canConvert", () => {
     expect(canConvert("JPY", "EUR", RATES)).toBe(false);
     expect(canConvert("EUR", "JPY", RATES)).toBe(false);
     expect(canConvert("EUR", "USD", { EUR: 1.1 })).toBe(true);
+  });
+});
+
+describe("convertCurrency consistency", () => {
+  const CURRENCIES = ["USD", "EUR", "GBP", "JPY"] as const;
+  const MORE_RATES = { USD: 1, EUR: 1.1, GBP: 1.25, JPY: 0.0067 };
+
+  it("A -> B -> A returns the original amount (no money made or lost by converting back)", () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -1e9, max: 1e9, noNaN: true }),
+        fc.constantFrom(...CURRENCIES),
+        fc.constantFrom(...CURRENCIES),
+        (amount, a, b) => {
+          const there = convertCurrency(amount, a, b, MORE_RATES);
+          const back = there === null ? null : convertCurrency(there, b, a, MORE_RATES);
+          return back !== null && Math.abs(back - amount) <= 1e-9 * Math.max(1, Math.abs(amount));
+        },
+      ),
+    );
+  });
+
+  it("A -> B -> C equals A -> C for every intermediate currency (no arbitrage, not only via USD)", () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -1e9, max: 1e9, noNaN: true }),
+        fc.constantFrom(...CURRENCIES),
+        fc.constantFrom(...CURRENCIES),
+        fc.constantFrom(...CURRENCIES),
+        (amount, a, b, c) => {
+          const viaB = convertCurrency(defined(convertCurrency(amount, a, b, MORE_RATES)), b, c, MORE_RATES);
+          const direct = convertCurrency(amount, a, c, MORE_RATES);
+          return viaB !== null && direct !== null && Math.abs(viaB - direct) <= 1e-9 * Math.max(1, Math.abs(direct));
+        },
+      ),
+    );
+  });
+
+  it("anchors the pivot with hand-computed values and keeps the sign", () => {
+    // 100 EUR -> GBP: 100 x 1.1 / 1.25 = 88; -50 EUR -> USD: -50 x 1.1 = -55 (a loss stays a loss).
+    expect(convertCurrency(100, "EUR", "GBP", RATES)).toBeCloseTo(88, 9);
+    expect(convertCurrency(-50, "EUR", "USD", RATES)).toBeCloseTo(-55, 9);
   });
 });

@@ -25,3 +25,16 @@ describe("formatTaxBox", () => {
     expect(formatTaxBox(-12.345)).toBe("-12,35");
   });
 });
+
+describe("formatTaxBox never shows a negative zero", () => {
+  // A copied "-0,00" is what the user would paste into Renta WEB: an amount that rounds to zero
+  // cents must read "0,00".
+  it("negative zero is 0,00", () => {
+    expect(formatTaxBox(-0)).toBe("0,00");
+  });
+
+  // BUG: `formatTaxBox` uses `toFixed(2)` directly, so -0.004 becomes "-0,00" in the copy button.
+  it.fails("a negative amount that rounds to zero cents is 0,00", () => {
+    expect(formatTaxBox(-0.004)).toBe("0,00");
+  });
+});

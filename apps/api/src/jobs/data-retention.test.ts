@@ -6,7 +6,15 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Database } from '../db/database.module.js';
-import { loginTokens, mcpAuditLog, oauthAuthCodes, oauthClients, oauthGrants, oauthTokens } from '../db/schema.js';
+import {
+  loginTokens,
+  mcpAuditLog,
+  oauthAuthCodes,
+  oauthClients,
+  oauthGrants,
+  oauthTokens,
+  users,
+} from '../db/schema.js';
 import { fakeConfig } from '../../test/config.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { DataRetentionJob, RETENTION_BATCH_SIZE } from './data-retention.js';
@@ -292,9 +300,9 @@ describe('DataRetentionJob (Postgres integration)', () => {
     });
   });
 
-  it('cascading account deletion still works after the cleanup', async () => {
-    // Checks that the reaper does not interfere with GDPR: a deleted user's tokens disappear
-    // through the FK, not because the reaper prunes them.
+  it('keeps a live token of an existing user; that token goes with its user on account deletion', async () => {
+    // The reaper must not prune live tokens, and must not be what GDPR erasure relies on: the
+    // deleted user's tokens disappear through the FK cascade.
     const userId = await insertUser(db, 'a@example.com');
     await db.insert(oauthTokens).values({
       tokenHash: randomHash(),
@@ -307,8 +315,9 @@ describe('DataRetentionJob (Postgres integration)', () => {
     });
 
     await reaper().run();
+    expect(await db.select().from(oauthTokens).where(eq(oauthTokens.userId, userId))).toHaveLength(1);
 
-    const rows = await db.select().from(oauthTokens).where(eq(oauthTokens.userId, userId));
-    expect(rows).toHaveLength(1);
+    await db.delete(users).where(eq(users.id, userId));
+    expect(await db.select().from(oauthTokens).where(eq(oauthTokens.userId, userId))).toEqual([]);
   });
 });

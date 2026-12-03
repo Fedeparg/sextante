@@ -31,6 +31,22 @@ describe("workIncomeReduction", () => {
   });
 });
 
+describe("workIncomeReduction second band (art. 20 LIRPF, RDL 4/2024)", () => {
+  // Statutory text: 7,302 up to 14,852; minus 1.75 x (r - 14,852) up to 17,673.52; then
+  // 2,364.34 minus 1.14 x (r - 17,673.52) up to 19,747.50; zero above.
+  it("is continuous where the second band starts: 7,302 - 1.75 x 2,821.52 = 2,364.34", () => {
+    expect(workIncomeReduction(17673.52)).toBeCloseTo(2364.34, 2);
+  });
+
+  it("falls by 1.14 per euro inside it: 2,364.34 - 1.14 x 1,326.48 = 852.15", () => {
+    expect(workIncomeReduction(19000)).toBeCloseTo(852.15, 2);
+  });
+
+  it("reaches zero at its end: 2,364.34 - 1.14 x 2,073.98 = 0.0028", () => {
+    expect(workIncomeReduction(19747.5)).toBeCloseTo(0, 2);
+  });
+});
+
 describe("generalIncomeTax", () => {
   it("a base equal to the personal allowance (mínimo personal) is not taxed", () => {
     expect(generalIncomeTax(5550)).toBeCloseTo(0, 6);
@@ -42,6 +58,12 @@ describe("generalIncomeTax", () => {
 
   it("grows with the base", () => {
     expect(generalIncomeTax(30000)).toBeGreaterThan(generalIncomeTax(20000));
+  });
+
+  it("40,000 with the default allowance matches the hand-computed combined scale", () => {
+    // 12,450 x 19% = 2,365.50; 7,750 x 24% = 1,860; 15,000 x 30% = 4,500; 4,800 x 37% = 1,776
+    // -> 10,501.50 on the base, minus 5,550 x 19% = 1,054.50 on the allowance = 9,447.
+    expect(generalIncomeTax(40000)).toBeCloseTo(9447, 6);
   });
 });
 
@@ -123,6 +145,9 @@ describe("personalAndFamilyMinimum", () => {
   it("accumulates the descendants allowance in order", () => {
     // 5,550 + 2,400 (1st) + 2,700 (2nd) = 10,650
     expect(personalAndFamilyMinimum({ children: 2 })).toBe(10650);
+    // Art. 58.1 LIRPF: 2,400 / 2,700 / 4,000 for the third and 4,500 for the fourth and following.
+    expect(personalAndFamilyMinimum({ children: 4 })).toBe(5550 + 2400 + 2700 + 4000 + 4500);
+    expect(personalAndFamilyMinimum({ children: 5 })).toBe(5550 + 2400 + 2700 + 4000 + 4500 + 4500);
   });
 
   it("adds €2,800 for each child under 3", () => {

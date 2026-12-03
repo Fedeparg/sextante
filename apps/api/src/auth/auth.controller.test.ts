@@ -7,12 +7,26 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { firstItem, itemAt } from '@sextante/core/arrays';
 import { SESSION_COOKIE } from '@sextante/core/contracts';
 import cookieParser from 'cookie-parser';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 
 import type { Env } from '../config/env.js';
 import type { Database } from '../db/database.module.js';
-import { loginTokens, users } from '../db/schema.js';
+import {
+  incomeEvents,
+  loginTokens,
+  mcpAuditLog,
+  oauthAuthCodes,
+  oauthGrants,
+  oauthTokens,
+  portfolioSnapshots,
+  positionLots,
+  positions,
+  savedScenarios,
+  savingsPendingBalances,
+  userNotificationSettings,
+  users,
+} from '../db/schema.js';
 import { DevEmailService } from '../email/dev-email.service.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
@@ -532,6 +546,125 @@ describe('AuthController (HTTP)', () => {
 
       expect(res.status).toBe(204);
       expect((await me(jwt)).status).toBe(401);
+    });
+  });
+
+  describe('DELETE /auth/account (GDPR erasure)', () => {
+    /** Seeds one row in EVERY table that references a user, for `owner`. */
+    const seedEverything = async (owner: string): Promise<void> => {
+      const position = firstItem(
+        await db
+          .insert(positions)
+          .values({ userId: owner, ticker: 'IWDA', quantity: '1', avgPrice: '100' })
+          .returning({ id: positions.id }),
+      );
+      await db.insert(positionLots).values({
+        userId: owner,
+        positionId: position.id,
+        kind: 'buy',
+        quantity: '1',
+        price: '100',
+        tradedAt: '2026-01-02',
+      });
+      await db
+        .insert(incomeEvents)
+        .values({ userId: owner, kind: 'dividend', paidAt: '2025-08-06', gross: '1', source: 'manual' });
+      await db.insert(savingsPendingBalances).values({ userId: owner, originYear: 2024, kind: 'gains', amount: '-10' });
+      await db.insert(portfolioSnapshots).values({
+        userId: owner,
+        date: '2026-01-02',
+        invested: '100',
+        marketValue: '100',
+        valuedPositions: 1,
+        totalPositions: 1,
+        fxRates: { USD: 1, EUR: 1.1 },
+      });
+      await db.insert(savedScenarios).values({ userId: owner, slug: 'fire', name: 'Plan', inputs: {} });
+      await db.insert(oauthGrants).values({ userId: owner, clientId: 'c1', scopes: ['portfolio:read'] });
+      await db.insert(oauthAuthCodes).values({
+        codeHash: `${owner}-code`,
+        userId: owner,
+        clientId: 'c1',
+        scopes: ['portfolio:read'],
+        codeChallenge: 'x',
+        redirectUri: 'http://localhost:9999/callback',
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      await db.insert(oauthTokens).values({
+        tokenHash: `${owner}-token`,
+        type: 'access',
+        userId: owner,
+        clientId: 'c1',
+        scopes: ['portfolio:read'],
+        audience: `${APP_URL}/api/mcp`,
+        expiresAt: new Date(Date.now() + 3_600_000),
+      });
+      await db.insert(mcpAuditLog).values({ userId: owner, clientId: 'c1', tool: 'list_positions', outcome: 'ok' });
+      await db.insert(userNotificationSettings).values({ userId: owner, fireAlertsEnabled: true });
+    };
+
+    /** Rows owned by `owner` in every table with a `user_id` column, read from the catalog. */
+    const rowsPerTable = async (owner: string): Promise<Record<string, number>> => {
+      const tables = await db.execute<{ table_name: string }>(
+        sql`select table_name from information_schema.columns
+            where table_schema = 'public' and column_name = 'user_id' order by table_name`,
+      );
+      const counts: Record<string, number> = {};
+      for (const { table_name: table } of tables) {
+        const [row] = await db.execute<{ n: number }>(
+          sql`select count(*)::int as n from ${sql.identifier(table)} where user_id = ${owner}`,
+        );
+        counts[table] = row?.n ?? 0;
+      }
+      return counts;
+    };
+
+    it('erases the user rows in every table with a user_id column and leaves another user untouched', async () => {
+      const idA = await insertUser(db, 'a@example.com');
+      const idB = await insertUser(db, 'b@example.com');
+      await seedEverything(idA);
+      await seedEverything(idB);
+      const before = await rowsPerTable(idA);
+      // Guard against a vacuous sweep: a new user-owned table must be seeded above, or this fails.
+      expect(Object.entries(before).filter(([, n]) => n === 0)).toEqual([]);
+      const beforeB = await rowsPerTable(idB);
+      const jwt = await new JwtService({ secret: SECRET }).signAsync({ sub: idA, email: 'a@example.com' });
+
+      const res = await fetch(`${baseUrl}/account`, {
+        method: 'DELETE',
+        headers: { Cookie: `${SESSION_COOKIE}=${jwt}` },
+      });
+
+      expect(res.status).toBe(204);
+      expect(Object.values(await rowsPerTable(idA)).every((n) => n === 0)).toBe(true);
+      expect(await db.select().from(users).where(eq(users.id, idA))).toEqual([]);
+      expect(await rowsPerTable(idB)).toEqual(beforeB);
+    });
+
+    // BUG: `login_tokens` is keyed by email, not `user_id`, so deletion leaves the user's email in
+    // the magic-link rows until the 30-day reaper (`jobs/data-retention.ts`); GDPR erasure must remove it.
+    it.fails('also erases the magic-link rows that hold the user email', async () => {
+      const token = await requestToken('a@example.com');
+      const jwt = cookieValue(sessionSetCookie(await postJson(`${baseUrl}/verify`, { token })) ?? '');
+
+      await fetch(`${baseUrl}/account`, { method: 'DELETE', headers: { Cookie: `${SESSION_COOKIE}=${jwt}` } });
+
+      expect(await db.select().from(loginTokens).where(eq(loginTokens.email, 'a@example.com'))).toEqual([]);
+    });
+
+    it('logging in again with the same email after deletion starts an empty account', async () => {
+      const idA = await insertUser(db, 'a@example.com');
+      await seedEverything(idA);
+      const jwt = await new JwtService({ secret: SECRET }).signAsync({ sub: idA, email: 'a@example.com' });
+      await fetch(`${baseUrl}/account`, { method: 'DELETE', headers: { Cookie: `${SESSION_COOKIE}=${jwt}` } });
+
+      const token = await requestToken('a@example.com');
+      expect((await postJson(`${baseUrl}/verify`, { token })).status).toBe(200);
+
+      const [fresh] = await db.select().from(users).where(eq(users.email, 'a@example.com'));
+      expect(fresh?.id).toBeDefined();
+      expect(fresh?.id).not.toBe(idA);
+      expect(Object.values(await rowsPerTable(fresh?.id ?? '')).every((n) => n === 0)).toBe(true);
     });
   });
 
