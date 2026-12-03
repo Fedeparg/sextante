@@ -4,6 +4,8 @@ import { redirect } from "@/i18n/navigation";
 import { serverApiFetch } from "@/shared/api/api.server";
 import { getSessionUser } from "@/shared/api/session";
 import ConsentClient from "@/features/oauth/components/ConsentClient";
+import ConsentDestination from "@/features/oauth/components/ConsentDestination";
+import { redirectDestinations } from "@/features/oauth/model/redirect-destination";
 import RouteMessages from "@/i18n/RouteMessages";
 
 type Props = {
@@ -57,6 +59,9 @@ export default async function ConsentPage({ params, searchParams }: Props) {
   const redirectUris = client?.redirectUris ?? [];
 
   const scopes = scope.split(" ").filter(Boolean);
+  // Clients self-register (DCR) and pick their own name, so the destinations are what the user can
+  // actually check. All of them: consent is per client, not per redirect URI.
+  const destinations = redirectDestinations(redirectUris);
 
   return (
     <RouteMessages route="oauth/consent">
@@ -65,6 +70,7 @@ export default async function ConsentPage({ params, searchParams }: Props) {
           <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
           <p className="text-sm text-muted">{clientName ? t("intro", { app: clientName }) : t("introGeneric")}</p>
         </div>
+        <ConsentDestination destinations={destinations} />
         <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
           <ConsentClient
             clientId={clientId}

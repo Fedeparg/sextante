@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firstItem, itemAt } from '@sextante/core/arrays';
@@ -202,6 +203,19 @@ describe('PriceReadService + PriceHistoryService — history cache (Postgres int
 
     await expect(history.primeSymbol('IWDA')).resolves.toBeUndefined();
     expect(await cachedRows('IWDA')).toHaveLength(0);
+  });
+
+  it('a failed prime logs the ticker without its line breaks (no forged log lines)', async () => {
+    makeService();
+    provider.getHistory = () => Promise.reject(new Error('Yahoo down'));
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    await history.primeSymbol('IWDA\nFAKE');
+
+    const logged = warn.mock.calls.map(([message]) => String(message));
+    expect(logged.some((message) => message.includes('IWDA?FAKE'))).toBe(true);
+    expect(logged.every((message) => !message.includes('\n'))).toBe(true);
+    warn.mockRestore();
   });
 
   it('caches a series larger than the upsert chunk size', async () => {

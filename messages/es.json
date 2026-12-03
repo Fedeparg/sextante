@@ -1174,9 +1174,15 @@
       "error": "No hemos podido enviar el enlace. Inténtalo de nuevo en un momento."
     },
     "verify": {
-      "verifying": "Verificando tu enlace…",
+      "verifying": "Comprobando tu enlace…",
       "error": "Este enlace no es válido o ha caducado.",
-      "errorCta": "Volver a entrar"
+      "errorCta": "Volver a entrar",
+      "confirmTitle": "Entrar en Sextante",
+      "confirmAs": "Vas a entrar como <strong>{email}</strong>.",
+      "switchAccount": "Ahora mismo tienes la sesión iniciada como {current}. Si continúas, pasarás a la cuenta {email}.",
+      "continue": "Continuar",
+      "signingIn": "Entrando…",
+      "notYou": "Si no has pedido este enlace o no reconoces el correo, cierra esta página."
     },
     "portfolio": {
       "title": "Tu cartera",
@@ -1893,7 +1899,7 @@
     },
     "sessions": {
       "title": "Sesiones abiertas",
-      "description": "Cierra la sesión en todos los dispositivos donde hayas entrado, este incluido. Úsalo si has iniciado sesión en un equipo ajeno o crees que alguien puede estar usando tu cuenta.",
+      "description": "Cierra la sesión en todos los dispositivos donde hayas entrado, este incluido, y desconecta todas las aplicaciones conectadas (por ejemplo, asistentes de IA por MCP), que tendrán que volver a pedir acceso. Úsalo si has iniciado sesión en un equipo ajeno o crees que alguien puede estar usando tu cuenta.",
       "button": "Cerrar todas las sesiones",
       "revoking": "Cerrando sesiones…",
       "error": "No se pudieron cerrar las sesiones. Inténtalo de nuevo."
@@ -1937,6 +1943,9 @@
       "title": "Conectar una aplicación",
       "intro": "{app} quiere acceder a tu cartera de Sextante.",
       "introGeneric": "Una aplicación quiere acceder a tu cartera de Sextante.",
+      "destinationTitle": "Si lo permites, el acceso se enviará a:",
+      "destinationMultiple": "Esta aplicación tiene registrados varios destinos. Si la permites, podrá recibir el acceso en cualquiera de ellos sin volver a preguntarte: comprueba que todos pertenecen al servicio que estás conectando.",
+      "unverified": "Sextante no ha verificado esta aplicación: su nombre lo elige la propia aplicación al registrarse. Permite el acceso solo si has iniciado tú esta conexión y la dirección de destino pertenece a ese servicio.",
       "permissionsTitle": "Permisos solicitados",
       "scopeRead": "Leer tu cartera (posiciones, valoración y rentabilidad)",
       "scopeWrite": "Modificar tu cartera (añadir, editar y borrar posiciones)",

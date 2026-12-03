@@ -84,6 +84,30 @@ export class AuthService {
   }
 
   /**
+   * Email a still-valid link token belongs to, WITHOUT consuming it. The verify page shows it and
+   * asks for a click before redeeming, so a link someone else sent cannot silently sign the
+   * visitor into the sender's account (login CSRF). Expired, consumed and unknown tokens get the
+   * same 401, so the answer reveals nothing a wrong guess could not.
+   */
+  async peekLink(token: string): Promise<{ email: string }> {
+    const [row] = await this.db
+      .select({ email: loginTokens.email })
+      .from(loginTokens)
+      .where(
+        and(
+          eq(loginTokens.tokenHash, this.hashToken(token)),
+          isNull(loginTokens.consumedAt),
+          gt(loginTokens.expiresAt, new Date()),
+        ),
+      )
+      .limit(1);
+    if (!row) {
+      throw new UnauthorizedException('Enlace no válido o caducado');
+    }
+    return { email: row.email };
+  }
+
+  /**
    * Redeems the link token for a user. The token is single-use: the
    * `UPDATE ... WHERE consumedAt IS NULL ... RETURNING` consumes it atomically, so
    * two concurrent requests cannot use the same token twice.
@@ -116,10 +140,15 @@ export class AuthService {
    * Deletes the user's account (GDPR right to erasure). Removes the `users` row; everything else
    * (`positions`, `position_lots`, `portfolio_snapshots`, `saved_scenarios`,
    * `user_notification_settings`, OAuth tokens and grants) goes via `ON DELETE CASCADE`. The
-   * `userId` comes from the JWT.
+   * `login_tokens` are keyed by email with no foreign key, so they are deleted explicitly in the
+   * same transaction: otherwise the address would outlive the account until the retention job.
+   * The `userId` comes from the JWT.
    */
   async deleteAccount(userId: string): Promise<void> {
-    await this.db.delete(users).where(eq(users.id, userId));
+    await this.db.transaction(async (tx) => {
+      const [deleted] = await tx.delete(users).where(eq(users.id, userId)).returning({ email: users.email });
+      if (deleted) await tx.delete(loginTokens).where(eq(loginTokens.email, deleted.email));
+    });
   }
 
   private async upsertUser(email: string): Promise<User> {
@@ -127,7 +156,7 @@ export class AuthService {
     const [user] = await this.db.select().from(users).where(eq(users.email, email));
     if (!user) {
       // Should never happen (we have just ensured it exists).
-      this.logger.error(`User not found after upsert: ${email}`);
+      this.logger.error('User not found after upsert');
       throw new UnauthorizedException();
     }
     return user;

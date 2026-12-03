@@ -10,7 +10,8 @@ import Button from "@/shared/ui/Button";
 /**
  * "Cerrar todas las sesiones" (Sign out everywhere): invalidates all of the user's sessions on
  * the server (this browser included), in case they signed in on someone else's device or suspect
- * someone kept their session. Afterwards it returns to the login page.
+ * someone kept their session. It also disconnects every connected OAuth/MCP app, which would
+ * otherwise keep access through its refresh token. Afterwards it returns to the login page.
  */
 export default function AccountSessions() {
   const t = useTranslations("account.sessions");

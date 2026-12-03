@@ -3,8 +3,13 @@ import { z } from 'zod';
 /** Development secret (the one in `.env.example` and `docker-compose.yml`): forbidden in production. */
 export const DEV_JWT_SECRET = 'dev_insecure_secret_change_me';
 
-/** Minimum `JWT_SECRET` length in production: 32 characters (HS256 requires a key of at least 256 bits). */
-export const MIN_PRODUCTION_JWT_SECRET_LENGTH = 32;
+/**
+ * Minimum `JWT_SECRET` length in production: 44 characters, the length of `openssl rand -base64 32`,
+ * so a base64 secret carries at least 256 bits (HS256 wants a key as long as its hash). The old floor
+ * of 32 characters was only 192 bits in base64 and 128 in hex. It is a floor that fits the documented
+ * generator (`-base64 48` gives 64 characters), not proof of entropy.
+ */
+export const MIN_PRODUCTION_JWT_SECRET_LENGTH = 44;
 
 /**
  * Compose passes `VAR: ${VAR:-}`, so an "unset" variable arrives as `""`. It is treated as absent
@@ -99,6 +104,16 @@ const appEnvSchema = z
       // It is the base of the magic link and the OAuth issuer: over http, the link and tokens would travel in clear.
       if (!env.APP_URL.startsWith('https://')) {
         ctx.addIssue({ code: 'custom', path: ['APP_URL'], message: 'must start with https:// in production' });
+      }
+      // The dev transport writes every magic link to the log: in production, anyone who can read
+      // `docker logs` could sign in as any user. `dev` is also the default, so a missing variable
+      // must fail loudly rather than silently stop sending emails.
+      if (env.EMAIL_TRANSPORT === 'dev') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['EMAIL_TRANSPORT'],
+          message: 'must be "resend" in production (the dev transport logs magic links)',
+        });
       }
     }
     // No default sender: the sending domain belongs to each deployment, and it is better to find

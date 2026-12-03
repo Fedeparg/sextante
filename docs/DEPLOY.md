@@ -96,7 +96,7 @@ ephemeral `.env` with mode 600 and deletes it at the end.
 
 | Secret | What it is | How to generate it |
 |---|---|---|
-| `POSTGRES_PASSWORD` | Postgres password | `openssl rand -base64 24` |
+| `POSTGRES_PASSWORD` | Postgres password (hex: it goes inside `DATABASE_URL`, where `/` or `+` break parsing) | `openssl rand -hex 24` |
 | `JWT_SECRET` | Signs the session JWT | `openssl rand -base64 48` |
 | `RESEND_API_KEY` | Resend API key (sends the magic link) | Resend dashboard |
 | `OPENFIGI_API_KEY` | ISIN/ticker → symbol resolution | OpenFIGI account |
@@ -104,12 +104,18 @@ ephemeral `.env` with mode 600 and deletes it at the end.
 | `BACKUP_GPG_PASSPHRASE` | Encrypts backups (AES256) before uploading them | `openssl rand -base64 32` |
 | `RCLONE_CONF_BASE64` | rclone config (access to the target Drive), base64-encoded | See §6 |
 | `STRIPE_SECRET_KEY` | Donations; consumed by `api`. Empty/missing = donations disabled | Stripe dashboard → Developers → API keys |
-| `ANALYTICS_DB_PASSWORD` | Password of the analytics (Umami) Postgres | `openssl rand -base64 24` |
+| `ANALYTICS_DB_PASSWORD` | Password of the analytics (Umami) Postgres (hex, same reason) | `openssl rand -hex 24` |
 | `ANALYTICS_APP_SECRET` | Signs Umami dashboard sessions and visit IDs | `openssl rand -base64 48` |
 
 **Non-secret** values (hard-coded in the workflow; edit them there if they change):
 `APP_URL`, `NEXT_PUBLIC_SITE_URL`, `EMAIL_FROM`, `WEB_PORT`, `COOKIE_SECURE=true`,
 `EMAIL_TRANSPORT=resend`, `RCLONE_REMOTE`.
+
+> `APP_URL` must be the exact public origin users browse from. The API rejects
+> state-changing requests (sign-in included) that a browser sends from any other origin.
+> Over HTTPS browsers send `Sec-Fetch-Site`, so this only bites on plain http: reaching
+> the stack directly by LAN IP or a Tailscale name over http gets a 403 on every
+> change unless `APP_URL` is that origin.
 
 **Variables** (not secret; **Settings → Secrets and variables → Actions → Variables**):
 `NEXT_PUBLIC_DONATIONS_ENABLED=1` turns on the donation button (baked into the
@@ -125,8 +131,9 @@ Umami (see §7); when empty, the tracker is not loaded.
 > session. Set it once.
 
 > With `NODE_ENV=production` the API **refuses to start** if `JWT_SECRET` is the
-> development one or shorter than 32 characters, if `COOKIE_SECURE` is not `true`
-> or if `APP_URL` does not start with `https://` (`apps/api/src/config/env.ts`).
+> development one or shorter than 44 characters, if `COOKIE_SECURE` is not `true`,
+> if `APP_URL` does not start with `https://` or if `EMAIL_TRANSPORT` is not
+> `resend` (the dev transport logs magic links) (`apps/api/src/config/env.ts`).
 
 ## 3. Email (Resend)
 
@@ -175,6 +182,19 @@ domain (§5) resolves.
 1. Point your domain's DNS at the server's IP.
 2. Adapt `docs/nginx/sextante.conf` to your proxy.
 3. Issue the certificate, e.g. `certbot --nginx -d <your-domain>` (Let's Encrypt).
+4. Check that browsers get a **post-quantum (hybrid) key exchange**, so traffic
+   recorded today cannot be decrypted later by a quantum computer. Chrome → DevTools →
+   Security should show `X25519MLKEM768`.
+   - **nginx / Nginx Proxy Manager terminating TLS:** it needs OpenSSL ≥ 3.5
+     (`nginx -V 2>&1 | grep -i openssl`). Allow TLS 1.3 and leave `ssl_ecdh_curve`
+     unset (the 3.5 default prefers the hybrid), or set exactly
+     `X25519MLKEM768:X25519`. Details in `docs/nginx/sextante.conf`.
+   - **Cloudflare in front (proxied or Tunnel):** browser-to-edge is hybrid by default,
+     and recent `cloudflared` versions use it for the tunnel too. If the site is proxied
+     without a Tunnel, use SSL mode **Full (strict)**. Edge-to-origin is a separate leg:
+     Cloudflare can offer the hybrid to origins that support it (OpenSSL ≥ 3.5 on the
+     origin proxy), depending on the zone's origin post-quantum setting, so check that
+     setting in the dashboard rather than assuming it.
 
 > **Note on port binding.** `docker-compose.prod.yml` publishes
 > `${WEB_PORT}:3000` **without an interface prefix**, i.e. on `0.0.0.0`, not just
@@ -288,9 +308,11 @@ too.
 
 - **Updating:** push to `main` → CI and, if it passes, an automatic redeploy. The
   `sextante_pgdata` volume persists; new migrations are applied automatically.
-- **Deploying by hand:** *Actions* tab → `deploy` workflow → *Run workflow*.
-  It is the escape hatch for redeploying without touching code, or if the gate gets stuck.
-  The optional `ref` input deploys a given SHA, branch or tag.
+- **Deploying by hand:** *Actions* tab → `deploy` workflow → *Run workflow* on `main`.
+  It is the escape hatch for redeploying without touching code or rolling back. The
+  optional `ref` input deploys a given SHA, which must be on `main` and have passed `ci`
+  on a push to `main` (the job checks both and stops otherwise). There is no "deploy
+  anyway" path: if CI itself is broken, fix it, or roll back with the fast option below.
 - **A deployment is green only when `api` and `web` are healthy.** After `up`, the job
   polls their Docker healthchecks for up to 3 minutes and fails (printing the last log
   lines) if either does not get there.
@@ -314,8 +336,10 @@ too.
   are kept. Restore one with `pg_restore --clean --if-exists -d sextante`. It
   complements the nightly encrypted backups (§6); it does not replace them.
 - **Red CI = no deployment.** Production stays on the previous version; fix the
-  failure and push again. There is no way to skip the gate except the manual
-  trigger, which is deliberately explicit.
+  failure and push again. The manual trigger does not skip the gate either: it only
+  deploys commits on `main` that passed `ci` on a push. A main commit whose push run was
+  cancelled by a newer push (CI cancels superseded runs) cannot be redeployed by hand;
+  deploy a later green commit instead.
 - **Additive migrations (expand/contract).** `migrate` runs before the API is
   recreated, so for a few seconds the **previous** API serves with the **new**
   schema, and a rollback to the previous image also leaves it on that schema. That
@@ -327,7 +351,42 @@ too.
   - A rename is always an expand (new column + copy) and, later on, a contract.
   - Never edit a migration already applied in production: add another one.
 - **NEVER** run `docker compose ... down -v` in production: it deletes the database.
-  Do not change `JWT_SECRET` either unless you want to log everyone out.
+  Do not change `JWT_SECRET` either unless you want to log everyone out (see below).
+- **Rotating secrets.** Rotate the long-lived secrets once a year, and immediately after
+  any suspected exposure (a leaked `.env`, a compromised runner or NAS, a departed
+  collaborator). Every deploy ships all of them from GitHub to the runner, so a yearly
+  rotation also bounds what a recording of that traffic could reveal. The general
+  procedure: update the GitHub Secret (§2), then run the `deploy` workflow on `main`
+  (*Run workflow*, empty `ref`). Per secret, and what each rotation breaks:
+  - `JWT_SECRET` (`openssl rand -base64 48`): **logs every user
+    out**, and invalidates the unsubscribe links in emails already sent (their HMAC key
+    is derived from it). OAuth/MCP tokens are random values, not JWTs, so connected apps
+    keep working.
+  - `POSTGRES_PASSWORD` and `ANALYTICS_DB_PASSWORD` (generate with `openssl rand -hex 24`:
+    base64 can contain `/`, which breaks the `DATABASE_URL` the services build from it):
+    the Postgres image only reads them when it first creates the volume, so change the
+    role's password in the database **first**, then the secret, then deploy. Open psql interactively and use `\password`,
+    which prompts for the new password and sends it already hashed (so it never appears
+    on a command line, in shell history or in `ps`):
+    ```bash
+    docker compose -f docker-compose.prod.yml exec postgres psql -U sextante -d sextante
+    # sextante=# \password sextante
+    docker compose -f docker-compose.prod.yml exec analytics-db psql -U umami -d umami
+    # umami=# \password umami
+    ```
+    Between changing it in the database and deploying, the API cannot reconnect, so do it
+    in one sitting.
+  - `BACKUP_GPG_PASSPHRASE`: only backups taken after the change use the new one. **Keep
+    the old passphrase** (in your password manager) until every backup encrypted with it
+    has rotated out (`BACKUP_RETENTION_DAYS`, 7 by default), or you cannot restore them.
+  - `RCLONE_CONF_BASE64`: re-authorise rclone (§6), revoke the old token in the Google
+    account, then update the secret.
+  - `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `OPENFIGI_API_KEY`: create the new key in the
+    provider's dashboard, update the secret, deploy, check that login emails, a donation
+    checkout and price resolution still work, and only then delete the old key. For
+    Stripe, prefer a restricted key (`rk_live_…`) limited to writing Checkout Sessions.
+  - `REVALIDATE_TOKEN`: update anything that calls `/api/revalidate` with it.
+  - `ANALYTICS_APP_SECRET`: logs you out of the Umami dashboard.
 - **Logs:** `docker compose -f docker-compose.prod.yml logs -f api web analytics`.
 - **Backups:** see §6.
 

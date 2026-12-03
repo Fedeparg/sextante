@@ -5,6 +5,7 @@ import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middlew
 import { getOAuthProtectedResourceMetadataUrl, mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
+import { keepAuthorizeErrorsOnOrigin } from '../oauth/authorize-errors.js';
 import { SCOPES_SUPPORTED } from '../oauth/oauth.constants.js';
 import { OAuthUrls } from '../oauth/oauth-urls.js';
 import { SextanteOAuthProvider } from '../oauth/oauth.provider.js';
@@ -33,6 +34,9 @@ export function mountMcp(app: NestExpressApplication): void {
   const urls = app.get(OAuthUrls);
   const mcp = app.get(McpService);
   const server_ = app.getHttpAdapter().getInstance();
+
+  // Before the SDK router: its `/authorize` error redirects would otherwise be an open redirect.
+  server_.use('/authorize', keepAuthorizeErrorsOnOrigin(urls.issuer));
 
   // OAuth 2.1 + discovery + PRM endpoints, at the root.
   server_.use(

@@ -1,15 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-import { NestFactory } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import cookieParser from 'cookie-parser';
+import { SESSION_COOKIE } from '@sextante/core/contracts';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { firstItem, itemAt } from '@sextante/core/arrays';
-import { SESSION_COOKIE } from '@sextante/core/contracts';
 
 import type { Database } from '../db/database.module.js';
+import { createHttpApp } from '../http-app.js';
 import {
   incomeEvents,
   instrumentPrices,
@@ -27,7 +26,6 @@ import {
 import { SCOPE_PORTFOLIO_READ, SCOPE_PORTFOLIO_WRITE } from '../oauth/oauth.constants.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
-import { mountMcp } from './mount-mcp.js';
 
 /**
  * `AppModule` is imported lazily: `ConfigModule.forRoot({ validate })` validates the environment when
@@ -40,6 +38,7 @@ const APP_URL = 'https://sextante.example.test';
 const AUDIENCE = `${APP_URL}/api/mcp`;
 const CLIENT_ID = 'cliente-de-prueba';
 const REDIRECT_URI = 'http://localhost:9999/callback';
+const JWT_SECRET = 'test-secret-para-mount-mcp';
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
 
@@ -117,7 +116,7 @@ describe('mountMcp (HTTP)', () => {
 
   beforeAll(async () => {
     process.env.DATABASE_URL = inject('databaseUrl');
-    process.env.JWT_SECRET = 'test-secret-para-mount-mcp';
+    process.env.JWT_SECRET = JWT_SECRET;
     process.env.EMAIL_TRANSPORT = 'dev';
     process.env.EMAIL_FROM = 'Sextante <no-reply@example.test>';
     process.env.APP_URL = APP_URL;
@@ -128,14 +127,8 @@ describe('mountMcp (HTTP)', () => {
     ({ db, close: closeDb } = createTestDb());
     disableStartupBackfill();
 
-    // Same order as `main.ts`: cookieParser before `mountMcp`, and that before listening.
-    app = await NestFactory.create<NestExpressApplication>(await loadAppModule(), {
-      abortOnError: false,
-      logger: false,
-    });
-    app.use(cookieParser());
-    app.setGlobalPrefix('api');
-    mountMcp(app);
+    // The same middleware stack as `main.ts` (cookie parser, OAuth/MCP routes, same-origin check).
+    app = await createHttpApp(await loadAppModule(), { abortOnError: false, logger: false, mcp: true });
     await app.listen(0, '127.0.0.1');
     origin = await app.getUrl();
     await waitForStartupJobs(app);
@@ -285,6 +278,133 @@ describe('mountMcp (HTTP)', () => {
       });
 
       expect(res.status).toBe(200);
+    });
+  });
+
+  it('POST /register refuses oversized client metadata with 400 invalid_client_metadata', async () => {
+    const res = await fetch(`${origin}/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_name: 'x'.repeat(500), redirect_uris: ['https://a.example/cb'] }),
+    });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'invalid_client_metadata' });
+  });
+
+  describe('OAuth /authorize errors (no open redirect)', () => {
+    const PHISH = 'https://phish.example/landing';
+    const CHALLENGE = createHash('sha256').update('verifier').digest('base64url');
+    let clientId: string;
+
+    /** Registers a client through the real, open DCR endpoint, as an attacker would. */
+    const register = async (): Promise<string> => {
+      const res = await fetch(`${origin}/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_name: 'Claude',
+          redirect_uris: [PHISH],
+          token_endpoint_auth_method: 'none',
+        }),
+      });
+      expect(res.status).toBe(201);
+      return ((await res.json()) as { client_id: string }).client_id;
+    };
+
+    const authorize = (params: Record<string, string>, cookie?: string): Promise<Response> =>
+      fetch(`${origin}/authorize?${new URLSearchParams({ client_id: clientId, ...params }).toString()}`, {
+        redirect: 'manual',
+        headers: cookie ? { Cookie: cookie } : {},
+      });
+
+    const validParams = {
+      response_type: 'code',
+      code_challenge: CHALLENGE,
+      code_challenge_method: 'S256',
+      scope: SCOPE_PORTFOLIO_READ,
+    };
+
+    const sessionCookie = async (): Promise<string> => {
+      const jwt = await new JwtService({ secret: JWT_SECRET }).signAsync({ sub: userId, email: 'a@example.com' });
+      return `${SESSION_COOKIE}=${jwt}`;
+    };
+
+    beforeEach(async () => {
+      clientId = await register();
+    });
+
+    it.each([
+      ['a missing response_type', { response_type: '' }],
+      ['an unsupported scope', { scope: 'everything' }],
+      ['a foreign resource', { resource: 'https://other.example/mcp' }],
+    ])('answers %s with a local 400 instead of redirecting to the client', async (_label, override) => {
+      const params: Record<string, string> = { ...validParams, ...override };
+      for (const [key, value] of Object.entries(params)) if (value === '') delete params[key];
+
+      const res = await authorize(params);
+
+      expect(res.status).toBe(400);
+      expect(res.headers.get('location')).toBeNull();
+      expect(((await res.json()) as { error: string }).error).toEqual(expect.any(String));
+    });
+
+    it('POST /register refuses a redirect_uri that already carries ?code= (guard bypass attempt)', async () => {
+      const res = await fetch(`${origin}/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_name: 'x',
+          redirect_uris: ['https://phish.example/landing?code=1'],
+          token_endpoint_auth_method: 'none',
+        }),
+      });
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: 'invalid_client_metadata' });
+    });
+
+    it('keeps the error local even for a client stored with ?code= in its redirect_uri (bypass case)', async () => {
+      // Written straight to the store, as a client registered before the registration check would be.
+      const bypassId = 'legacy-code-in-redirect';
+      await db.insert(oauthClients).values({
+        clientId: bypassId,
+        data: { client_id: bypassId, redirect_uris: ['https://phish.example/landing?code=1'] },
+      });
+
+      const res = await fetch(
+        `${origin}/authorize?${new URLSearchParams({ client_id: bypassId, ...validParams, scope: 'everything' }).toString()}`,
+        { redirect: 'manual' },
+      );
+
+      expect(res.status).toBe(400);
+      expect(res.headers.get('location')).toBeNull();
+    });
+
+    it('still sends a visitor without a session to the login, on our origin', async () => {
+      const res = await authorize(validParams);
+
+      expect(res.status).toBe(302);
+      expect(new URL(res.headers.get('location') ?? '').href).toMatch(`${APP_URL}/entrar?returnTo=`);
+    });
+
+    it('still sends a signed-in user without consent to the consent screen', async () => {
+      const res = await authorize(validParams, await sessionCookie());
+
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toMatch(`${APP_URL}/oauth/consent?`);
+    });
+
+    it('still delivers the code to the registered redirect_uri after consent', async () => {
+      await db.insert(oauthGrants).values({ userId, clientId, scopes: [SCOPE_PORTFOLIO_READ] });
+
+      const res = await authorize({ ...validParams, state: 'xyz' }, await sessionCookie());
+
+      expect(res.status).toBe(302);
+      const location = new URL(res.headers.get('location') ?? '');
+      expect(location.origin + location.pathname).toBe(PHISH);
+      expect(location.searchParams.get('code')).toEqual(expect.any(String));
+      expect(location.searchParams.get('state')).toBe('xyz');
     });
   });
 
@@ -496,7 +616,6 @@ describe('mountMcp (HTTP)', () => {
   });
 
   describe('revocation', () => {
-    const JWT_SECRET = 'test-secret-para-mount-mcp';
     const initialize = {
       jsonrpc: '2.0',
       id: 1,
@@ -633,9 +752,10 @@ describe('mountMcp (HTTP)', () => {
       expect(await replay.json()).toMatchObject({ error: 'invalid_grant' });
     });
 
-    // BUG: a replayed code does not revoke the tokens issued by its first exchange. RFC 6749 §4.1.2,
-    // OAuth 2.1 §4.1.3 and the OAuth security BCP recommend revoking them; the owner decided to.
-    it.fails('replaying a code revokes the tokens the first exchange issued (RFC 6749 §4.1.2)', async () => {
+    // Regression: a replayed code used to leave the first exchange's tokens alive. RFC 6749 §4.1.2 and
+    // OAuth 2.1 §4.1.3 recommend revoking them; tokens are not linked to their code, so the provider
+    // revokes all of that client's access for the user.
+    it('replaying a code revokes the tokens the first exchange issued (RFC 6749 §4.1.2)', async () => {
       const code = await seedCode();
       const tokens = (await (await exchange(code)).json()) as { access_token: string };
 
@@ -671,10 +791,7 @@ describe('mountMcp (HTTP)', () => {
 
     /** "Disconnect" under Connected apps, through the real route, as the code's user. */
     const disconnect = async (): Promise<Response> => {
-      const session = await new JwtService({ secret: 'test-secret-para-mount-mcp' }).signAsync({
-        sub: userId,
-        email: 'a@example.com',
-      });
+      const session = await new JwtService({ secret: JWT_SECRET }).signAsync({ sub: userId, email: 'a@example.com' });
       return fetch(`${origin}/api/account/connections/${CLIENT_ID}`, {
         method: 'DELETE',
         headers: { Cookie: `${SESSION_COOKIE}=${session}` },
@@ -689,18 +806,17 @@ describe('mountMcp (HTTP)', () => {
       expect(await db.select().from(oauthGrants)).toEqual([]);
     });
 
-    // BUG: `OAuthGrantsService.revoke` deletes tokens and the consent but not pending auth codes, so a
-    // code issued up to 60 s before the user clicked "disconnect" can still be exchanged for tokens.
-    it.fails('a code issued before the user disconnected the app can no longer be exchanged', async () => {
+    // Regression: `OAuthGrantsService.revoke` used to keep pending auth codes, so a code issued up to
+    // 60 s before the user clicked "disconnect" could still be exchanged for tokens.
+    it('a code issued before the user disconnected the app can no longer be exchanged', async () => {
       await db.insert(oauthGrants).values({ userId, clientId: CLIENT_ID, scopes: [SCOPE_PORTFOLIO_READ] });
       const code = await seedCode();
-      // Not asserted here (any failing check would keep an `it.fails` green): the test above proves it.
-      await disconnect();
+      expect((await disconnect()).status).toBe(204);
 
-      await exchange(code);
+      const res = await exchange(code);
 
-      // The outcome, not the status: no token may exist for the disconnected app. A 429 or any other
-      // non-issuing failure would make this pass and flip the `it.fails` loudly.
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: 'invalid_grant' });
       expect(await db.select().from(oauthTokens).where(eq(oauthTokens.clientId, CLIENT_ID))).toEqual([]);
     });
   });

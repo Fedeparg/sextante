@@ -1,14 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { MAX_IMPORT_BYTES } from '@sextante/core/imports/limits';
 import { TRADE_REPUBLIC_HEADER } from '@sextante/core/imports/trade-republic';
-import cookieParser from 'cookie-parser';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 
 import { SESSION_COOKIE } from '@sextante/core/contracts';
 import type { Database } from '../db/database.module.js';
+import { createHttpApp } from '../http-app.js';
 import { positions } from '../db/schema.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
@@ -69,9 +68,7 @@ describe('ImportsController (HTTP)', () => {
     ({ db, close: closeDb } = createTestDb());
     disableStartupBackfill();
 
-    app = await NestFactory.create(await loadAppModule(), { abortOnError: false, logger: false });
-    app.use(cookieParser());
-    app.setGlobalPrefix('api');
+    app = await createHttpApp(await loadAppModule(), { abortOnError: false, logger: false });
     await app.listen(0, '127.0.0.1');
     // Without this, the first TRUNCATE could deadlock with the background startup pass.
     await waitForStartupJobs(app);

@@ -121,6 +121,11 @@ cp apps/api/.env.example apps/api/.env
 docker compose up -d --build             # postgres + one-shot migrate + api (:3001)
 ```
 
+Browse from `http://localhost:3000`. To use the API from another device over plain http
+(a phone on the LAN, a Tailscale name), set `APP_URL` to that exact origin, e.g.
+`http://192.168.1.50:3000`: the API rejects sign-in and other changes coming from any
+other origin (cross-site request protection).
+
 Day-to-day commands (each package is checked on its own; CI runs all of them):
 
 | Frontend (root) | Backend |

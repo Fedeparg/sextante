@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { YahooInstrumentSearchProvider } from './yahoo-search.provider.js';
@@ -7,6 +8,21 @@ const BODY = { quotes: [{ symbol: 'AAPL', longname: 'Apple Inc.', quoteType: 'EQ
 describe('YahooInstrumentSearchProvider', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('logs a failed search without the line breaks of the raw query (no forged log lines)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('', { status: 503 }))),
+    );
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    await new YahooInstrumentSearchProvider().search('apple\n[Nest] LOG forged');
+
+    const [message] = warn.mock.calls.at(-1) ?? [];
+    expect(String(message)).toContain('apple?[Nest] LOG forged');
+    expect(String(message)).not.toContain('\n');
   });
 
   it('caches a repeated query: the second one does not hit Yahoo', async () => {
