@@ -50,12 +50,6 @@ export function marginalRate(base: number, brackets: readonly Bracket[]): number
   return brackets.length > 0 ? lastItem(brackets).rate : 0;
 }
 
-export function effectiveRate(base: number, brackets: readonly Bracket[]): number {
-  const b = nonNegative(base);
-  if (b === 0) return 0;
-  return (applyProgressiveBrackets(b, brackets) / b) * 100;
-}
-
 /**
  * IRPF — state scale for the general taxable base (base liquidable general, art. 63.1.1º LIRPF).
  * Applied as is, with no 0.5 factor: the law already gives it halved. Source: AEAT, Manual
@@ -75,7 +69,8 @@ export const IRPF_STATE_SCALE: readonly Bracket[] = [
  * identical to the state scale: its last bracket is a flat 22.50% from €60,000, without the
  * 24.50% from €300,000 (mixing them up would give 49% instead of 47%). It applies to Ceuta and
  * Melilla (DA 32ª LIRPF) and non-residents, and it is the one used with no region (see
- * `regions.ts`).
+ * `generalIncomeTax` in `irpf.ts`). Added to the state scale it gives the combined
+ * 19/24/30/37/45/47 general scale.
  */
 export const IRPF_DEFAULT_REGIONAL_SCALE: readonly Bracket[] = [
   { upTo: 12450, rate: 9.5 },
@@ -83,19 +78,6 @@ export const IRPF_DEFAULT_REGIONAL_SCALE: readonly Bracket[] = [
   { upTo: 35200, rate: 15 },
   { upTo: 60000, rate: 18.5 },
   { upTo: null, rate: 22.5 },
-];
-
-/**
- * IRPF — general scale: bracket-by-bracket sum of the state and default regional scales (47% =
- * 24.50 + 22.50). Applied with no region; each region has its own. Source: AEAT 2026.
- */
-export const IRPF_GENERAL_SCALE: readonly Bracket[] = [
-  { upTo: 12450, rate: 19 },
-  { upTo: 20200, rate: 24 },
-  { upTo: 35200, rate: 30 },
-  { upTo: 60000, rate: 37 },
-  { upTo: 300000, rate: 45 },
-  { upTo: null, rate: 47 },
 ];
 
 /** IRPF — savings scale (interest, dividends, capital gains). Source: AEAT 2026. */

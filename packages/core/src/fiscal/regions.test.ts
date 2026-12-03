@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  IRPF_DEFAULT_REGIONAL_SCALE,
-  IRPF_STATE_SCALE,
-  IRPF_GENERAL_SCALE,
-  applyProgressiveBrackets,
-  marginalRate,
-} from "./brackets.js";
+import { IRPF_DEFAULT_REGIONAL_SCALE, IRPF_STATE_SCALE, applyProgressiveBrackets, marginalRate } from "./brackets.js";
 import {
   REGIONS,
   REGION_CODES,
@@ -17,6 +11,7 @@ import {
   type RegionCode,
 } from "./regions.js";
 import { itemAt } from "../arrays.js";
+import { SUMMED_GENERAL_SCALE } from "../test-support/irpf-summed-scale.js";
 
 /** Test bases: zero, low brackets, every relevant boundary and high incomes. */
 const SAMPLE_BASES = [
@@ -48,7 +43,7 @@ describe("fallback regional scale (escala autonómica supletoria, art. 65 LIRPF)
     for (const base of SAMPLE_BASES) {
       const split =
         applyProgressiveBrackets(base, IRPF_STATE_SCALE) + applyProgressiveBrackets(base, IRPF_DEFAULT_REGIONAL_SCALE);
-      expect(split).toBeCloseTo(applyProgressiveBrackets(base, IRPF_GENERAL_SCALE), 6);
+      expect(split).toBeCloseTo(applyProgressiveBrackets(base, SUMMED_GENERAL_SCALE), 6);
     }
   });
 
@@ -56,7 +51,7 @@ describe("fallback regional scale (escala autonómica supletoria, art. 65 LIRPF)
     // Above €300,000 the combined marginal rate is 47% (24.5 + 22.5), not 49%.
     expect(marginalRate(400000, IRPF_DEFAULT_REGIONAL_SCALE)).toBe(22.5);
     expect(marginalRate(400000, IRPF_STATE_SCALE)).toBe(24.5);
-    expect(marginalRate(400000, IRPF_GENERAL_SCALE)).toBe(47);
+    expect(marginalRate(400000, SUMMED_GENERAL_SCALE)).toBe(47);
   });
 });
 
@@ -155,7 +150,7 @@ describe("Castilla-La Mancha", () => {
       const combined =
         applyProgressiveBrackets(base, IRPF_STATE_SCALE) +
         applyProgressiveBrackets(base, regionalScale("castilla-la-mancha"));
-      expect(combined).toBeCloseTo(applyProgressiveBrackets(base, IRPF_GENERAL_SCALE), 6);
+      expect(combined).toBeCloseTo(applyProgressiveBrackets(base, SUMMED_GENERAL_SCALE), 6);
     }
   });
 });
