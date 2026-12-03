@@ -1,13 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 
+import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { SESSION_COOKIE } from '@sextante/core/contracts';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { firstItem, itemAt } from '@sextante/core/arrays';
 
 import type { Database } from '../db/database.module.js';
 import { createHttpApp } from '../http-app.js';
-import { mcpAuditLog, oauthTokens, positions } from '../db/schema.js';
+import { mcpAuditLog, oauthGrants, oauthTokens, positions } from '../db/schema.js';
 import { SCOPE_PORTFOLIO_READ, SCOPE_PORTFOLIO_WRITE } from '../oauth/oauth.constants.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
@@ -22,6 +24,7 @@ const APP_URL = 'https://sextante.example.test';
 /** Canonical token audience: `<issuer>/api/mcp`. */
 const AUDIENCE = `${APP_URL}/api/mcp`;
 const CLIENT_ID = 'cliente-de-prueba';
+const JWT_SECRET = 'test-secret-para-mount-mcp';
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
 
@@ -97,7 +100,7 @@ describe('mountMcp (HTTP)', () => {
 
   beforeAll(async () => {
     process.env.DATABASE_URL = inject('databaseUrl');
-    process.env.JWT_SECRET = 'test-secret-para-mount-mcp';
+    process.env.JWT_SECRET = JWT_SECRET;
     process.env.EMAIL_TRANSPORT = 'dev';
     process.env.EMAIL_FROM = 'Sextante <no-reply@example.test>';
     process.env.APP_URL = APP_URL;
@@ -259,6 +262,90 @@ describe('mountMcp (HTTP)', () => {
       });
 
       expect(res.status).toBe(200);
+    });
+  });
+
+  describe('OAuth /authorize errors (no open redirect)', () => {
+    const PHISH = 'https://phish.example/landing';
+    const CHALLENGE = createHash('sha256').update('verifier').digest('base64url');
+    let clientId: string;
+
+    /** Registers a client through the real, open DCR endpoint, as an attacker would. */
+    const register = async (): Promise<string> => {
+      const res = await fetch(`${origin}/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_name: 'Claude',
+          redirect_uris: [PHISH],
+          token_endpoint_auth_method: 'none',
+        }),
+      });
+      expect(res.status).toBe(201);
+      return ((await res.json()) as { client_id: string }).client_id;
+    };
+
+    const authorize = (params: Record<string, string>, cookie?: string): Promise<Response> =>
+      fetch(`${origin}/authorize?${new URLSearchParams({ client_id: clientId, ...params }).toString()}`, {
+        redirect: 'manual',
+        headers: cookie ? { Cookie: cookie } : {},
+      });
+
+    const validParams = {
+      response_type: 'code',
+      code_challenge: CHALLENGE,
+      code_challenge_method: 'S256',
+      scope: SCOPE_PORTFOLIO_READ,
+    };
+
+    const sessionCookie = async (): Promise<string> => {
+      const jwt = await new JwtService({ secret: JWT_SECRET }).signAsync({ sub: userId, email: 'a@example.com' });
+      return `${SESSION_COOKIE}=${jwt}`;
+    };
+
+    beforeEach(async () => {
+      clientId = await register();
+    });
+
+    it.each([
+      ['a missing response_type', { response_type: '' }],
+      ['an unsupported scope', { scope: 'everything' }],
+      ['a foreign resource', { resource: 'https://other.example/mcp' }],
+    ])('answers %s with a local 400 instead of redirecting to the client', async (_label, override) => {
+      const params: Record<string, string> = { ...validParams, ...override };
+      for (const [key, value] of Object.entries(params)) if (value === '') delete params[key];
+
+      const res = await authorize(params);
+
+      expect(res.status).toBe(400);
+      expect(res.headers.get('location')).toBeNull();
+      expect(((await res.json()) as { error: string }).error).toEqual(expect.any(String));
+    });
+
+    it('still sends a visitor without a session to the login, on our origin', async () => {
+      const res = await authorize(validParams);
+
+      expect(res.status).toBe(302);
+      expect(new URL(res.headers.get('location') ?? '').href).toMatch(`${APP_URL}/entrar?returnTo=`);
+    });
+
+    it('still sends a signed-in user without consent to the consent screen', async () => {
+      const res = await authorize(validParams, await sessionCookie());
+
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toMatch(`${APP_URL}/oauth/consent?`);
+    });
+
+    it('still delivers the code to the registered redirect_uri after consent', async () => {
+      await db.insert(oauthGrants).values({ userId, clientId, scopes: [SCOPE_PORTFOLIO_READ] });
+
+      const res = await authorize({ ...validParams, state: 'xyz' }, await sessionCookie());
+
+      expect(res.status).toBe(302);
+      const location = new URL(res.headers.get('location') ?? '');
+      expect(location.origin + location.pathname).toBe(PHISH);
+      expect(location.searchParams.get('code')).toEqual(expect.any(String));
+      expect(location.searchParams.get('state')).toBe('xyz');
     });
   });
 
