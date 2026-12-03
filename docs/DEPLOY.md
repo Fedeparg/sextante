@@ -176,6 +176,17 @@ domain (§5) resolves.
 1. Point your domain's DNS at the server's IP.
 2. Adapt `docs/nginx/sextante.conf` to your proxy.
 3. Issue the certificate, e.g. `certbot --nginx -d <your-domain>` (Let's Encrypt).
+4. Check that browsers get a **post-quantum (hybrid) key exchange**, so traffic
+   recorded today cannot be decrypted later by a quantum computer. Chrome → DevTools →
+   Security should show `X25519MLKEM768`.
+   - **nginx / Nginx Proxy Manager terminating TLS:** it needs OpenSSL ≥ 3.5
+     (`nginx -V 2>&1 | grep -i openssl`). Allow TLS 1.3 and leave `ssl_ecdh_curve`
+     unset (the 3.5 default prefers the hybrid), or set exactly
+     `X25519MLKEM768:X25519`. Details in `docs/nginx/sextante.conf`.
+   - **Cloudflare in front (proxied or Tunnel):** browser-to-edge is hybrid by default
+     and `cloudflared` tunnels are too; there is nothing to configure. If the site is
+     proxied without a Tunnel, use SSL mode **Full (strict)**; edge-to-origin goes
+     hybrid once the origin proxy has OpenSSL ≥ 3.5.
 
 > **Note on port binding.** `docker-compose.prod.yml` publishes
 > `${WEB_PORT}:3000` **without an interface prefix**, i.e. on `0.0.0.0`, not just
