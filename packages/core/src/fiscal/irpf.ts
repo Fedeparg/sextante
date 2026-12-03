@@ -1,7 +1,7 @@
 // IRPF on employment income (payslip, withholding, pension plans, self-employed): an indicative
 // approximation of the AEAT two-scale calculation. Pure core module.
-// Scope and assumptions: see ./README.md. With no region, the regional tax uses the default regional
-// scale.
+// Scope and assumptions: see ./README.md. With no region, the regional tax uses the default
+// regional scale.
 
 import { itemAt } from "../arrays.js";
 import { nonNegative } from "../inputs.js";

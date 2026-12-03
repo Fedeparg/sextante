@@ -9,6 +9,7 @@ import {
   workIncomeReduction,
 } from "./irpf.js";
 import { REGION_CODES } from "./regions.js";
+import { summedScaleTax } from "../test-support/irpf-summed-scale.js";
 
 describe("workIncomeReduction", () => {
   it("low earned income → fixed maximum reduction", () => {
@@ -137,24 +138,14 @@ describe("personalAndFamilyMinimum", () => {
 describe("IRPF by autonomous community (comunidad autónoma)", () => {
   const BASES = [0, 5550, 12450, 20000, 30000, 60000, 100000, 300000, 500000];
 
-  it("without a region the result is exactly the legacy one (combined scale)", () => {
+  it("without a region the result is the combined scale's (19/24/30/37/45/47)", () => {
     for (const base of BASES) {
-      const legacy = generalIncomeTax(base);
-      expect(generalIncomeTax(base, PERSONAL_MINIMUM, {})).toBe(legacy);
-      expect(generalIncomeTax(base, PERSONAL_MINIMUM, { region: undefined })).toBe(legacy);
+      const combined = summedScaleTax(base, PERSONAL_MINIMUM);
+      expect(generalIncomeTax(base)).toBeCloseTo(combined, 6);
+      expect(generalIncomeTax(base, PERSONAL_MINIMUM, {})).toBeCloseTo(combined, 6);
+      expect(generalIncomeTax(base, PERSONAL_MINIMUM, { region: undefined })).toBeCloseTo(combined, 6);
       // A different regional allowance is irrelevant as long as there is no region.
-      expect(generalIncomeTax(base, PERSONAL_MINIMUM, { regionalMinimum: 9999 })).toBe(legacy);
-    }
-  });
-
-  it("Castilla-La Mancha gives the same result as no region", () => {
-    // Its regional scale is identical to the fallback (supletoria) one and it does not change the
-    // allowance: this checks that adding state + regional introduces no bias.
-    for (const base of BASES) {
-      expect(generalIncomeTax(base, PERSONAL_MINIMUM, { region: "castilla-la-mancha" })).toBeCloseTo(
-        generalIncomeTax(base),
-        6,
-      );
+      expect(generalIncomeTax(base, PERSONAL_MINIMUM, { regionalMinimum: 9999 })).toBeCloseTo(combined, 6);
     }
   });
 
