@@ -11,8 +11,10 @@ import ChoiceSelect from "@/shared/ui/ChoiceSelect";
 import DecimalField, { useDecimalText } from "@/shared/ui/DecimalField";
 import { inputClass } from "@/shared/ui/field-classes";
 import FormField from "@/shared/ui/FormField";
+import { listAll } from "@/shared/is-one-of";
 
-const LOT_KINDS: readonly PositionLotKind[] = ["buy", "sell"];
+/** Every lot kind, in display order (`listAll` fails to compile if one is missing). */
+const LOT_KINDS = listAll<PositionLotKind>()(["buy", "sell"]);
 
 type Props = {
   /** Lot being edited, or `null` to create a new one. */

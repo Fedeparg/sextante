@@ -17,9 +17,10 @@ import NumField from "./NumField";
  *
  * A custom hook, not a component that owns its state: the calculator needs the values for its
  * own computation (it spreads them into `useInputs`), and a hook is how React lets several
- * components reuse the same group of state hooks. It must be called at the point where the
- * calculator used to declare these fields: hooks register their URL keys in call order, and that
- * order is the order of the parameters in a shared link.
+ * components reuse the same group of state hooks. The six fields register in the order below
+ * (payroll's and self-employed's original order; net salary used to declare `jointReturn` after
+ * `disability`). Registration order only decides the order of keys in a saved scenario's JSON
+ * and of parameters newly written to the URL; values and their decoding do not depend on it.
  */
 export function usePersonalCircumstances() {
   const age = useBoundNumberField("age", 30);

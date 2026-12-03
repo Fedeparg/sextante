@@ -16,8 +16,10 @@ import Button from "@/shared/ui/Button";
 import ChoiceSelect from "@/shared/ui/ChoiceSelect";
 import DecimalField from "@/shared/ui/DecimalField";
 import { inputClass } from "@/shared/ui/field-classes";
+import { listAll } from "@/shared/is-one-of";
 
-const SAVINGS_GROUPS: readonly SavingsGroup[] = ["gains", "capitalIncome"];
+/** Every savings group, in display order (`listAll` fails to compile if one is missing). */
+const SAVINGS_GROUPS = listAll<SavingsGroup>()(["gains", "capitalIncome"]);
 
 type Row = { key: number; originYear: number; kind: SavingsGroup; amount: string };
 

@@ -63,11 +63,11 @@ export default function MonteCarloCalculator() {
     stockShare,
   });
   const latestInputs = useMemo(() => {
-    const { model, stockShare, ...rest } = fields;
+    const { model: modelKind, stockShare: share, ...rest } = fields;
     return {
       ...rest,
-      returnModel: (model === "historical"
-        ? { kind: "historical", stockShare }
+      returnModel: (modelKind === "historical"
+        ? { kind: "historical", stockShare: share }
         : { kind: "lognormal" }) satisfies ReturnModel,
     };
   }, [fields]);
