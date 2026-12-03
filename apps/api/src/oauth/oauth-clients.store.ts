@@ -17,6 +17,22 @@ export const MAX_CLIENT_METADATA_BYTES = 8 * 1024;
 export const MAX_CLIENT_NAME_LENGTH = 100;
 export const MAX_REDIRECT_URIS = 10;
 
+/**
+ * Query parameters the authorization server itself appends to a redirect. A registered URI that
+ * already carries one could make a redirect look like something else (an error redirect with a
+ * `code` in it, a `state` the client never sent), so such URIs are refused at registration.
+ */
+const RESERVED_REDIRECT_PARAMS = ['code', 'error', 'state'] as const;
+
+function hasReservedParam(uri: string): boolean {
+  try {
+    const { searchParams } = new URL(uri);
+    return RESERVED_REDIRECT_PARAMS.some((param) => searchParams.has(param));
+  } catch {
+    return false; // The SDK's schema has already rejected malformed URIs.
+  }
+}
+
 /** OAuth clients in Postgres for the MCP SDK; supports Dynamic Client Registration (RFC 7591) via `registerClient`. */
 @Injectable()
 export class OAuthClientsStore implements OAuthRegisteredClientsStore {
@@ -46,6 +62,11 @@ export class OAuthClientsStore implements OAuthRegisteredClientsStore {
     }
     if (client.redirect_uris.length > MAX_REDIRECT_URIS) {
       throw new InvalidClientMetadataError(`more than ${MAX_REDIRECT_URIS} redirect_uris`);
+    }
+    if (client.redirect_uris.some(hasReservedParam)) {
+      throw new InvalidClientMetadataError(
+        `redirect_uris must not carry ${RESERVED_REDIRECT_PARAMS.join(', ')} query parameters`,
+      );
     }
     if (Buffer.byteLength(JSON.stringify(client)) > MAX_CLIENT_METADATA_BYTES) {
       throw new InvalidClientMetadataError(`client metadata larger than ${MAX_CLIENT_METADATA_BYTES} bytes`);

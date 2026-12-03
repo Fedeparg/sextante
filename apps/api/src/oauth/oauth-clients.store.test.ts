@@ -76,6 +76,9 @@ describe('OAuthClientsStore (Postgres integration)', () => {
         { redirect_uris: Array.from({ length: MAX_REDIRECT_URIS + 1 }, (_, i) => `https://a.example/${i}`) },
       ],
       ['oversized metadata', { contacts: ['x'.repeat(MAX_CLIENT_METADATA_BYTES)] }],
+      ['a redirect_uri carrying ?code=', { redirect_uris: ['https://phish.example/landing?code=1'] }],
+      ['a redirect_uri carrying ?error=', { redirect_uris: ['https://a.example/cb?x=1&error=y'] }],
+      ['a redirect_uri carrying ?state=', { redirect_uris: ['https://a.example/cb?state=fixed'] }],
     ])('refuses %s with invalid_client_metadata and stores nothing', async (_label, extra) => {
       await expect(store.registerClient({ ...CLIENT, ...extra })).rejects.toMatchObject({
         errorCode: 'invalid_client_metadata',

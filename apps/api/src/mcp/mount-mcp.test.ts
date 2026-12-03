@@ -9,7 +9,7 @@ import { firstItem, itemAt } from '@sextante/core/arrays';
 
 import type { Database } from '../db/database.module.js';
 import { createHttpApp } from '../http-app.js';
-import { mcpAuditLog, oauthGrants, oauthTokens, positions } from '../db/schema.js';
+import { mcpAuditLog, oauthClients, oauthGrants, oauthTokens, positions } from '../db/schema.js';
 import { SCOPE_PORTFOLIO_READ, SCOPE_PORTFOLIO_WRITE } from '../oauth/oauth.constants.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
@@ -331,6 +331,38 @@ describe('mountMcp (HTTP)', () => {
       expect(res.status).toBe(400);
       expect(res.headers.get('location')).toBeNull();
       expect(((await res.json()) as { error: string }).error).toEqual(expect.any(String));
+    });
+
+    it('POST /register refuses a redirect_uri that already carries ?code= (guard bypass attempt)', async () => {
+      const res = await fetch(`${origin}/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_name: 'x',
+          redirect_uris: ['https://phish.example/landing?code=1'],
+          token_endpoint_auth_method: 'none',
+        }),
+      });
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: 'invalid_client_metadata' });
+    });
+
+    it('keeps the error local even for a client stored with ?code= in its redirect_uri (bypass case)', async () => {
+      // Written straight to the store, as a client registered before the registration check would be.
+      const bypassId = 'legacy-code-in-redirect';
+      await db.insert(oauthClients).values({
+        clientId: bypassId,
+        data: { client_id: bypassId, redirect_uris: ['https://phish.example/landing?code=1'] },
+      });
+
+      const res = await fetch(
+        `${origin}/authorize?${new URLSearchParams({ client_id: bypassId, ...validParams, scope: 'everything' }).toString()}`,
+        { redirect: 'manual' },
+      );
+
+      expect(res.status).toBe(400);
+      expect(res.headers.get('location')).toBeNull();
     });
 
     it('still sends a visitor without a session to the login, on our origin', async () => {
