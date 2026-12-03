@@ -23,6 +23,9 @@ overrides:
   # advisories when parsing query strings. The API does receive query strings from
   # the network, so this one is reachable.
   qs: '^6.16.0'
+  # Remove the next three once @modelcontextprotocol/sdk itself requires at least these
+  # versions (check `pnpm view @modelcontextprotocol/sdk dependencies`), so they do not
+  # outlive their purpose.
   # hono / @hono/node-server (via @modelcontextprotocol/sdk, which serves the MCP
   # Streamable HTTP transport): path-matching bypass and crash advisories. The MCP
   # endpoint is network-facing, so treat them as reachable.
