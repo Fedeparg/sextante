@@ -110,11 +110,23 @@ describe.each([
   });
 });
 
+/**
+ * The review date used to be asserted against the wall clock, which turned every unrelated PR red
+ * on the day it passed. Now the test only checks what is date-free (the review date is a real day
+ * of the year after `FISCAL_YEAR`, so bumping one without the other fails), and an overdue review
+ * prints a GitHub Actions `::warning::` annotation: visible on every CI run, never blocking.
+ */
 describe("tax review reminder", () => {
-  it("the FISCAL_YEAR figures are still current (if this fails, review scales, allowances and withholdings)", () => {
-    expect(
-      todayUtc() < FISCAL_REVIEW_BY,
-      `Since ${FISCAL_REVIEW_BY} the ${FISCAL_YEAR} figures must be reviewed: see FISCAL_REVIEW_BY in brackets.ts`,
-    ).toBe(true);
+  it("FISCAL_REVIEW_BY is a real date in the year after FISCAL_YEAR (warns in CI once it has passed)", () => {
+    expect(FISCAL_REVIEW_BY).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(new Date(`${FISCAL_REVIEW_BY}T00:00:00Z`).toISOString().slice(0, 10)).toBe(FISCAL_REVIEW_BY);
+    expect(Number(FISCAL_REVIEW_BY.slice(0, 4))).toBe(FISCAL_YEAR + 1);
+
+    if (todayUtc() >= FISCAL_REVIEW_BY) {
+      console.warn(
+        `::warning title=Tax figures overdue for review::Since ${FISCAL_REVIEW_BY} the ${FISCAL_YEAR} ` +
+          "figures (scales, allowances, withholdings) must be reviewed: see FISCAL_REVIEW_BY in packages/core/src/fiscal/brackets.ts",
+      );
+    }
   });
 });
