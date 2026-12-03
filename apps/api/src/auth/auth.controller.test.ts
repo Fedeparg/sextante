@@ -529,6 +529,24 @@ describe('AuthController (HTTP)', () => {
     });
   });
 
+  describe('DELETE /auth/account', () => {
+    it("removes the user's pending and used login links, and only theirs (GDPR erasure)", async () => {
+      const token = await requestToken('a@example.com');
+      const jwt = cookieValue(sessionSetCookie(await postJson(`${baseUrl}/verify`, { token })) ?? '');
+      await requestToken('a@example.com');
+      await requestToken('b@example.com');
+
+      const res = await fetch(`${baseUrl}/account`, {
+        method: 'DELETE',
+        headers: { Cookie: `${SESSION_COOKIE}=${jwt}` },
+      });
+
+      expect(res.status).toBe(204);
+      const remaining = await db.select({ email: loginTokens.email }).from(loginTokens);
+      expect(remaining).toEqual([{ email: 'b@example.com' }]);
+    });
+  });
+
   describe('cross-site requests (CSRF)', () => {
     const verifyWith = (token: string, headers: Record<string, string>): Promise<Response> =>
       fetch(`${baseUrl}/verify`, {

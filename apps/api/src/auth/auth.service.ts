@@ -115,10 +115,15 @@ export class AuthService {
    * Deletes the user's account (GDPR right to erasure). Removes the `users` row; everything else
    * (`positions`, `position_lots`, `portfolio_snapshots`, `saved_scenarios`,
    * `user_notification_settings`, OAuth tokens and grants) goes via `ON DELETE CASCADE`. The
-   * `userId` comes from the JWT.
+   * `login_tokens` are keyed by email with no foreign key, so they are deleted explicitly in the
+   * same transaction: otherwise the address would outlive the account until the retention job.
+   * The `userId` comes from the JWT.
    */
   async deleteAccount(userId: string): Promise<void> {
-    await this.db.delete(users).where(eq(users.id, userId));
+    await this.db.transaction(async (tx) => {
+      const [deleted] = await tx.delete(users).where(eq(users.id, userId)).returning({ email: users.email });
+      if (deleted) await tx.delete(loginTokens).where(eq(loginTokens.email, deleted.email));
+    });
   }
 
   private async upsertUser(email: string): Promise<User> {
