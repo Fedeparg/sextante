@@ -312,6 +312,7 @@ export function withdrawalSensitivity(
   rates: readonly number[] = SENSITIVITY_RATES,
   options: MonteCarloOptions = {},
 ): SensitivityRow[] {
+  if (rates.length === 0) return [];
   const setup = setupSimulation(input, options);
   const { paths, annualExpenses, currentSavings, annualSavings, retirementYears, horizon, drawPath } = setup;
   const scenarios = rates.map((rate) => {
