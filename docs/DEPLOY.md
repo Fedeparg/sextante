@@ -189,10 +189,12 @@ domain (§5) resolves.
      (`nginx -V 2>&1 | grep -i openssl`). Allow TLS 1.3 and leave `ssl_ecdh_curve`
      unset (the 3.5 default prefers the hybrid), or set exactly
      `X25519MLKEM768:X25519`. Details in `docs/nginx/sextante.conf`.
-   - **Cloudflare in front (proxied or Tunnel):** browser-to-edge is hybrid by default
-     and `cloudflared` tunnels are too; there is nothing to configure. If the site is
-     proxied without a Tunnel, use SSL mode **Full (strict)**; edge-to-origin goes
-     hybrid once the origin proxy has OpenSSL ≥ 3.5.
+   - **Cloudflare in front (proxied or Tunnel):** browser-to-edge is hybrid by default,
+     and recent `cloudflared` versions use it for the tunnel too. If the site is proxied
+     without a Tunnel, use SSL mode **Full (strict)**. Edge-to-origin is a separate leg:
+     Cloudflare can offer the hybrid to origins that support it (OpenSSL ≥ 3.5 on the
+     origin proxy), depending on the zone's origin post-quantum setting, so check that
+     setting in the dashboard rather than assuming it.
 
 > **Note on port binding.** `docker-compose.prod.yml` publishes
 > `${WEB_PORT}:3000` **without an interface prefix**, i.e. on `0.0.0.0`, not just
