@@ -27,7 +27,7 @@ type RechartsRow = Record<string, unknown>;
 type PlotSeries = { key: string; name: string; color: string; dashed?: boolean };
 type PlotBand = { lowKey: string; highKey: string; name: string; color: string };
 
-export type TimeSeriesPlotProps = {
+type TimeSeriesPlotProps = {
   data: readonly object[];
   xKey: string;
   stack: readonly PlotSeries[];
