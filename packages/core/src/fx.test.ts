@@ -69,12 +69,25 @@ describe("convertCurrency consistency", () => {
     );
   });
 
-  it("A -> C directly equals A -> B -> C (no arbitrage through the USD pivot)", () => {
-    // 100 EUR -> 110 USD -> 88 GBP; 100 EUR -> GBP directly is 110 / 1.25 = 88.
-    const viaUsd = convertCurrency(defined(convertCurrency(100, "EUR", "USD", RATES)), "USD", "GBP", RATES);
-    expect(viaUsd).toBeCloseTo(88, 9);
+  it("A -> B -> C equals A -> C for every intermediate currency (no arbitrage, not only via USD)", () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -1e9, max: 1e9, noNaN: true }),
+        fc.constantFrom(...CURRENCIES),
+        fc.constantFrom(...CURRENCIES),
+        fc.constantFrom(...CURRENCIES),
+        (amount, a, b, c) => {
+          const viaB = convertCurrency(defined(convertCurrency(amount, a, b, MORE_RATES)), b, c, MORE_RATES);
+          const direct = convertCurrency(amount, a, c, MORE_RATES);
+          return viaB !== null && direct !== null && Math.abs(viaB - direct) <= 1e-9 * Math.max(1, Math.abs(direct));
+        },
+      ),
+    );
+  });
+
+  it("anchors the pivot with hand-computed values and keeps the sign", () => {
+    // 100 EUR -> GBP: 100 x 1.1 / 1.25 = 88; -50 EUR -> USD: -50 x 1.1 = -55 (a loss stays a loss).
     expect(convertCurrency(100, "EUR", "GBP", RATES)).toBeCloseTo(88, 9);
-    // Sign is preserved: a loss converts to a loss. -50 EUR x 1.1 = -55 USD.
     expect(convertCurrency(-50, "EUR", "USD", RATES)).toBeCloseTo(-55, 9);
   });
 });
