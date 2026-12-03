@@ -358,6 +358,29 @@ describe('ImportsService (Postgres integration)', () => {
     expect(plan.warnings).toEqual([{ code: 'trade_tax_ignored', count: 1 }]);
   });
 
+  it('two simultaneous confirms of the same file (double click, two tabs) create each trade once', async () => {
+    // Two connections so both transactions really overlap (the default test DB has one).
+    const concurrent = createTestDb({ max: 4 });
+    try {
+      const parallel = buildImportsService(concurrent.db);
+      const userId = await insertUser(db, 'a@example.com');
+      // Expected state derived from the file: 2 buys of 1 + 2 units -> 2 lots, 3 units held,
+      // average (1 x 100 + 2 x 130) / 3 = 120.
+      const file = csv(trade('BUY', ETF, '1', '100', 3), trade('BUY', ETF, '2', '130', 4));
+
+      const results = await Promise.allSettled([parallel.confirm(userId, file), parallel.confirm(userId, file)]);
+
+      expect(results.some((r) => r.status === 'fulfilled')).toBe(true);
+      expect(await lotsOf(userId)).toHaveLength(2);
+      const held = await positionsOf(userId);
+      expect(held).toHaveLength(1);
+      expect(firstItem(held).quantity).toBe('3.000000');
+      expect(Number(firstItem(held).avgPrice)).toBeCloseTo(120, 6);
+    } finally {
+      await concurrent.close();
+    }
+  });
+
   it('rejects non-Trade Republic files with a stable code', async () => {
     const userId = await insertUser(db, 'a@example.com');
     const error = await service.preview(userId, 'a,b\n1,2\n').catch((e: unknown) => e);
