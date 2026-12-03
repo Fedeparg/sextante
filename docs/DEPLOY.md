@@ -125,8 +125,9 @@ Umami (see §7); when empty, the tracker is not loaded.
 > session. Set it once.
 
 > With `NODE_ENV=production` the API **refuses to start** if `JWT_SECRET` is the
-> development one or shorter than 32 characters, if `COOKIE_SECURE` is not `true`
-> or if `APP_URL` does not start with `https://` (`apps/api/src/config/env.ts`).
+> development one or shorter than 32 characters, if `COOKIE_SECURE` is not `true`,
+> if `APP_URL` does not start with `https://` or if `EMAIL_TRANSPORT` is not
+> `resend` (the dev transport logs magic links) (`apps/api/src/config/env.ts`).
 
 ## 3. Email (Resend)
 

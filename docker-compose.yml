@@ -60,8 +60,9 @@ services:
     environment:
       PORT: 3001
       # DEV by default (works out of the box). In PRODUCTION (UNRAID) set via
-      # .env: NODE_ENV=production + a strong JWT_SECRET + COOKIE_SECURE=true. With
-      # NODE_ENV=production, the API REFUSES to start with the default JWT_SECRET.
+      # .env: NODE_ENV=production + a strong JWT_SECRET + COOKIE_SECURE=true +
+      # EMAIL_TRANSPORT=resend. With NODE_ENV=production, the API REFUSES to start with
+      # the default JWT_SECRET or the dev email transport.
       NODE_ENV: ${NODE_ENV:-development}
       # Inside the Compose network, the DB host is the service name.
       DATABASE_URL: postgres://${POSTGRES_USER:-sextante}:${POSTGRES_PASSWORD:-sextante_dev}@postgres:5432/${POSTGRES_DB:-sextante}
