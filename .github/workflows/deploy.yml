@@ -13,7 +13,9 @@
 #   2. The checkout uses the CI run's `head_sha`, not the branch tip: if new commits
 #      landed while CI was running, EXACTLY what was validated gets deployed.
 #   3. `workflow_dispatch` is kept as a manual escape hatch (redeploy without touching
-#      code, deploy if the gate gets stuck, or go back to a given commit with `ref`).
+#      code, or go back to a given commit with `ref`), but only for commits that are
+#      on `main` AND passed `ci` on a push to `main` (step "Check the manual target").
+#      It can no longer deploy an arbitrary branch or an unvalidated commit.
 #
 # Deployment safety:
 #   - The job only succeeds once `api` and `web` report healthy (a crash loop fails it).
@@ -42,10 +44,10 @@ on:
   workflow_run:
     workflows: [ci]
     types: [completed]
-  workflow_dispatch: # allows triggering it by hand from the Actions tab
+  workflow_dispatch: # allows triggering it by hand from the Actions tab (from `main` only)
     inputs:
       ref:
-        description: SHA, branch or tag to deploy (empty = the branch selected above)
+        description: SHA on main that passed CI (empty = the tip of main)
         required: false
         default: ''
 
@@ -66,8 +68,12 @@ jobs:
     #   queued forever. CAUTION: this is NOT a security control (a PR from a fork can bring
     #   its own workflow without this `if`); what keeps other copies harmless is that they
     #   have no registered runner.
-    # - `workflow_dispatch`: a manual trigger is accepted with no further checks (only
-    #   someone with write access to the repo can launch it).
+    # - `workflow_dispatch`: only when launched from `main`, so the workflow definition that
+    #   runs (and holds the secrets) is the reviewed one on `main`, not a branch's copy. The
+    #   commit to deploy is then checked against `main` and its CI result (first step).
+    #   CAUTION: a branch can carry an edited copy of this file without these checks; the
+    #   control that holds against that is a `production` environment restricted to
+    #   `main` (GitHub settings, see docs/DEPLOY.md).
     # - `workflow_run`: only if CI ended green on a `push` to `main` of THIS repository.
     #   `head_branch` alone is not enough: it is the branch name in the SOURCE repository,
     #   so a fork PR from a branch called `main` would pass it once CI is approved and
@@ -75,13 +81,20 @@ jobs:
     #   `head_repository == github.repository` rules out PRs and forks.
     if: >-
       github.repository == 'Fedeparg/sextante' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.head_branch == 'main'))
     # BOTH labels: only matches the Sextante runner, not other runners.
     runs-on: [self-hosted, sextante]
+    # A normal deploy takes a few minutes; the default (360 min on self-hosted) would hold the
+    # runner and the `deploy-prod` concurrency group for hours if a build or pull hung.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # To look up the CI result of a manually requested commit.
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,8 +104,38 @@ jobs:
           # By hand, the given `ref` (e.g. the SHA to roll back to).
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.ref || github.ref }}
           # Full history: needed to tell whether there are new migrations since the deployed
-          # commit (step "Back up the database before migrating").
+          # commit (step "Back up the database before migrating") and whether a manual target
+          # is on `main`.
           fetch-depth: 0
+          # No later step talks to GitHub through git: do not leave the job token in
+          # .git/config on the runner.
+          persist-credentials: false
+
+      # Manual runs only: the requested commit must be on `main` and must have passed `ci` on a
+      # push to `main`, the same bar as the automatic path. Rolling back to an earlier commit of
+      # `main` still works; deploying a branch, a tag off `main` or an untested commit does not.
+      # Trade-off: if CI itself is broken there is no "deploy anyway" button any more; fix CI or
+      # follow the manual procedure in docs/DEPLOY.md on the server.
+      - name: Check the manual target
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$sha is not on main; only commits on main can be deployed."
+            exit 1
+          fi
+          runs="$(curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&branch=main&status=success&per_page=1")"
+          if ! grep -Eq '"total_count": *[1-9]' <<<"$runs"; then
+            echo "::error::$sha has no successful ci run on a push to main."
+            exit 1
+          fi
+          echo "$sha is on main and passed ci."
 
       - name: Materialise the production .env (ephemeral)
         env:
@@ -112,14 +155,17 @@ jobs:
           ANALYTICS_DB_PASSWORD: ${{ secrets.ANALYTICS_DB_PASSWORD }}
           ANALYTICS_APP_SECRET: ${{ secrets.ANALYTICS_APP_SECRET }}
           NEXT_PUBLIC_ANALYTICS_WEBSITE_ID: ${{ vars.NEXT_PUBLIC_ANALYTICS_WEBSITE_ID }}
+        shell: bash
         run: |
+          set -euo pipefail
           umask 077
-          # Heredoc WITHOUT -x: values are expanded from the step's environment
-          # (not interpolated into the command line, so they do not end up in the logs).
-          cat > .env <<EOF
+          {
+            # Static settings: a QUOTED heredoc, so nothing in it is expanded or executed
+            # (an unquoted one runs any backtick or $(...) with every secret in scope).
+            cat <<'EOF'
           NODE_ENV=production
           APP_URL=https://sextante.fpardo.net
-          # Canonical public URL: baked in by the `web` build (SEO, sitemap, robots).
+          # Canonical public URL: baked in by the web build (SEO, sitemap, robots).
           NEXT_PUBLIC_SITE_URL=https://sextante.fpardo.net
           COOKIE_SECURE=true
           EMAIL_TRANSPORT=resend
@@ -127,19 +173,22 @@ jobs:
           WEB_PORT=8790
           RCLONE_REMOTE=gdrive:sextante-backups
           BACKUP_RETENTION_DAYS=7
-          POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-          JWT_SECRET=${JWT_SECRET}
-          RESEND_API_KEY=${RESEND_API_KEY}
-          OPENFIGI_API_KEY=${OPENFIGI_API_KEY}
-          REVALIDATE_TOKEN=${REVALIDATE_TOKEN}
-          BACKUP_GPG_PASSPHRASE=${BACKUP_GPG_PASSPHRASE}
-          RCLONE_CONF_BASE64=${RCLONE_CONF_BASE64}
-          STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
-          NEXT_PUBLIC_DONATIONS_ENABLED=${NEXT_PUBLIC_DONATIONS_ENABLED}
-          ANALYTICS_DB_PASSWORD=${ANALYTICS_DB_PASSWORD}
-          ANALYTICS_APP_SECRET=${ANALYTICS_APP_SECRET}
-          NEXT_PUBLIC_ANALYTICS_WEBSITE_ID=${NEXT_PUBLIC_ANALYTICS_WEBSITE_ID}
           EOF
+            # Secrets and variables: written verbatim with printf, read from the step's
+            # environment (never interpolated into the script, so they stay out of the logs).
+            # A line break inside a value would inject extra .env lines: refuse it.
+            for name in POSTGRES_PASSWORD JWT_SECRET RESEND_API_KEY OPENFIGI_API_KEY \
+              REVALIDATE_TOKEN BACKUP_GPG_PASSPHRASE RCLONE_CONF_BASE64 STRIPE_SECRET_KEY \
+              NEXT_PUBLIC_DONATIONS_ENABLED ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET \
+              NEXT_PUBLIC_ANALYTICS_WEBSITE_ID; do
+              value="${!name}"
+              if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+                echo "::error::$name contains a line break; refusing to write the .env." >&2
+                exit 1
+              fi
+              printf '%s=%s\n' "$name" "$value"
+            done
+          } > .env
 
       - name: Keep the previous images
         run: |

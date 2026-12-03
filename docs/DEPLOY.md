@@ -289,9 +289,11 @@ too.
 
 - **Updating:** push to `main` → CI and, if it passes, an automatic redeploy. The
   `sextante_pgdata` volume persists; new migrations are applied automatically.
-- **Deploying by hand:** *Actions* tab → `deploy` workflow → *Run workflow*.
-  It is the escape hatch for redeploying without touching code, or if the gate gets stuck.
-  The optional `ref` input deploys a given SHA, branch or tag.
+- **Deploying by hand:** *Actions* tab → `deploy` workflow → *Run workflow* on `main`.
+  It is the escape hatch for redeploying without touching code or rolling back. The
+  optional `ref` input deploys a given SHA, which must be on `main` and have passed `ci`
+  on a push to `main` (the job checks both and stops otherwise). There is no "deploy
+  anyway" path: if CI itself is broken, fix it, or roll back with the fast option below.
 - **A deployment is green only when `api` and `web` are healthy.** After `up`, the job
   polls their Docker healthchecks for up to 3 minutes and fails (printing the last log
   lines) if either does not get there.
@@ -315,8 +317,10 @@ too.
   are kept. Restore one with `pg_restore --clean --if-exists -d sextante`. It
   complements the nightly encrypted backups (§6); it does not replace them.
 - **Red CI = no deployment.** Production stays on the previous version; fix the
-  failure and push again. There is no way to skip the gate except the manual
-  trigger, which is deliberately explicit.
+  failure and push again. The manual trigger does not skip the gate either: it only
+  deploys commits on `main` that passed `ci` on a push. A main commit whose push run was
+  cancelled by a newer push (CI cancels superseded runs) cannot be redeployed by hand;
+  deploy a later green commit instead.
 - **Additive migrations (expand/contract).** `migrate` runs before the API is
   recreated, so for a few seconds the **previous** API serves with the **new**
   schema, and a rollback to the previous image also leaves it on that schema. That
