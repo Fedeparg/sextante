@@ -8,7 +8,16 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import type { Database } from './db/database.module.js';
-import { incomeEvents, positionLots, positions, savedScenarios } from './db/schema.js';
+import {
+  incomeEvents,
+  oauthClients,
+  oauthGrants,
+  portfolioSnapshots,
+  positionLots,
+  positions,
+  savedScenarios,
+  savingsPendingBalances,
+} from './db/schema.js';
 import { createTestDb, insertUser, resetDb } from '../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../test/startup-jobs.js';
 
@@ -24,6 +33,8 @@ const loadAppModule = async () => (await import('./app.module.js')).AppModule;
 
 const SECRET = 'test-secret-for-rest-isolation';
 const MARKER = 'SECRETB';
+/** Distinctive amount for the endpoints that only return numbers. */
+const PROBE_AMOUNT = '4242.42';
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 
 let nextClientIp = 1;
@@ -95,6 +106,32 @@ describe('REST authorization (HTTP)', () => {
         .values({ userId: idB, slug: 'fire', name: MARKER, inputs: { note: MARKER } })
         .returning({ id: savedScenarios.id }),
     );
+    // A realised sale, a pending balance, a history point and a connected app, so every list
+    // endpoint has B data that could leak.
+    await db.insert(positionLots).values({
+      userId: idB,
+      positionId: position.id,
+      kind: 'sell',
+      quantity: '1',
+      price: '150',
+      tradedAt: '2025-06-02',
+    });
+    await db
+      .insert(savingsPendingBalances)
+      .values({ userId: idB, originYear: 2024, kind: 'gains', amount: PROBE_AMOUNT });
+    await db.insert(portfolioSnapshots).values({
+      userId: idB,
+      date: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+      invested: PROBE_AMOUNT,
+      marketValue: PROBE_AMOUNT,
+      valuedPositions: 1,
+      totalPositions: 1,
+      fxRates: { USD: 1, EUR: 1.1 },
+    });
+    await db
+      .insert(oauthClients)
+      .values({ clientId: 'app-b', data: { client_id: 'app-b', client_name: MARKER, redirect_uris: [] } });
+    await db.insert(oauthGrants).values({ userId: idB, clientId: 'app-b', scopes: ['portfolio:read'] });
     return { positionId: position.id, lotId: lot.id, incomeId: income.id, scenarioId: scenario.id };
   };
 
@@ -223,30 +260,36 @@ describe('REST authorization (HTTP)', () => {
   });
 
   it.each([
-    '/positions',
-    '/positions/lots',
-    '/income',
-    '/scenarios',
-    '/tax-return/2025',
-    '/tax-return/pending-balances',
-    '/portfolio/history',
-    '/auth/account/export',
-    '/account/connections',
-  ])('GET %s as A shows nothing of B, even with a forged ?userId=', async (path) => {
+    ['/positions', MARKER],
+    // Lots carry no ticker: B's position id is what would leak.
+    ['/positions/lots', (b: SeededB) => b.positionId],
+    ['/income', MARKER],
+    ['/scenarios', MARKER],
+    ['/tax-return/2025', MARKER],
+    ['/tax-return/pending-balances', PROBE_AMOUNT],
+    ['/portfolio/history', PROBE_AMOUNT],
+    ['/auth/account/export', MARKER],
+    ['/account/connections', MARKER],
+  ] as const)('GET %s as A shows nothing of B, even with a forged ?userId=', async (path, probeFor) => {
     const seeded = await seedUserB();
+    const probe = typeof probeFor === 'string' ? probeFor : probeFor(seeded);
+    const cookieB = await new JwtService({ secret: SECRET }).signAsync({ sub: idB, email: 'b@example.com' });
 
     const plain = await call('GET', path, { cookie: cookieA });
     expect(plain.status).toBe(200);
     const plainText = await plain.text();
-    expect(plainText).not.toContain(MARKER);
+    expect(plainText).not.toContain(probe);
     expect(plainText).not.toContain(seeded.positionId);
 
     // A strict query schema may reject the unknown parameter (400); either way B's data never comes back.
     const forged = await call('GET', `${path}?userId=${idB}`, { cookie: cookieA });
     expect([200, 400]).toContain(forged.status);
     const forgedText = await forged.text();
-    expect(forgedText).not.toContain(MARKER);
+    expect(forgedText).not.toContain(probe);
     expect(forgedText).not.toContain(seeded.positionId);
+
+    // Positive control: B does see that data on the same route, so its absence for A means something.
+    expect(await (await call('GET', path, { cookie: cookieB })).text()).toContain(probe);
   });
 
   it('a forged userId in the body neither creates nor moves data for another user', async () => {

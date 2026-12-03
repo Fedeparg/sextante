@@ -12,11 +12,14 @@ import { SESSION_COOKIE } from '@sextante/core/contracts';
 import type { Database } from '../db/database.module.js';
 import {
   incomeEvents,
+  instrumentPrices,
+  instruments,
   mcpAuditLog,
   oauthAuthCodes,
   oauthClients,
   oauthGrants,
   oauthTokens,
+  portfolioSnapshots,
   positionLots,
   positions,
   savedScenarios,
@@ -359,6 +362,8 @@ describe('mountMcp (HTTP)', () => {
    */
   describe('cross-user isolation', () => {
     const MARKER = 'SECRETB';
+    /** Distinctive amount of B's history point (the history output is numbers only). */
+    const HISTORY_PROBE = '4242.42';
 
     type SeededB = { ownerB: string; positionId: string; lotId: string; incomeId: string };
 
@@ -398,6 +403,30 @@ describe('mountMcp (HTTP)', () => {
           .returning({ id: incomeEvents.id }),
       );
       await db.insert(savedScenarios).values({ userId: ownerB, slug: 'fire', name: MARKER, inputs: { note: MARKER } });
+      // A realised sale, a price and a history point, so the analysis tools have B data to leak.
+      await db.insert(positionLots).values({
+        userId: ownerB,
+        positionId: position.id,
+        kind: 'sell',
+        quantity: '1',
+        price: '150',
+        tradedAt: '2025-06-02',
+      });
+      const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+      // The cached ticker -> symbol resolution plus a price: B's position is valued.
+      await db.insert(instruments).values({ query: MARKER, symbol: MARKER, source: 'identity' });
+      await db
+        .insert(instrumentPrices)
+        .values({ symbol: MARKER, date: yesterday, close: '150', currency: 'EUR', source: 'test' });
+      await db.insert(portfolioSnapshots).values({
+        userId: ownerB,
+        date: yesterday,
+        invested: HISTORY_PROBE,
+        marketValue: HISTORY_PROBE,
+        valuedPositions: 1,
+        totalPositions: 1,
+        fxRates: { USD: 1, EUR: 1.1 },
+      });
       return { ownerB, positionId: position.id, lotId: lot.id, incomeId: income.id };
     };
 
@@ -410,25 +439,28 @@ describe('mountMcp (HTTP)', () => {
     });
 
     it.each([
-      ['list_positions', {}],
-      ['list_income', {}],
-      ['get_portfolio_valuation', {}],
-      ['get_portfolio_breakdown', { groupBy: 'asset' }],
-      ['get_portfolio_history', {}],
-      ['get_realised_gains', {}],
-      ['get_tax_return_report', { year: 2025 }],
-      ['list_saved_scenarios', {}],
-    ] as const)('%s with A token returns nothing of user B', async (tool, args) => {
+      ['list_positions', {}, MARKER],
+      ['list_income', {}, MARKER],
+      ['get_portfolio_valuation', {}, MARKER],
+      ['get_portfolio_breakdown', { groupBy: 'asset' }, MARKER],
+      ['get_portfolio_history', {}, HISTORY_PROBE],
+      ['get_realised_gains', {}, MARKER],
+      ['get_tax_return_report', { year: 2025 }, MARKER],
+      ['list_saved_scenarios', {}, MARKER],
+    ] as const)('%s with A token returns nothing of user B', async (tool, args, probe) => {
       const seeded = await seedUserB();
       const token = await issueAccessToken({ scopes: [SCOPE_PORTFOLIO_READ] });
+      const tokenB = await issueAccessToken({ scopes: [SCOPE_PORTFOLIO_READ], owner: seeded.ownerB });
 
       const result = await callTool(token, tool, args);
 
       expect(result.isError).toBeFalsy();
       const text = JSON.stringify(result.content);
-      expect(text).not.toContain(MARKER);
+      expect(text).not.toContain(probe);
       expect(text).not.toContain(seeded.positionId);
       expect(text).not.toContain(seeded.incomeId);
+      // Positive control: the same call as B does show B's data, so the absence above means something.
+      expect(JSON.stringify((await callTool(tokenB, tool, args)).content)).toContain(probe);
     });
 
     it.each([
