@@ -298,6 +298,44 @@ describe('AuthController (HTTP)', () => {
     });
   });
 
+  describe('POST /auth/link (preview without redeeming)', () => {
+    it("returns the link's email and does not consume the token", async () => {
+      const token = await requestToken('A@Example.com');
+
+      const res = await postJson(`${baseUrl}/link`, { token });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ email: 'a@example.com' });
+      expect(sessionSetCookie(res)).toBeUndefined();
+      expect(await db.select().from(users)).toHaveLength(0);
+      expect((await postJson(`${baseUrl}/verify`, { token })).status).toBe(200);
+    });
+
+    it('answers the same 401 for a consumed, an expired and an unknown token', async () => {
+      const consumed = await requestToken('a@example.com');
+      await postJson(`${baseUrl}/verify`, { token: consumed });
+      const expired = await requestToken('b@example.com');
+      await db
+        .update(loginTokens)
+        .set({ expiresAt: new Date(Date.now() - 1_000) })
+        .where(eq(loginTokens.tokenHash, sha256(expired)));
+
+      const bodies = await Promise.all(
+        [consumed, expired, 'x'.repeat(43)].map(async (token) => {
+          const res = await postJson(`${baseUrl}/link`, { token });
+          return { status: res.status, body: await res.json() };
+        }),
+      );
+
+      expect(bodies.map((b) => b.status)).toEqual([401, 401, 401]);
+      expect(new Set(bodies.map((b) => JSON.stringify(b.body))).size).toBe(1);
+    });
+
+    it('rejects a malformed token with 400', async () => {
+      expect((await postJson(`${baseUrl}/link`, { token: 'short' })).status).toBe(400);
+    });
+  });
+
   describe('session cookie and JWT', () => {
     it('the cookie is HttpOnly, SameSite=Lax, path / and lasts 7 days', async () => {
       const token = await requestToken('a@example.com');

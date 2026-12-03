@@ -1166,9 +1166,15 @@
       "error": "We couldn't send the link. Please try again in a moment."
     },
     "verify": {
-      "verifying": "Verifying your link…",
+      "verifying": "Checking your link…",
       "error": "This link is invalid or has expired.",
-      "errorCta": "Back to sign in"
+      "errorCta": "Back to sign in",
+      "confirmTitle": "Sign in to Sextante",
+      "confirmAs": "You are about to sign in as <strong>{email}</strong>.",
+      "switchAccount": "You are currently signed in as {current}. If you continue, you will switch to the {email} account.",
+      "continue": "Continue",
+      "signingIn": "Signing in…",
+      "notYou": "If you did not request this link or do not recognise the email address, close this page."
     },
     "portfolio": {
       "title": "Your portfolio",

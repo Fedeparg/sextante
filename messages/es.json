@@ -1166,9 +1166,15 @@
       "error": "No hemos podido enviar el enlace. Inténtalo de nuevo en un momento."
     },
     "verify": {
-      "verifying": "Verificando tu enlace…",
+      "verifying": "Comprobando tu enlace…",
       "error": "Este enlace no es válido o ha caducado.",
-      "errorCta": "Volver a entrar"
+      "errorCta": "Volver a entrar",
+      "confirmTitle": "Entrar en Sextante",
+      "confirmAs": "Vas a entrar como <strong>{email}</strong>.",
+      "switchAccount": "Ahora mismo tienes la sesión iniciada como {current}. Si continúas, pasarás a la cuenta {email}.",
+      "continue": "Continuar",
+      "signingIn": "Entrando…",
+      "notYou": "Si no has pedido este enlace o no reconoces el correo, cierra esta página."
     },
     "portfolio": {
       "title": "Tu cartera",

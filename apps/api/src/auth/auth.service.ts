@@ -83,6 +83,30 @@ export class AuthService {
   }
 
   /**
+   * Email a still-valid link token belongs to, WITHOUT consuming it. The verify page shows it and
+   * asks for a click before redeeming, so a link someone else sent cannot silently sign the
+   * visitor into the sender's account (login CSRF). Expired, consumed and unknown tokens get the
+   * same 401, so the answer reveals nothing a wrong guess could not.
+   */
+  async peekLink(token: string): Promise<{ email: string }> {
+    const [row] = await this.db
+      .select({ email: loginTokens.email })
+      .from(loginTokens)
+      .where(
+        and(
+          eq(loginTokens.tokenHash, this.hashToken(token)),
+          isNull(loginTokens.consumedAt),
+          gt(loginTokens.expiresAt, new Date()),
+        ),
+      )
+      .limit(1);
+    if (!row) {
+      throw new UnauthorizedException('Enlace no válido o caducado');
+    }
+    return { email: row.email };
+  }
+
+  /**
    * Redeems the link token for a user. The token is single-use: the
    * `UPDATE ... WHERE consumedAt IS NULL ... RETURNING` consumes it atomically, so
    * two concurrent requests cannot use the same token twice.

@@ -38,6 +38,17 @@ export class AuthController {
     return { ok: true };
   }
 
+  /**
+   * Which account a link signs into, without redeeming it: the verify page shows the email and
+   * waits for a click (see `AuthService.peekLink`). Throttled like the other token endpoints.
+   */
+  @Post('link')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async link(@Body(new ZodValidationPipe(verifySchema)) dto: VerifyDto): Promise<{ email: string }> {
+    return this.auth.peekLink(dto.token);
+  }
+
   /** Redeems the link token for a session (HttpOnly cookie holding the JWT). */
   @Post('verify')
   @HttpCode(HttpStatus.OK)
