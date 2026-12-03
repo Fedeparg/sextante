@@ -6,18 +6,20 @@ import { PriceReadService } from '../prices/price-read.service.js';
 import type { FxRates, PriceInfo } from '@sextante/core/portfolio/types';
 import { aggregatePortfolio, type PortfolioAggregate } from '@sextante/core/portfolio/aggregate';
 import { buildBreakdown, type BreakdownGroupBy, type BreakdownResult } from '@sextante/core/portfolio/breakdown';
+import { valuePosition } from '@sextante/core/portfolio/positions';
+import { convertCurrency } from '@sextante/core/fx';
 
 const UNKNOWN_BROKER_LABEL = 'Sin bróker';
 
 /**
- * Valuation of one position with its P&L in its native currency. Like the UI table
- * (`PositionList`): it is only computed with a price in the position's own currency;
- * conversion lives in the aggregate.
+ * Valuation of one position with its P&L in its native currency. Same rule as the web table
+ * (`valuePosition` from core): a price in another currency (a USD ETF bought in EUR) is converted
+ * with the FX rates, and the position stays unvalued only without a price or a rate.
  */
 export type PositionValuation = Omit<PositionResponse, 'assetClass' | 'createdAt'> & {
   /** Cost (quantity · average price), in the position's currency. */
   invested: number;
-  /** Latest market price in the position's currency, or null if it cannot be valued. */
+  /** Latest market price converted to the position's currency, or null if it cannot be valued. */
   currentPrice: number | null;
   /** Currency of the cached price (may differ from the position's). */
   priceCurrency: string | null;
@@ -29,10 +31,10 @@ export type PositionValuation = Omit<PositionResponse, 'assetClass' | 'createdAt
   pnlAbs: number | null;
   /** Return in %, or null. */
   pnlPct: number | null;
-  /** Whether it could be valued (there is a price in the same currency). */
+  /** Whether it could be valued (there is a price and, if it is in another currency, a rate). */
   priced: boolean;
   /** Why it was not valued, if applicable. */
-  unpricedReason?: 'no_price' | 'currency_mismatch';
+  unpricedReason?: 'no_price' | 'no_rate';
 };
 
 /**
@@ -86,7 +88,7 @@ export class PortfolioValuationService {
       display,
       aggregate,
       fxAsOf: fx.asOf,
-      positions: owned.map((p) => this.valuateRow(p, priceMap.get(p.ticker))),
+      positions: owned.map((p) => this.valuateRow(p, priceMap.get(p.ticker), fx.rates)),
     };
   }
 
@@ -139,25 +141,14 @@ export class PortfolioValuationService {
     if (!position) {
       throw new NotFoundException('Posición no encontrada');
     }
-    const priceMap = await this.prices.getPrices([position.ticker]);
-    return this.valuateRow(position, priceMap.get(position.ticker));
+    const { prices, fx } = await this.loadMarketData([position.ticker]);
+    return this.valuateRow(position, prices.get(position.ticker), fx.rates);
   }
 
-  private valuateRow(p: PositionResponse, price?: PriceInfo): PositionValuation {
-    const invested = p.quantity * p.avgPrice;
-    // P&L requires a price in the position's own currency.
-    const priced = price !== undefined && price.currency === p.currency;
-
-    let currentPrice: number | null = null;
-    let marketValue: number | null = null;
-    let pnlAbs: number | null = null;
-    let pnlPct: number | null = null;
-    if (price !== undefined && price.currency === p.currency) {
-      currentPrice = price.close;
-      marketValue = p.quantity * price.close;
-      pnlAbs = marketValue - invested;
-      pnlPct = p.avgPrice > 0 ? ((price.close - p.avgPrice) / p.avgPrice) * 100 : null;
-    }
+  private valuateRow(p: PositionResponse, price: PriceInfo | undefined, rates: FxRates['rates']): PositionValuation {
+    const { invested, marketValue, pnlAbs, pnlPct } = valuePosition(p, price, rates);
+    const priced = marketValue !== null;
+    const currentPrice = priced && price ? convertCurrency(price.close, price.currency, p.currency, rates) : null;
 
     return {
       id: p.id,
@@ -176,7 +167,7 @@ export class PortfolioValuationService {
       pnlAbs,
       pnlPct,
       priced,
-      unpricedReason: price === undefined ? 'no_price' : !priced ? 'currency_mismatch' : undefined,
+      unpricedReason: price === undefined ? 'no_price' : !priced ? 'no_rate' : undefined,
     };
   }
 }
