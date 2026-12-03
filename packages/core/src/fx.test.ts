@@ -1,5 +1,7 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
+import { defined } from "./assert.js";
 import { canConvert, convertCurrency } from "./fx.js";
 
 // USD per unit: 1 EUR = 1.10 USD; 1 GBP = 1.25 USD; USD = 1.
@@ -45,5 +47,34 @@ describe("canConvert", () => {
     expect(canConvert("JPY", "EUR", RATES)).toBe(false);
     expect(canConvert("EUR", "JPY", RATES)).toBe(false);
     expect(canConvert("EUR", "USD", { EUR: 1.1 })).toBe(true);
+  });
+});
+
+describe("convertCurrency consistency", () => {
+  const CURRENCIES = ["USD", "EUR", "GBP", "JPY"] as const;
+  const MORE_RATES = { USD: 1, EUR: 1.1, GBP: 1.25, JPY: 0.0067 };
+
+  it("A -> B -> A returns the original amount (no money made or lost by converting back)", () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -1e9, max: 1e9, noNaN: true }),
+        fc.constantFrom(...CURRENCIES),
+        fc.constantFrom(...CURRENCIES),
+        (amount, a, b) => {
+          const there = convertCurrency(amount, a, b, MORE_RATES);
+          const back = there === null ? null : convertCurrency(there, b, a, MORE_RATES);
+          return back !== null && Math.abs(back - amount) <= 1e-9 * Math.max(1, Math.abs(amount));
+        },
+      ),
+    );
+  });
+
+  it("A -> C directly equals A -> B -> C (no arbitrage through the USD pivot)", () => {
+    // 100 EUR -> 110 USD -> 88 GBP; 100 EUR -> GBP directly is 110 / 1.25 = 88.
+    const viaUsd = convertCurrency(defined(convertCurrency(100, "EUR", "USD", RATES)), "USD", "GBP", RATES);
+    expect(viaUsd).toBeCloseTo(88, 9);
+    expect(convertCurrency(100, "EUR", "GBP", RATES)).toBeCloseTo(88, 9);
+    // Sign is preserved: a loss converts to a loss. -50 EUR x 1.1 = -55 USD.
+    expect(convertCurrency(-50, "EUR", "USD", RATES)).toBeCloseTo(-55, 9);
   });
 });
