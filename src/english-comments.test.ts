@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -55,11 +56,22 @@ const SPANISH_MARKERS = new Set([
 const MIN_MARKERS = 3;
 
 const QUOTED_OR_PARENTHESISED = /"[^"\n]*"|`[^`\n]*`|“[^”]*”|«[^»]*»|\([^)]*\)/g;
-const COMMENT = /\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+
+/** Real comments only: TypeScript's scanner skips `//` inside strings, templates and regexes. */
+function comments(source: string): string[] {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.JSX, source);
+  const found: string[] = [];
+  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    if (token === ts.SyntaxKind.SingleLineCommentTrivia || token === ts.SyntaxKind.MultiLineCommentTrivia) {
+      found.push(scanner.getTokenText());
+    }
+  }
+  return found;
+}
 
 /** Returns the comments in `source` that read as Spanish prose. */
 function spanishComments(source: string): string[] {
-  return (source.match(COMMENT) ?? []).filter((comment) => {
+  return comments(source).filter((comment) => {
     const words =
       comment
         .replace(QUOTED_OR_PARENTHESISED, " ")
@@ -79,6 +91,7 @@ describe("spanishComments", () => {
     expect(spanishComments("// Calcula la cuota para que el usuario vea más detalle")).toHaveLength(1);
     expect(spanishComments('// Savings base (base del ahorro para los que tributan), see "Ley del IRPF"')).toEqual([]);
     expect(spanishComments("/** Gross tax liability (cuota íntegra) under the savings scale. */")).toEqual([]);
+    expect(spanishComments('const s = "// Calcula la cuota para que el usuario vea más detalle";')).toEqual([]);
   });
 });
 
