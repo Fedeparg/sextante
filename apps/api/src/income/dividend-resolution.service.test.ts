@@ -90,6 +90,27 @@ describe('DividendResolutionService (Postgres integration)', () => {
     });
   });
 
+  it('completes several payments of one user in a single pass, each with its own values', async () => {
+    const userId = await insertUser(db, 'a@example.com');
+    const market = await dividend(userId, 'NL0010273215', {
+      gross: '1.6',
+      grossSource: 'estimate',
+      withholdingOrigin: '0.24',
+      withholdingOriginSource: 'estimate',
+    });
+    const estimate = await dividend(userId, 'DE0007164600', { gross: '7.36', withholdingSpain: '1.4' });
+    await db
+      .insert(instrumentDividends)
+      .values({ symbol: 'ASML.AS', exDate: '2025-07-28', amount: '1.6', currency: 'EUR' });
+
+    expect(await service.resolvePending(userId)).toBe(2);
+    const [marketRow] = await db.select().from(incomeEvents).where(eq(incomeEvents.id, market));
+    const [estimateRow] = await db.select().from(incomeEvents).where(eq(incomeEvents.id, estimate));
+    expect(marketRow).toMatchObject({ gross: '1.600000', grossSource: 'market', withholdingOriginSource: 'market' });
+    expect(estimateRow).toMatchObject({ grossSource: 'estimate', withholdingOriginSource: 'estimate' });
+    expect(Number(estimateRow?.gross)).toBeCloseTo(10, 2);
+  });
+
   it('undoes the adjustment for later splits and compares in the payment currency (Switzerland)', async () => {
     const userId = await insertUser(db, 'a@example.com');
     // 10 shares; CHF 19.83 = €21.10 paid out, with no Spanish withholding (before the branch).
