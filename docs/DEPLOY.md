@@ -343,7 +343,34 @@ too.
   - A rename is always an expand (new column + copy) and, later on, a contract.
   - Never edit a migration already applied in production: add another one.
 - **NEVER** run `docker compose ... down -v` in production: it deletes the database.
-  Do not change `JWT_SECRET` either unless you want to log everyone out.
+  Do not change `JWT_SECRET` either unless you want to log everyone out (see below).
+- **Rotating secrets.** Rotate the long-lived secrets once a year, and immediately after
+  any suspected exposure (a leaked `.env`, a compromised runner or NAS, a departed
+  collaborator). Every deploy ships all of them from GitHub to the runner, so a yearly
+  rotation also bounds what a recording of that traffic could reveal. The general
+  procedure: update the GitHub Secret (§2), then run the `deploy` workflow on `main`
+  (*Run workflow*, empty `ref`). Per secret, and what each rotation breaks:
+  - `JWT_SECRET` (`openssl rand -base64 48`): **logs every user
+    out**, and invalidates the unsubscribe links in emails already sent (their HMAC key
+    is derived from it). OAuth/MCP tokens are random values, not JWTs, so connected apps
+    keep working.
+  - `POSTGRES_PASSWORD` and `ANALYTICS_DB_PASSWORD`: the Postgres image only reads them
+    when it first creates the volume, so change the role's password in the database
+    **first**, then the secret, then deploy:
+    `docker compose -f docker-compose.prod.yml exec postgres psql -U sextante -d sextante -c "ALTER ROLE sextante PASSWORD '<new>'"`
+    (and in `analytics-db` with `-U umami -d umami` and `ALTER ROLE umami`). Between the two steps the API cannot
+    reconnect, so do it in one sitting.
+  - `BACKUP_GPG_PASSPHRASE`: only backups taken after the change use the new one. **Keep
+    the old passphrase** (in your password manager) until every backup encrypted with it
+    has rotated out (`BACKUP_RETENTION_DAYS`, 7 by default), or you cannot restore them.
+  - `RCLONE_CONF_BASE64`: re-authorise rclone (§6), revoke the old token in the Google
+    account, then update the secret.
+  - `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `OPENFIGI_API_KEY`: create the new key in the
+    provider's dashboard, update the secret, deploy, check that login emails, a donation
+    checkout and price resolution still work, and only then delete the old key. For
+    Stripe, prefer a restricted key (`rk_live_…`) limited to writing Checkout Sessions.
+  - `REVALIDATE_TOKEN`: update anything that calls `/api/revalidate` with it.
+  - `ANALYTICS_APP_SECRET`: logs you out of the Umami dashboard.
 - **Logs:** `docker compose -f docker-compose.prod.yml logs -f api web analytics`.
 - **Backups:** see §6.
 
