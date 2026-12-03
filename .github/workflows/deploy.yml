@@ -177,12 +177,16 @@ jobs:
           EOF
             # Secrets and variables: written verbatim with printf, read from the step's
             # environment (never interpolated into the script, so they stay out of the logs).
-            # A line break inside a value would inject extra .env lines: refuse it.
+            # One trailing line terminator (a secret pasted or piped with its newline) is
+            # dropped, as the old heredoc effectively did. A line break INSIDE a value would
+            # inject extra .env lines: refuse it.
             for name in POSTGRES_PASSWORD JWT_SECRET RESEND_API_KEY OPENFIGI_API_KEY \
               REVALIDATE_TOKEN BACKUP_GPG_PASSPHRASE RCLONE_CONF_BASE64 STRIPE_SECRET_KEY \
               NEXT_PUBLIC_DONATIONS_ENABLED ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET \
               NEXT_PUBLIC_ANALYTICS_WEBSITE_ID; do
               value="${!name}"
+              value="${value%$'\n'}"
+              value="${value%$'\r'}"
               if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
                 echo "::error::$name contains a line break; refusing to write the .env." >&2
                 exit 1
