@@ -1935,6 +1935,8 @@
       "title": "Connect an application",
       "intro": "{app} wants to access your Sextante portfolio.",
       "introGeneric": "An application wants to access your Sextante portfolio.",
+      "destinationTitle": "If you allow it, access will be sent to:",
+      "unverified": "Sextante has not verified this application: the application chooses its own name when it registers. Only allow access if you started this connection yourself and the destination address belongs to that service.",
       "permissionsTitle": "Requested permissions",
       "scopeRead": "Read your portfolio (positions, valuation and returns)",
       "scopeWrite": "Modify your portfolio (add, edit and delete positions)",
