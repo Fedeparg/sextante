@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import {
   MAX_CARRY_FORWARD_DAYS,
   type FxPoint,
@@ -160,29 +160,45 @@ export class PriceReadService {
 
   /**
    * Latest known close per symbol (and the previous one, for `previousClose`). This is the hot
-   * path (prices, FX, valuation, snapshots, alerts): `ROW_NUMBER()` per symbol lets Postgres read
-   * only the TWO most recent rows of each through the PK `(symbol, date)`, instead of fetching
-   * years of history to keep two.
+   * path (prices, FX, valuation, snapshots, alerts). A `LATERAL` subquery with `LIMIT 2` per
+   * symbol makes Postgres walk the PK `(symbol, date)` backwards and stop after two rows. (A
+   * `row_number() … <= 2` window does not: it still reads and sorts every row of every symbol,
+   * which measured ~90 ms instead of under 1 ms for 59 symbols with five years of history.)
    */
   private async latestBySymbol(symbols: string[]): Promise<Map<string, PriceInfo>> {
     const out = new Map<string, PriceInfo>();
     if (symbols.length === 0) return out;
 
-    const ranked = this.db
+    // Unique symbols: a repeated one would yield its two rows twice and break the
+    // "second row = previous close" rule below.
+    const requested = sql.join(
+      [...new Set(symbols)].map((symbol) => sql`(${symbol})`),
+      sql`, `,
+    );
+    const latest = this.db
       .select({
         symbol: instrumentPrices.symbol,
         close: instrumentPrices.close,
         currency: instrumentPrices.currency,
         date: instrumentPrices.date,
         fetchedAt: instrumentPrices.fetchedAt,
-        rank: sql<number>`row_number() over (partition by ${instrumentPrices.symbol} order by ${instrumentPrices.date} desc)`.as(
-          'rank',
-        ),
       })
       .from(instrumentPrices)
-      .where(inArray(instrumentPrices.symbol, symbols))
-      .as('ranked');
-    const rows = await this.db.select().from(ranked).where(lte(ranked.rank, 2)).orderBy(ranked.symbol, ranked.rank);
+      .where(eq(instrumentPrices.symbol, sql`requested.symbol`))
+      .orderBy(desc(instrumentPrices.date))
+      .limit(2)
+      .as('latest');
+    const rows = await this.db
+      .select({
+        symbol: latest.symbol,
+        close: latest.close,
+        currency: latest.currency,
+        date: latest.date,
+        fetchedAt: latest.fetchedAt,
+      })
+      .from(sql`(values ${requested}) as requested(symbol)`)
+      .crossJoinLateral(latest)
+      .orderBy(latest.symbol, desc(latest.date));
 
     // Per symbol, newest to oldest: the first row is the current price and the second (if any)
     // the previous close. The PK rules out two rows with the same date.
