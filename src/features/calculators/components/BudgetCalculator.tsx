@@ -4,20 +4,22 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { computeBudget } from "@sextante/core/calculators/presupuesto";
 import { useFormat } from "@/shared/format/use-format";
-import NumberField from "@/shared/ui/NumberField";
 import Stat from "@/shared/ui/Stat";
 import BreakdownDonut from "@/shared/charts/BreakdownDonut";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField } from "./CalculatorState";
+import { useBoundNumberField } from "./CalculatorState";
+import NumField from "./NumField";
+import { useInputs } from "./use-inputs";
 
 export default function BudgetCalculator() {
   const t = useTranslations("calc.presupuesto-mensual");
   const { formatEUR, formatPercent } = useFormat();
-  const [income, setIncome] = useNumberField("income", 2000);
-  const [needs, setNeeds] = useNumberField("needs", 1000);
-  const [wants, setWants] = useNumberField("wants", 600);
+  const income = useBoundNumberField("income", 2000);
+  const needs = useBoundNumberField("needs", 1000);
+  const wants = useBoundNumberField("wants", 600);
 
-  const result = useMemo(() => computeBudget({ income, needs, wants }), [income, needs, wants]);
+  const inputs = useInputs({ income, needs, wants });
+  const result = useMemo(() => computeBudget(inputs), [inputs]);
 
   const rows = [
     { key: "needs", actual: result.needsRate, target: 50, recommended: result.recommendedNeeds },
@@ -30,9 +32,9 @@ export default function BudgetCalculator() {
       layout="sidebar"
       inputs={
         <>
-          <NumberField label={t("income")} value={income} onChange={setIncome} step={100} help={t("help.income")} />
-          <NumberField label={t("needs")} value={needs} onChange={setNeeds} step={50} help={t("help.needs")} />
-          <NumberField label={t("wants")} value={wants} onChange={setWants} step={50} help={t("help.wants")} />
+          <NumField field={income} step={100} />
+          <NumField field={needs} step={50} />
+          <NumField field={wants} step={50} />
         </>
       }
       results={
@@ -69,8 +71,8 @@ export default function BudgetCalculator() {
             title={t("donutTitle")}
             centerLabel={t("donutCenter")}
             data={[
-              { name: t("sliceNeeds"), value: needs, color: "var(--brand)" },
-              { name: t("sliceWants"), value: wants, color: "var(--accent)" },
+              { name: t("sliceNeeds"), value: inputs.needs, color: "var(--brand)" },
+              { name: t("sliceWants"), value: inputs.wants, color: "var(--accent)" },
               { name: t("sliceSavings"), value: Math.max(0, result.savings), color: "var(--muted)" },
             ]}
           />

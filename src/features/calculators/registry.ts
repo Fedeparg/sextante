@@ -1,4 +1,5 @@
-import type { CalculatorMeta, CategoryId } from "@/features/calculators/types";
+import type { CalculatorCategory } from "@sextante/core/calculators/categories";
+import type { CalculatorMeta } from "@/features/calculators/types";
 
 // The product's full calculator catalog.
 // Each entry is an implemented calculator reachable at /calculadoras/<slug>. The order is the one
@@ -169,6 +170,6 @@ export function isCalculatorSlug(slug: string): slug is CalculatorSlug {
 }
 
 /** Categories with at least one calculator, in the order they appear in the catalog. */
-export function getUsedCategories(): CategoryId[] {
+export function getUsedCategories(): CalculatorCategory[] {
   return [...new Set(CALCULATORS.map((c) => c.category))];
 }

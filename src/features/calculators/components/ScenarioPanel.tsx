@@ -36,7 +36,7 @@ export default function ScenarioPanel() {
   const errorText = useApiErrorText(t);
   const nameId = useId();
   const state = useCalculatorState();
-  const slug = state?.slug;
+  const slug = state.slug;
 
   // Session and list: the response itself says whether there is a session (401); the `loading`
   // status is the former `unknown` and renders nothing until the API answers.
@@ -54,7 +54,6 @@ export default function ScenarioPanel() {
 
   async function handleSave(event: React.FormEvent) {
     event.preventDefault();
-    if (!state || !slug) return;
     setSaving(true);
     // `getInputs()` returns the COMPLETE state (defaults included), not just what was touched:
     // that way the scenario reproduces the whole computation when loaded.
@@ -78,7 +77,7 @@ export default function ScenarioPanel() {
   }
 
   function handleLoad(scenario: SavedScenario) {
-    state?.applyInputs(scenario.inputs);
+    state.applyInputs(scenario.inputs);
     setLoadedName(scenario.name);
   }
 

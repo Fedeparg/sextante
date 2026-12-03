@@ -4,31 +4,30 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { PAYMENT_MODES, computeCreditCard, type PaymentMode } from "@sextante/core/calculators/tarjeta-credito";
 import { useFormat } from "@/shared/format/use-format";
-import NumberField from "@/shared/ui/NumberField";
 import SelectField from "@/shared/ui/SelectField";
 import Stat from "@/shared/ui/Stat";
 import TimeSeriesChart from "@/shared/charts/TimeSeriesChart";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField, useOptionField } from "./CalculatorState";
+import { useBoundNumberField, useBoundOptionField } from "./CalculatorState";
+import NumField from "./NumField";
+import { useInputs } from "./use-inputs";
 import StatGrid from "@/shared/ui/StatGrid";
 
 export default function CreditCardCalculator() {
   const t = useTranslations("calc.intereses-tarjeta-credito");
   const { formatEUR, formatEURCents, formatNumber } = useFormat();
 
-  const [balance, setBalance] = useNumberField("balance", 2000);
-  const [annualRate, setAnnualRate] = useNumberField("annualRate", 22);
-  const [paymentMode, setPaymentMode] = useOptionField<PaymentMode>("paymentMode", "fixed", PAYMENT_MODES);
-  const [monthlyPayment, setMonthlyPayment] = useNumberField("monthlyPayment", 100);
-  const [minPercent, setMinPercent] = useNumberField("minPercent", 3);
-  const [minFloor, setMinFloor] = useNumberField("minFloor", 25);
+  const balance = useBoundNumberField("balance", 2000);
+  const annualRate = useBoundNumberField("annualRate", 22);
+  const paymentMode = useBoundOptionField<PaymentMode>("paymentMode", "fixed", PAYMENT_MODES);
+  const monthlyPayment = useBoundNumberField("monthlyPayment", 100);
+  const minPercent = useBoundNumberField("minPercent", 3);
+  const minFloor = useBoundNumberField("minFloor", 25);
 
-  const result = useMemo(
-    () => computeCreditCard({ balance, annualRate, paymentMode, monthlyPayment, minPercent, minFloor }),
-    [balance, annualRate, paymentMode, monthlyPayment, minPercent, minFloor],
-  );
+  const inputs = useInputs({ balance, annualRate, paymentMode, monthlyPayment, minPercent, minFloor });
+  const result = useMemo(() => computeCreditCard(inputs), [inputs]);
 
-  const isPercent = paymentMode === "percent";
+  const isPercent = inputs.paymentMode === "percent";
   const neverPaysOff = result.monthsToPayoff === null;
 
   return (
@@ -36,19 +35,12 @@ export default function CreditCardCalculator() {
       layout="sidebar"
       inputs={
         <>
-          <NumberField label={t("balance")} value={balance} onChange={setBalance} step={100} help={t("help.balance")} />
-          <NumberField
-            label={t("annualRate")}
-            value={annualRate}
-            onChange={setAnnualRate}
-            step={0.5}
-            max={100}
-            help={t("help.annualRate")}
-          />
+          <NumField field={balance} step={100} />
+          <NumField field={annualRate} step={0.5} max={100} />
           <SelectField
             label={t("paymentMode")}
-            value={paymentMode}
-            onChange={setPaymentMode}
+            value={paymentMode.value}
+            onChange={paymentMode.set}
             options={[
               { value: "fixed", label: t("modeFixed") },
               { value: "percent", label: t("modePercent") },
@@ -57,32 +49,11 @@ export default function CreditCardCalculator() {
           />
           {isPercent ? (
             <>
-              <NumberField
-                label={t("minPercent")}
-                value={minPercent}
-                onChange={setMinPercent}
-                step={0.5}
-                min={0}
-                max={100}
-                help={t("help.minPercent")}
-              />
-              <NumberField
-                label={t("minFloor")}
-                value={minFloor}
-                onChange={setMinFloor}
-                step={5}
-                min={0}
-                help={t("help.minFloor")}
-              />
+              <NumField field={minPercent} step={0.5} min={0} max={100} />
+              <NumField field={minFloor} step={5} min={0} />
             </>
           ) : (
-            <NumberField
-              label={t("monthlyPayment")}
-              value={monthlyPayment}
-              onChange={setMonthlyPayment}
-              step={10}
-              help={t("help.monthlyPayment")}
-            />
+            <NumField field={monthlyPayment} step={10} />
           )}
         </>
       }

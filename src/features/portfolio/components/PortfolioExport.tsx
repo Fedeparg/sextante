@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { buildPortfolioCsv } from "@/features/portfolio/model/portfolio-csv";
-import { UTF8_BOM } from "@/shared/format/csv";
 import { asLocale } from "@/i18n/types";
-import { downloadBlob } from "@/shared/format/download";
+import { useCsvDownload } from "@/shared/format/use-csv-download";
 import type { PriceInfo, Position } from "@sextante/core/portfolio/types";
 
 type Props = {
@@ -29,44 +27,38 @@ const FILE_NAME = "sextante-cartera.csv";
  *
  * The text is built by `buildPortfolioCsv` (pure, tested core), which picks the dialect from the
  * locale so Excel opens it correctly. This component only translates the headers and triggers
- * the download (`downloadBlob`).
+ * the download (`useCsvDownload`, which adds the BOM and reports a browser failure).
  */
 export default function PortfolioExport({ positions, prices, rates, display }: Props) {
   const t = useTranslations("portfolio.export");
   const locale = asLocale(useLocale());
-  const [failed, setFailed] = useState(false);
+  const { failed, download } = useCsvDownload();
 
   function handleDownload() {
-    setFailed(false);
-    try {
-      const csv = buildPortfolioCsv({
-        positions,
-        prices,
-        rates,
-        display,
-        locale,
-        // Headers are translated here: the core does not translate (same rule as elsewhere).
-        headers: {
-          ticker: t("headers.ticker"),
-          name: t("headers.name"),
-          quantity: t("headers.quantity"),
-          avgPrice: t("headers.avgPrice"),
-          currency: t("headers.currency"),
-          broker: t("headers.broker"),
-          lastPrice: t("headers.lastPrice"),
-          priceCurrency: t("headers.priceCurrency"),
-          priceDate: t("headers.priceDate"),
-          marketValue: t("headers.marketValue", { currency: display }),
-        },
-      });
-      // The BOM goes before the content: without it, Excel reads the file in its local code
-      // page and mangles the accents.
-      downloadBlob(new Blob([UTF8_BOM, csv], { type: "text/csv;charset=utf-8" }), FILE_NAME);
-    } catch {
-      // A failure here can only come from the browser (memory, blocked downloads): we warn
-      // instead of leaving a button that seemingly does nothing.
-      setFailed(true);
-    }
+    download(
+      () =>
+        buildPortfolioCsv({
+          positions,
+          prices,
+          rates,
+          display,
+          locale,
+          // Headers are translated here: the core does not translate (same rule as elsewhere).
+          headers: {
+            ticker: t("headers.ticker"),
+            name: t("headers.name"),
+            quantity: t("headers.quantity"),
+            avgPrice: t("headers.avgPrice"),
+            currency: t("headers.currency"),
+            broker: t("headers.broker"),
+            lastPrice: t("headers.lastPrice"),
+            priceCurrency: t("headers.priceCurrency"),
+            priceDate: t("headers.priceDate"),
+            marketValue: t("headers.marketValue", { currency: display }),
+          },
+        }),
+      FILE_NAME,
+    );
   }
 
   return (

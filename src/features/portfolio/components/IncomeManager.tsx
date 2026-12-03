@@ -4,10 +4,11 @@ import { useTranslations } from "next-intl";
 
 import type { IncomeEvent, IncomePayload } from "@sextante/core/fiscal/income";
 import type { ApiErrorKey } from "@/shared/api/client";
+import { formatIsoDate } from "@/shared/format/format";
+import { useFormat } from "@/shared/format/use-format";
 import { useApiErrorText } from "@/shared/api/use-api-error-text";
-import { useEditableCollection } from "@/shared/ui/use-editable-collection";
+import EditableList from "@/shared/ui/EditableList";
 import IncomeForm from "./IncomeForm";
-import IncomeList from "./IncomeList";
 
 type Props = {
   income: readonly IncomeEvent[];
@@ -18,38 +19,92 @@ type Props = {
   remove: (incomeId: string) => Promise<boolean>;
 };
 
-/** Income list with its create/edit form; shared by the position panel and the tax tab. */
+/**
+ * Income entries with their gross amount and withholdings, in their currency, with edit and
+ * delete (with confirmation) and the create/edit form; shared by the position panel and the tax
+ * tab.
+ */
 export default function IncomeManager({ income, defaults, submitting, errorKey, save, remove }: Props) {
   const t = useTranslations("portfolio.income");
   const errorText = useApiErrorText(t);
-  const rows = useEditableCollection<IncomeEvent, IncomePayload>({ save, remove });
+  const { formatCurrency } = useFormat();
 
   return (
-    <div className="flex flex-col gap-4">
-      <IncomeList
-        income={income}
-        editingId={rows.editing?.id ?? null}
-        confirmingId={rows.confirmingId}
-        submitting={submitting}
-        onEdit={rows.startEdit}
-        onAskDelete={rows.askDelete}
-        onCancelDelete={rows.cancelDelete}
-        onConfirmDelete={(id) => void rows.confirmDelete(id)}
-      />
-      {errorKey && (
-        <p role="alert" className="text-sm text-warning">
-          {errorText(errorKey)}
-        </p>
+    <EditableList<IncomeEvent, IncomePayload>
+      items={income}
+      listLabel={t("listLabel")}
+      emptyText={t("empty")}
+      rowLabels={(event) => {
+        const item = `${t(`kinds.${event.kind}`)} · ${formatIsoDate(event.paidAt)}`;
+        return {
+          edit: t("edit"),
+          delete: t("delete"),
+          confirm: t("confirmDelete"),
+          cancel: t("cancel"),
+          editLabel: t("editItem", { item }),
+          deleteLabel: t("deleteItem", { item }),
+          confirmLabel: t("confirmDeleteItem", { item }),
+        };
+      }}
+      save={save}
+      remove={remove}
+      submitting={submitting}
+      error={errorKey && errorText(errorKey)}
+      renderItem={(event, actions) => (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+            <span>
+              <span className="font-medium text-foreground">{t(`kinds.${event.kind}`)}</span>
+              <span className="text-muted">
+                {" · "}
+                {formatIsoDate(event.paidAt)}
+                {event.name && ` · ${event.name}`}
+              </span>
+            </span>
+            <span className="tabular-nums font-medium text-foreground">
+              {formatCurrency(event.gross, event.currency)}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+            {event.grossSource !== "broker" && event.grossSource !== "manual" && (
+              <span>
+                {t("grossShort")}: {t(`sources.${event.grossSource}`)}
+              </span>
+            )}
+            <span>
+              {t("withholdingOriginShort")}:{" "}
+              {event.withholdingOrigin === null ? (
+                <span className="text-warning">{t("unknown")}</span>
+              ) : (
+                <>
+                  {formatCurrency(event.withholdingOrigin, event.currency)}
+                  {event.withholdingOriginSource && (
+                    <span className={event.withholdingOriginSource === "estimate" ? "text-warning" : undefined}>
+                      {" "}
+                      ({t(`sources.${event.withholdingOriginSource}`)})
+                    </span>
+                  )}
+                </>
+              )}
+            </span>
+            <span>
+              {t("withholdingSpainShort")}: {formatCurrency(event.withholdingSpain, event.currency)}
+            </span>
+            {event.country && <span>{event.country}</span>}
+            {event.reportedToAeat && <span className="text-success">{t("reportedBadge")}</span>}
+          </div>
+          <div className="flex justify-end text-xs text-muted">{actions}</div>
+        </>
       )}
-      {/* The `key` forces a remount when switching the edited entry (or going back to create). */}
-      <IncomeForm
-        key={rows.editing?.id ?? "add"}
-        editing={rows.editing}
-        defaults={defaults}
-        submitting={submitting}
-        onSubmit={(payload) => void rows.submit(payload)}
-        onCancelEdit={rows.cancelEdit}
-      />
-    </div>
+      renderForm={(form) => (
+        <IncomeForm
+          editing={form.editing}
+          defaults={defaults}
+          submitting={submitting}
+          onSubmit={form.onSubmit}
+          onCancelEdit={form.onCancelEdit}
+        />
+      )}
+    />
   );
 }

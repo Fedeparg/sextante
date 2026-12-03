@@ -8,6 +8,7 @@ import { ASSET_CLASSES, type AssetClass } from "@sextante/core/portfolio/types";
 import { setAssetClass } from "@/features/portfolio/api";
 import { useApiMutation } from "@/shared/api/use-api-mutation";
 import { inputClass } from "@/shared/ui/field-classes";
+import { isOneOf } from "@/shared/is-one-of";
 
 /** Classifies in place a position with no asset class; on save, the page is recomputed. */
 export default function ClassifySelect({ positionId, ticker }: { positionId: string; ticker: string }) {
@@ -33,7 +34,9 @@ export default function ClassifySelect({ positionId, ticker }: { positionId: str
         aria-label={t("classifyLabel", { ticker })}
         value={selected}
         disabled={save.status === "pending" || refreshing}
-        onChange={(e) => void classify(e.target.value as AssetClass)}
+        onChange={(e) => {
+          if (isOneOf(ASSET_CLASSES, e.target.value)) void classify(e.target.value);
+        }}
         className={`${inputClass} h-8 text-xs`}
       >
         <option value="" disabled>

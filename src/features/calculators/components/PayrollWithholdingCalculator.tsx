@@ -4,72 +4,49 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { computePayrollWithholding } from "@sextante/core/calculators/irpf-nomina";
 import { FISCAL_YEAR_LABEL } from "@sextante/core/fiscal/brackets";
-import {
-  CONTRACT_TYPES,
-  DISABILITY_GRADES,
-  JOINT_RETURN_OPTIONS,
-  PAYMENT_COUNTS,
-  type ContractType,
-  type DisabilityGrade,
-  type JointReturnOption,
-  type PaymentCount,
-} from "@sextante/core/fiscal/irpf";
+import { CONTRACT_TYPES, PAYMENT_COUNTS, type ContractType, type PaymentCount } from "@sextante/core/fiscal/irpf";
 import { SELECTABLE_REGIONS, toSupportedRegion, type RegionSelection } from "@sextante/core/fiscal/regions";
 import { useFormat } from "@/shared/format/use-format";
 import RegionSelectField from "./RegionSelectField";
-import NumberField from "@/shared/ui/NumberField";
 import SelectField from "@/shared/ui/SelectField";
 import Stat from "@/shared/ui/Stat";
 import Notice from "@/shared/ui/Notice";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField, useOptionField } from "./CalculatorState";
+import { useBoundNumberField, useBoundOptionField } from "./CalculatorState";
+import NumField from "./NumField";
+import { PersonalCircumstancesFields, usePersonalCircumstances } from "./PersonalCircumstances";
+import { useInputs } from "./use-inputs";
 import StatGrid from "@/shared/ui/StatGrid";
 
 export default function PayrollWithholdingCalculator() {
   const t = useTranslations("calc.irpf-nomina");
   const { formatEUR, formatEURCents, formatPercent } = useFormat();
   // Payslip details
-  const [grossAnnual, setGrossAnnual] = useNumberField("grossAnnual", 30000);
-  const [payments, setPayments] = useOptionField<PaymentCount>("payments", "14", PAYMENT_COUNTS);
-  const [contractType, setContractType] = useOptionField<ContractType>("contractType", "indefinido", CONTRACT_TYPES);
-  const [region, setRegion] = useOptionField<RegionSelection>("region", "", SELECTABLE_REGIONS);
-  const [pensionContribution, setPensionContribution] = useNumberField("pensionContribution", 0);
+  const grossAnnual = useBoundNumberField("grossAnnual", 30000);
+  const payments = useBoundOptionField<PaymentCount>("payments", "14", PAYMENT_COUNTS);
+  const contractType = useBoundOptionField<ContractType>("contractType", "indefinido", CONTRACT_TYPES);
+  const region = useBoundOptionField<RegionSelection>("region", "", SELECTABLE_REGIONS);
+  const pensionContribution = useBoundNumberField("pensionContribution", 0);
   // Personal and family situation
-  const [age, setAge] = useNumberField("age", 30);
-  const [jointReturn, setJointReturn] = useOptionField<JointReturnOption>("jointReturn", "no", JOINT_RETURN_OPTIONS);
-  const [children, setChildren] = useNumberField("children", 0);
-  const [childrenUnder3, setChildrenUnder3] = useNumberField("childrenUnder3", 0);
-  const [ascendants, setAscendants] = useNumberField("ascendants", 0);
-  const [disability, setDisability] = useOptionField<DisabilityGrade>("disability", "none", DISABILITY_GRADES);
+  const personal = usePersonalCircumstances();
 
+  const inputs = useInputs({
+    grossAnnual,
+    payments,
+    contractType,
+    region,
+    pensionContribution,
+    ...personal,
+  });
   const result = useMemo(
     () =>
       computePayrollWithholding({
-        grossAnnual,
-        payments: payments === "12" ? 12 : 14,
-        contractType,
-        region: toSupportedRegion(region),
-        pensionContribution,
-        age,
-        jointReturn: jointReturn === "yes",
-        children,
-        childrenUnder3,
-        ascendants,
-        disability,
+        ...inputs,
+        payments: inputs.payments === "12" ? 12 : 14,
+        region: toSupportedRegion(inputs.region),
+        jointReturn: inputs.jointReturn === "yes",
       }),
-    [
-      grossAnnual,
-      payments,
-      contractType,
-      region,
-      pensionContribution,
-      age,
-      jointReturn,
-      children,
-      childrenUnder3,
-      ascendants,
-      disability,
-    ],
+    [inputs],
   );
 
   return (
@@ -78,17 +55,11 @@ export default function PayrollWithholdingCalculator() {
       notice={<Notice>{t("note", { year: FISCAL_YEAR_LABEL })}</Notice>}
       inputs={
         <>
-          <NumberField
-            label={t("grossAnnual")}
-            value={grossAnnual}
-            onChange={setGrossAnnual}
-            step={1000}
-            help={t("help.grossAnnual")}
-          />
+          <NumField field={grossAnnual} step={1000} />
           <SelectField
             label={t("payments")}
-            value={payments}
-            onChange={setPayments}
+            value={payments.value}
+            onChange={payments.set}
             options={[
               { value: "14", label: t("payments14") },
               { value: "12", label: t("payments12") },
@@ -97,76 +68,17 @@ export default function PayrollWithholdingCalculator() {
           />
           <SelectField
             label={t("contractType")}
-            value={contractType}
-            onChange={setContractType}
+            value={contractType.value}
+            onChange={contractType.set}
             options={[
               { value: "indefinido", label: t("contractIndefinido") },
               { value: "temporal", label: t("contractTemporal") },
             ]}
             help={t("help.contractType")}
           />
-          <NumberField
-            label={t("pensionContribution")}
-            value={pensionContribution}
-            onChange={setPensionContribution}
-            step={100}
-            help={t("help.pensionContribution")}
-          />
-          <RegionSelectField value={region} onChange={setRegion} />
-          <NumberField
-            label={t("age")}
-            value={age}
-            onChange={setAge}
-            min={16}
-            max={120}
-            step={1}
-            help={t("help.age")}
-          />
-          <SelectField
-            label={t("jointReturn")}
-            value={jointReturn}
-            onChange={setJointReturn}
-            options={[
-              { value: "no", label: t("jointNo") },
-              { value: "yes", label: t("jointYes") },
-            ]}
-            help={t("help.jointReturn")}
-          />
-          <NumberField
-            label={t("children")}
-            value={children}
-            onChange={setChildren}
-            min={0}
-            step={1}
-            help={t("help.children")}
-          />
-          <NumberField
-            label={t("childrenUnder3")}
-            value={childrenUnder3}
-            onChange={setChildrenUnder3}
-            min={0}
-            step={1}
-            help={t("help.childrenUnder3")}
-          />
-          <NumberField
-            label={t("ascendants")}
-            value={ascendants}
-            onChange={setAscendants}
-            min={0}
-            step={1}
-            help={t("help.ascendants")}
-          />
-          <SelectField
-            label={t("disability")}
-            value={disability}
-            onChange={setDisability}
-            options={[
-              { value: "none", label: t("disabilityNone") },
-              { value: "g33", label: t("disability33") },
-              { value: "g65", label: t("disability65") },
-            ]}
-            help={t("help.disability")}
-          />
+          <NumField field={pensionContribution} step={100} />
+          <RegionSelectField value={region.value} onChange={region.set} />
+          <PersonalCircumstancesFields fields={personal} />
         </>
       }
       results={

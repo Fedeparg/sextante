@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "@sextante/core/contracts";
 import { trackEvent } from "@/shared/analytics/track";
+import { isOneOf } from "@/shared/is-one-of";
 import { formatDecimalInput } from "@/shared/format/number-input";
 import { validatePositionForm } from "@/features/portfolio/model/form-validation";
 import { useFormat } from "@/shared/format/use-format";
@@ -60,7 +61,7 @@ type Props = {
 };
 
 function toCurrency(value: string | undefined): SupportedCurrency {
-  return SUPPORTED_CURRENCIES.includes(value as SupportedCurrency) ? (value as SupportedCurrency) : "EUR";
+  return isOneOf(SUPPORTED_CURRENCIES, value) ? value : "EUR";
 }
 
 /**

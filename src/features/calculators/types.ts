@@ -2,24 +2,24 @@
 
 import type { CalculatorCategory } from "@sextante/core/calculators/categories";
 
-import type { Localized } from "@/i18n/types";
-
-export const CATEGORIES: Record<CalculatorCategory, Localized> = {
-  inversion: { es: "Inversión e interés compuesto", en: "Investing & compound interest" },
-  fire: { es: "FIRE y planificación", en: "FIRE & planning" },
-  hipoteca: { es: "Hipoteca y vivienda", en: "Mortgage & housing" },
-  ahorro: { es: "Ahorro y depósitos", en: "Savings & deposits" },
-  fiscalidad: { es: "Fiscalidad (España)", en: "Taxes (Spain)" },
-  deuda: { es: "Deuda", en: "Debt" },
-  herramientas: { es: "Herramientas", en: "Tools" },
-} as const;
-
-export type CategoryId = CalculatorCategory;
+/**
+ * Full i18n key of each category's label. Server code reads it with the root translator
+ * (`getTranslations()` / `createTranslator`), so the key is complete rather than relative.
+ */
+export const CATEGORY_LABEL_KEYS = {
+  inversion: "selector.categories.inversion",
+  fire: "selector.categories.fire",
+  hipoteca: "selector.categories.hipoteca",
+  ahorro: "selector.categories.ahorro",
+  fiscalidad: "selector.categories.fiscalidad",
+  deuda: "selector.categories.deuda",
+  herramientas: "selector.categories.herramientas",
+} as const satisfies Record<CalculatorCategory, string>;
 
 export interface CalculatorMeta {
   /** Identifier and, when active, route under /calculadoras/<slug>. */
   slug: string;
-  category: CategoryId;
+  category: CalculatorCategory;
   /** Keywords (es+en) for the selector's search box. The name and description live in i18n. */
   keywords: readonly string[];
 }

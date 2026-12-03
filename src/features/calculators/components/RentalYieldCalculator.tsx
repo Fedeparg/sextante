@@ -4,110 +4,50 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { computeRentalYield } from "@sextante/core/calculators/rentabilidad-alquiler";
 import { useFormat } from "@/shared/format/use-format";
-import NumberField from "@/shared/ui/NumberField";
 import Stat from "@/shared/ui/Stat";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField } from "./CalculatorState";
+import { useBoundNumberField } from "./CalculatorState";
+import NumField from "./NumField";
+import { useInputs } from "./use-inputs";
 import StatGrid from "@/shared/ui/StatGrid";
 
 export default function RentalYieldCalculator() {
   const t = useTranslations("calc.rentabilidad-alquiler");
   const { formatEUR, formatPercent } = useFormat();
-  const [purchasePrice, setPurchasePrice] = useNumberField("purchasePrice", 200000);
-  const [purchaseCosts, setPurchaseCosts] = useNumberField("purchaseCosts", 20000);
-  const [monthlyRent, setMonthlyRent] = useNumberField("monthlyRent", 1000);
-  const [vacancyRate, setVacancyRate] = useNumberField("vacancyRate", 5);
-  const [ibiAnnual, setIbiAnnual] = useNumberField("ibiAnnual", 400);
-  const [communityMonthly, setCommunityMonthly] = useNumberField("communityMonthly", 50);
-  const [insuranceAnnual, setInsuranceAnnual] = useNumberField("insuranceAnnual", 200);
-  const [maintenanceAnnual, setMaintenanceAnnual] = useNumberField("maintenanceAnnual", 500);
+  const purchasePrice = useBoundNumberField("purchasePrice", 200000);
+  const purchaseCosts = useBoundNumberField("purchaseCosts", 20000);
+  const monthlyRent = useBoundNumberField("monthlyRent", 1000);
+  const vacancyRate = useBoundNumberField("vacancyRate", 5);
+  const ibiAnnual = useBoundNumberField("ibiAnnual", 400);
+  const communityMonthly = useBoundNumberField("communityMonthly", 50);
+  const insuranceAnnual = useBoundNumberField("insuranceAnnual", 200);
+  const maintenanceAnnual = useBoundNumberField("maintenanceAnnual", 500);
 
-  const result = useMemo(
-    () =>
-      computeRentalYield({
-        purchasePrice,
-        purchaseCosts,
-        monthlyRent,
-        vacancyRate,
-        ibiAnnual,
-        communityMonthly,
-        insuranceAnnual,
-        maintenanceAnnual,
-      }),
-    [
-      purchasePrice,
-      purchaseCosts,
-      monthlyRent,
-      vacancyRate,
-      ibiAnnual,
-      communityMonthly,
-      insuranceAnnual,
-      maintenanceAnnual,
-    ],
-  );
+  const inputs = useInputs({
+    purchasePrice,
+    purchaseCosts,
+    monthlyRent,
+    vacancyRate,
+    ibiAnnual,
+    communityMonthly,
+    insuranceAnnual,
+    maintenanceAnnual,
+  });
+  const result = useMemo(() => computeRentalYield(inputs), [inputs]);
 
   return (
     <CalculatorLayout
       layout="grid"
       inputs={
         <>
-          <NumberField
-            label={t("purchasePrice")}
-            value={purchasePrice}
-            onChange={setPurchasePrice}
-            step={5000}
-            help={t("help.purchasePrice")}
-          />
-          <NumberField
-            label={t("purchaseCosts")}
-            value={purchaseCosts}
-            onChange={setPurchaseCosts}
-            step={1000}
-            help={t("help.purchaseCosts")}
-          />
-          <NumberField
-            label={t("monthlyRent")}
-            value={monthlyRent}
-            onChange={setMonthlyRent}
-            step={50}
-            help={t("help.monthlyRent")}
-          />
-          <NumberField
-            label={t("vacancyRate")}
-            value={vacancyRate}
-            onChange={setVacancyRate}
-            step={1}
-            max={100}
-            help={t("help.vacancyRate")}
-          />
-          <NumberField
-            label={t("ibiAnnual")}
-            value={ibiAnnual}
-            onChange={setIbiAnnual}
-            step={50}
-            help={t("help.ibiAnnual")}
-          />
-          <NumberField
-            label={t("communityMonthly")}
-            value={communityMonthly}
-            onChange={setCommunityMonthly}
-            step={10}
-            help={t("help.communityMonthly")}
-          />
-          <NumberField
-            label={t("insuranceAnnual")}
-            value={insuranceAnnual}
-            onChange={setInsuranceAnnual}
-            step={50}
-            help={t("help.insuranceAnnual")}
-          />
-          <NumberField
-            label={t("maintenanceAnnual")}
-            value={maintenanceAnnual}
-            onChange={setMaintenanceAnnual}
-            step={100}
-            help={t("help.maintenanceAnnual")}
-          />
+          <NumField field={purchasePrice} step={5000} />
+          <NumField field={purchaseCosts} step={1000} />
+          <NumField field={monthlyRent} step={50} />
+          <NumField field={vacancyRate} step={1} max={100} />
+          <NumField field={ibiAnnual} step={50} />
+          <NumField field={communityMonthly} step={10} />
+          <NumField field={insuranceAnnual} step={50} />
+          <NumField field={maintenanceAnnual} step={100} />
         </>
       }
       results={

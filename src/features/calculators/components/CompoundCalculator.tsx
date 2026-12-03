@@ -7,11 +7,10 @@ import { COMPOUNDING_FREQUENCIES, FREQUENCIES, type Frequency } from "@sextante/
 import { useFormat } from "@/shared/format/use-format";
 import SelectField from "@/shared/ui/SelectField";
 import Stat from "@/shared/ui/Stat";
-import TimeSeriesChart from "@/shared/charts/TimeSeriesChart";
-import BreakdownDonut from "@/shared/charts/BreakdownDonut";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
 import { useBoundNumberField, useBoundOptionField } from "./CalculatorState";
 import NumField from "./NumField";
+import GrowthCharts from "./GrowthCharts";
 import { useInputs } from "./use-inputs";
 import StatGrid from "@/shared/ui/StatGrid";
 
@@ -19,7 +18,6 @@ export default function CompoundCalculator() {
   const t = useTranslations("calc.interes-compuesto");
   const { formatEUR } = useFormat();
   const tf = useTranslations("frequency");
-  const tc = useTranslations("chart");
 
   const initial = useBoundNumberField("initial", 5000);
   const contribution = useBoundNumberField("contribution", 300);
@@ -86,26 +84,9 @@ export default function CompoundCalculator() {
             <Stat label={t("totalInterest")} value={formatEUR(result.totalInterest)} />
           </StatGrid>
 
-          <TimeSeriesChart
-            title={t("chartTitle")}
-            data={result.series}
-            xKey="year"
-            stack={[
-              { key: "contributed", name: tc("contributed"), color: "var(--brand)" },
-              { key: "interest", name: tc("interest"), color: "var(--accent)" },
-            ]}
-            valueKey="value"
-            contributedKey="contributed"
-            interestKey="interest"
-          />
-
-          <BreakdownDonut
-            title={t("donutTitle")}
-            centerLabel={t("donutCenter")}
-            data={[
-              { name: tc("contributed"), value: result.totalContributed, color: "var(--brand)" },
-              { name: tc("interest"), value: result.totalInterest, color: "var(--accent)" },
-            ]}
+          <GrowthCharts
+            series={result.series}
+            totals={{ contributed: result.totalContributed, interest: result.totalInterest }}
           />
         </>
       }

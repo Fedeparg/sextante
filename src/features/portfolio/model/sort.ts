@@ -17,6 +17,14 @@ export const DEFAULT_SORT_KEY: SortKey = "invested";
 export const DEFAULT_SORT_DIR: SortDir = "desc";
 
 /**
+ * Direction a column starts in when it is first chosen, from its header or from the mobile
+ * selector alike: names A→Z, amounts highest first.
+ */
+export function initialSortDir(key: SortKey): SortDir {
+  return key === "name" ? "asc" : "desc";
+}
+
+/**
  * Comparable values of a position, precomputed by the UI. Monetary amounts are converted to a
  * common base currency (USD); `null` if the exchange rate was missing. `pnl` is the same number
  * that is displayed (percentage or base amount) depending on the active mode.

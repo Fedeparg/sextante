@@ -4,16 +4,7 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { estimateNetSalary } from "@sextante/core/fiscal/irpf";
 import { FISCAL_YEAR_LABEL } from "@sextante/core/fiscal/brackets";
-import {
-  CONTRACT_TYPES,
-  DISABILITY_GRADES,
-  JOINT_RETURN_OPTIONS,
-  PAYMENT_COUNTS,
-  type ContractType,
-  type DisabilityGrade,
-  type JointReturnOption,
-  type PaymentCount,
-} from "@sextante/core/fiscal/irpf";
+import { CONTRACT_TYPES, PAYMENT_COUNTS, type ContractType, type PaymentCount } from "@sextante/core/fiscal/irpf";
 import { SELECTABLE_REGIONS, toSupportedRegion, type RegionSelection } from "@sextante/core/fiscal/regions";
 import { useFormat } from "@/shared/format/use-format";
 import RegionSelectField from "./RegionSelectField";
@@ -23,6 +14,7 @@ import Notice from "@/shared/ui/Notice";
 import CalculatorLayout from "./CalculatorLayout";
 import { useBoundNumberField, useBoundOptionField } from "./CalculatorState";
 import NumField from "./NumField";
+import { PersonalCircumstancesFields, usePersonalCircumstances } from "./PersonalCircumstances";
 import { useInputs } from "./use-inputs";
 import StatGrid from "@/shared/ui/StatGrid";
 
@@ -35,12 +27,7 @@ export default function NetSalaryCalculator() {
   const contractType = useBoundOptionField<ContractType>("contractType", "indefinido", CONTRACT_TYPES);
   const region = useBoundOptionField<RegionSelection>("region", "", SELECTABLE_REGIONS);
   // Personal and family circumstances
-  const age = useBoundNumberField("age", 30);
-  const children = useBoundNumberField("children", 0);
-  const childrenUnder3 = useBoundNumberField("childrenUnder3", 0);
-  const ascendants = useBoundNumberField("ascendants", 0);
-  const disability = useBoundOptionField<DisabilityGrade>("disability", "none", DISABILITY_GRADES);
-  const jointReturn = useBoundOptionField<JointReturnOption>("jointReturn", "no", JOINT_RETURN_OPTIONS);
+  const personal = usePersonalCircumstances();
   const pensionContribution = useBoundNumberField("pensionContribution", 0);
 
   const inputs = useInputs({
@@ -48,13 +35,8 @@ export default function NetSalaryCalculator() {
     payments,
     contractType,
     region,
-    age,
-    children,
-    childrenUnder3,
-    ascendants,
-    disability,
-    jointReturn,
     pensionContribution,
+    ...personal,
   });
   const result = useMemo(
     () =>
@@ -107,35 +89,7 @@ export default function NetSalaryCalculator() {
           id: "personal",
           title: t("groupPersonal"),
           columns: 3,
-          fields: (
-            <>
-              <NumField field={age} min={16} max={120} step={1} />
-              <SelectField
-                label={t("jointReturn")}
-                value={jointReturn.value}
-                onChange={jointReturn.set}
-                options={[
-                  { value: "no", label: t("jointNo") },
-                  { value: "yes", label: t("jointYes") },
-                ]}
-                help={t("help.jointReturn")}
-              />
-              <NumField field={children} min={0} step={1} />
-              <NumField field={childrenUnder3} min={0} step={1} />
-              <NumField field={ascendants} min={0} step={1} />
-              <SelectField
-                label={t("disability")}
-                value={disability.value}
-                onChange={disability.set}
-                options={[
-                  { value: "none", label: t("disabilityNone") },
-                  { value: "g33", label: t("disability33") },
-                  { value: "g65", label: t("disability65") },
-                ]}
-                help={t("help.disability")}
-              />
-            </>
-          ),
+          fields: <PersonalCircumstancesFields fields={personal} />,
         },
       ]}
       results={
