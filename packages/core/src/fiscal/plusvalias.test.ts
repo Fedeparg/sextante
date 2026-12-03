@@ -457,3 +457,47 @@ describe("bonus issues (ampliaciones liberadas, art. 37.1.a LIRPF)", () => {
     }
   });
 });
+
+describe("FIFO sale spanning two lots with fees on every leg", () => {
+  // Hand-derived (gastos inherentes: art. 35.1.b and 35.2 LIRPF add purchase fees to the cost and
+  // subtract sale fees from the proceeds; FIFO per art. 37.2 LIRPF):
+  //   buy a: 10 @ 10, fee 2 -> 10.2 per unit      buy b: 10 @ 20, fee 4 -> 20.4 per unit
+  //   sell 15 @ 30, fee 3   -> 0.2 of fee per unit sold
+  //   from a: 10 units  acquisition 10 x 10.2 = 102   transfer 10 x (30 - 0.2) = 298   gain 196
+  //   from b:  5 units  acquisition  5 x 20.4 = 102   transfer  5 x (30 - 0.2) = 149   gain  47
+  //   total            acquisition 204                transfer 447                   gain 243
+  const trades = [
+    lot({ id: "a", quantity: 10, price: 10, fees: 2, tradedAt: "2024-01-01" }),
+    lot({ id: "b", quantity: 10, price: 20, fees: 4, tradedAt: "2024-02-01" }),
+    lot({ id: "s", kind: "sell", quantity: 15, price: 30, fees: 3, tradedAt: "2024-06-01" }),
+  ];
+
+  it("reports the hand-computed totals", () => {
+    const sale = firstItem(walkLots(trades).sales);
+
+    expect(sale.acquisitionValue).toBeCloseTo(204, 9);
+    expect(sale.transferValue).toBeCloseTo(447, 9);
+    expect(sale.gain).toBeCloseTo(243, 9);
+  });
+
+  it("prorates the buy fee of the partly sold lot and the sale fee across the matched lots", () => {
+    const sale = firstItem(walkLots(trades).sales);
+
+    expect(sale.matched.map((m) => [m.lotId, m.quantity])).toEqual([
+      ["a", 10],
+      ["b", 5],
+    ]);
+    expect(itemAt(sale.matched, 0).acquisitionValue).toBeCloseTo(102, 9);
+    expect(itemAt(sale.matched, 0).transferValue).toBeCloseTo(298, 9);
+    expect(itemAt(sale.matched, 1).acquisitionValue).toBeCloseTo(102, 9);
+    expect(itemAt(sale.matched, 1).transferValue).toBeCloseTo(149, 9);
+  });
+
+  it("leaves the unsold half of lot b carrying the other half of its fee", () => {
+    const open = walkLots(trades).open;
+
+    // 5 units left of b at 20 with 4 / 10 = 0.4 of fee per unit (2 of the 4 still to deduct).
+    expect(open.map((o) => [o.lotId, o.quantity])).toEqual([["b", 5]]);
+    expect(firstItem(open).feesPerUnit).toBeCloseTo(0.4, 12);
+  });
+});
