@@ -71,9 +71,10 @@ jobs:
     # - `workflow_dispatch`: only when launched from `main`, so the workflow definition that
     #   runs (and holds the secrets) is the reviewed one on `main`, not a branch's copy. The
     #   commit to deploy is then checked against `main` and its CI result (first step).
-    #   CAUTION: a branch can carry an edited copy of this file without these checks; the
-    #   control that holds against that is a `production` environment restricted to
-    #   `main` (GitHub settings, see docs/DEPLOY.md).
+    #   CAUTION: a branch can carry an edited copy of this file without these checks, and
+    #   anyone with write access can dispatch it. Nothing in the repository stops that. The
+    #   control that would is a `production` environment restricted to `main` holding the
+    #   secrets; it is NOT configured yet (owner action, see docs/DEPLOY.md §0).
     # - `workflow_run`: only if CI ended green on a `push` to `main` of THIS repository.
     #   `head_branch` alone is not enough: it is the branch name in the SOURCE repository,
     #   so a fork PR from a branch called `main` would pass it once CI is approved and
