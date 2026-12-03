@@ -7,7 +7,7 @@ import { instrumentPrices, instrumentSplitChecks, instrumentSplits, positionLots
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import type { PriceHistory, PriceProvider, Quote, SplitEvent } from './price-provider.interface.js';
 import { PriceHistoryService } from './price-history.service.js';
-import { PriceReadService } from './price-read.service.js';
+import { PriceReadService, type PriceInfo } from './price-read.service.js';
 import type { SymbolResolver } from './symbol-resolver.js';
 
 /** Identity resolver: the ticker IS the symbol (the search-box case, without OpenFIGI). */
@@ -246,6 +246,25 @@ describe('PriceReadService + PriceHistoryService — history cache (Postgres int
     await history.primeSymbol('IWDA');
 
     expect((await reads.getPrices(['IWDA'])).get('IWDA')?.previousClose).toBeNull();
+  });
+
+  it('a repeated ticker or symbol still gives the latest close and the previous one', async () => {
+    makeService();
+    provider.history = [
+      quote('IWDA', '2026-03-12', 91),
+      quote('IWDA', '2026-03-13', 92),
+      quote('IWDA', '2026-03-16', 93),
+    ];
+    await history.primeSymbol('IWDA');
+
+    const expected = { close: 93, previousClose: 92, date: '2026-03-16' };
+    expect((await reads.getPrices(['IWDA', 'IWDA'])).get('IWDA')).toMatchObject(expected);
+    // `getPrices` dedupes its symbols upstream, so the query is also called directly with a
+    // repeated symbol: the newest close stays current and the second newest stays "previous".
+    const latest = await (
+      reads as unknown as { latestBySymbol(symbols: string[]): Promise<Map<string, PriceInfo>> }
+    ).latestBySymbol(['IWDA', 'IWDA']);
+    expect(latest.get('IWDA')).toMatchObject(expected);
   });
 
   it('getPrices takes, for each symbol separately, its latest close and the previous one', async () => {

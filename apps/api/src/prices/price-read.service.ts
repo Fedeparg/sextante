@@ -169,8 +169,8 @@ export class PriceReadService {
     const out = new Map<string, PriceInfo>();
     if (symbols.length === 0) return out;
 
-    // Unique symbols: a repeated one would yield its two rows twice and break the
-    // "second row = previous close" rule below.
+    // Unique symbols: a repeated one would only read its two rows again (the loop below keeps
+    // the newest as current and ends on the second newest as the previous close either way).
     const requested = sql.join(
       [...new Set(symbols)].map((symbol) => sql`(${symbol})`),
       sql`, `,
