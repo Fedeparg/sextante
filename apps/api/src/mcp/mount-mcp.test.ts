@@ -485,6 +485,8 @@ describe('mountMcp (HTTP)', () => {
       const result = await callTool(token, tool, argsFor(seeded));
 
       expect(result.isError).toBe(true);
+      // Rejected because B's resource does not exist for A (not, say, a schema error).
+      expect(itemAt(result.content, 0).text).toMatch(/no encontrad/);
       expect(JSON.stringify(result.content)).not.toContain(MARKER);
       expect(await stateOfB(seeded.ownerB)).toEqual(before);
       // Nothing was created for A either (e.g. an income attached to B's position).
@@ -533,11 +535,13 @@ describe('mountMcp (HTTP)', () => {
       const tokenB = await issueAccessToken({ owner: ownerB });
       const sessionA = await new JwtService({ secret: JWT_SECRET }).signAsync({ sub: userId, email: 'a@example.com' });
 
-      await fetch(`${origin}/api/account/connections/${CLIENT_ID}`, {
+      const res = await fetch(`${origin}/api/account/connections/${CLIENT_ID}`, {
         method: 'DELETE',
         headers: { Cookie: `${SESSION_COOKIE}=${sessionA}` },
       });
 
+      // A's request was authorised and ran (scoped to A): B's token is untouched.
+      expect(res.status).toBe(204);
       expect((await mcpPost(initialize, tokenB)).status).toBe(200);
     });
 
@@ -629,9 +633,9 @@ describe('mountMcp (HTTP)', () => {
       expect(await replay.json()).toMatchObject({ error: 'invalid_grant' });
     });
 
-    // BUG?: a replayed code does not revoke the tokens issued by its first exchange. RFC 6749 §4.1.2
-    // and OAuth 2.1 §4.1.3 say the server SHOULD (not MUST) revoke them: product or expectation, the owner decides.
-    it.fails('replaying a code revokes the tokens the first exchange issued (RFC 6749 §4.1.2 SHOULD)', async () => {
+    // BUG: a replayed code does not revoke the tokens issued by its first exchange. RFC 6749 §4.1.2,
+    // OAuth 2.1 §4.1.3 and the OAuth security BCP recommend revoking them; the owner decided to.
+    it.fails('replaying a code revokes the tokens the first exchange issued (RFC 6749 §4.1.2)', async () => {
       const code = await seedCode();
       const tokens = (await (await exchange(code)).json()) as { access_token: string };
 
@@ -665,25 +669,39 @@ describe('mountMcp (HTTP)', () => {
       expect(await db.select().from(oauthTokens)).toEqual([]);
     });
 
+    /** "Disconnect" under Connected apps, through the real route, as the code's user. */
+    const disconnect = async (): Promise<Response> => {
+      const session = await new JwtService({ secret: 'test-secret-para-mount-mcp' }).signAsync({
+        sub: userId,
+        email: 'a@example.com',
+      });
+      return fetch(`${origin}/api/account/connections/${CLIENT_ID}`, {
+        method: 'DELETE',
+        headers: { Cookie: `${SESSION_COOKIE}=${session}` },
+      });
+    };
+
+    it('precondition of the next test: disconnecting with a pending code succeeds and removes the consent', async () => {
+      await db.insert(oauthGrants).values({ userId, clientId: CLIENT_ID, scopes: [SCOPE_PORTFOLIO_READ] });
+      await seedCode();
+
+      expect((await disconnect()).status).toBe(204);
+      expect(await db.select().from(oauthGrants)).toEqual([]);
+    });
+
     // BUG: `OAuthGrantsService.revoke` deletes tokens and the consent but not pending auth codes, so a
     // code issued up to 60 s before the user clicked "disconnect" can still be exchanged for tokens.
     it.fails('a code issued before the user disconnected the app can no longer be exchanged', async () => {
       await db.insert(oauthGrants).values({ userId, clientId: CLIENT_ID, scopes: [SCOPE_PORTFOLIO_READ] });
       const code = await seedCode();
-      const session = await new JwtService({ secret: 'test-secret-para-mount-mcp' }).signAsync({
-        sub: userId,
-        email: 'a@example.com',
-      });
-      // No assertion here: inside `it.fails` any failing check would count as "the bug is still
-      // there". That disconnecting works is proven by the passing "Connected apps" test above.
-      await fetch(`${origin}/api/account/connections/${CLIENT_ID}`, {
-        method: 'DELETE',
-        headers: { Cookie: `${SESSION_COOKIE}=${session}` },
-      });
+      // Not asserted here (any failing check would keep an `it.fails` green): the test above proves it.
+      await disconnect();
 
-      const res = await exchange(code);
+      await exchange(code);
 
-      expect(res.status).toBe(400);
+      // The outcome, not the status: no token may exist for the disconnected app. A 429 or any other
+      // non-issuing failure would make this pass and flip the `it.fails` loudly.
+      expect(await db.select().from(oauthTokens).where(eq(oauthTokens.clientId, CLIENT_ID))).toEqual([]);
     });
   });
 });
