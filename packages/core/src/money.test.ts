@@ -33,8 +33,8 @@ describe("formatTaxBox never shows a negative zero", () => {
     expect(formatTaxBox(-0)).toBe("0,00");
   });
 
-  // BUG: `formatTaxBox` uses `toFixed(2)` directly, so -0.004 becomes "-0,00" in the copy button.
-  it.fails("a negative amount that rounds to zero cents is 0,00", () => {
+  // Regression guard: -0.004 used to come out as "-0,00" in the copy button.
+  it("a negative amount that rounds to zero cents is 0,00", () => {
     expect(formatTaxBox(-0.004)).toBe("0,00");
   });
 });

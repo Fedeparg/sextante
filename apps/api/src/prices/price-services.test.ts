@@ -7,7 +7,8 @@ import { instrumentPrices, instrumentSplitChecks, instrumentSplits, positionLots
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import type { PriceHistory, PriceProvider, Quote, SplitEvent } from './price-provider.interface.js';
 import { PriceHistoryService } from './price-history.service.js';
-import { PriceReadService, type PriceInfo } from './price-read.service.js';
+import type { PriceInfo } from '@sextante/core/portfolio/types';
+import { PriceReadService } from './price-read.service.js';
 import type { SymbolResolver } from './symbol-resolver.js';
 
 /** Identity resolver: the ticker IS the symbol (the search-box case, without OpenFIGI). */
