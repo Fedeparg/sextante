@@ -92,7 +92,9 @@ services:
       MCP_AUDIT_RETENTION_DAYS: ${MCP_AUDIT_RETENTION_DAYS:-}
       OAUTH_CLIENT_RETENTION_DAYS: ${OAUTH_CLIENT_RETENTION_DAYS:-}
     ports:
-      - '3001:3001'
+      # Loopback only: the dev stack uses the insecure default JWT_SECRET, so it must not
+      # be reachable from the LAN. The Next dev server on the host still reaches it.
+      - '127.0.0.1:3001:3001'
     depends_on:
       postgres:
         condition: service_healthy
