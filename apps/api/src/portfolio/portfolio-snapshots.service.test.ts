@@ -926,6 +926,23 @@ describe('PortfolioSnapshotsService (Postgres integration)', () => {
       expect(rows).toHaveLength(4);
     });
 
+    it('a failed price-history fetch still rebuilds the series (a coalesced creation may need it)', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const { id } = await positions.create(userId, { ticker: 'IWDA', quantity: 10, avgPrice: 100 });
+      const history = vi
+        .spyOn(snapshots as unknown as { ensureLotHistory(positionId: string): Promise<void> }, 'ensureLotHistory')
+        .mockRejectedValue(new Error('db down'));
+      const rebuild = vi.spyOn(snapshots, 'backfillUser');
+
+      await snapshots.onLotChanged({ userId, positionId: id });
+
+      expect(history).toHaveBeenCalledWith(id);
+      expect(rebuild).toHaveBeenCalledWith(userId, { invalidateFrom: null });
+      // The service instance is shared by the whole file: the failing double must not leak.
+      history.mockRestore();
+      rebuild.mockRestore();
+    });
+
     it('a failure does not propagate', async () => {
       await expect(
         snapshots.onLotChanged({

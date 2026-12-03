@@ -315,11 +315,19 @@ export class PortfolioSnapshotsService {
 
   /**
    * One queued rebuild pass, whichever event started it (the queue runs the starter's function for
-   * the changes it coalesces): history for the positions whose lots changed, then the series.
+   * the changes it coalesces): history for the positions whose lots changed, then the series. A
+   * failed history fetch is only logged: the series is still rebuilt, since the batch may also
+   * carry a position creation that needs it.
    */
   private rebuildFor(userId: string): (batch: RebuildBatch) => Promise<void> {
     return async ({ positionIds, invalidateFrom }) => {
-      for (const id of positionIds) await this.ensureLotHistory(id);
+      for (const id of positionIds) {
+        try {
+          await this.ensureLotHistory(id);
+        } catch (error) {
+          this.logger.warn(`Price history for a changed lot failed (position ${id}): ${errorMessage(error)}`);
+        }
+      }
       await this.backfillUser(userId, { invalidateFrom });
     };
   }
