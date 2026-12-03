@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import Notice from "@/shared/ui/Notice";
 import { FISCAL_YEAR_LABEL } from "@sextante/core/fiscal/brackets";
 import { TAX_CURRENCY } from "@sextante/core/fiscal/fx-reference";
-import { simulateSale, type TradeLot } from "@sextante/core/fiscal/plusvalias";
+import { simulateSale } from "@sextante/core/fiscal/plusvalias";
 import { estimateSavingsTax } from "@sextante/core/fiscal/savings-tax";
 import { formatIsoDate } from "@/shared/format/format";
 import { convertCurrency } from "@sextante/core/fx";
@@ -79,29 +79,15 @@ export default function SaleSimulator({ position, lots, price, rates }: Props) {
   const priceNum = parseDecimalInput(priceText) ?? Number.NaN;
   const feesNum = fees.trim() === "" ? 0 : (parseDecimalInput(fees) ?? Number.NaN);
 
-  const tradeLots: TradeLot[] = useMemo(
-    () =>
-      lots.map((lot) => ({
-        id: lot.id,
-        kind: lot.kind,
-        quantity: lot.quantity,
-        price: lot.price,
-        fees: lot.fees,
-        tradedAt: lot.tradedAt,
-        createdAt: lot.createdAt,
-      })),
-    [lots],
-  );
-
   const simulation = useMemo(
     () =>
       simulateSale({
-        lots: tradeLots,
+        lots,
         quantity: quantityNum,
         price: priceNum,
         fees: Number.isFinite(feesNum) ? feesNum : 0,
       }),
-    [tradeLots, quantityNum, priceNum, feesNum],
+    [lots, quantityNum, priceNum, feesNum],
   );
 
   // Gain converted to euros so `IRPF_SAVINGS_SCALE` can be applied. `null` = not convertible.
