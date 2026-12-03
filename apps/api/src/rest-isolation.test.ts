@@ -182,55 +182,86 @@ describe('REST authorization (HTTP)', () => {
   });
 
   /**
-   * Every route that touches a user's data. Adding a public route is a deliberate decision, so the
-   * list is explicit; the public ones (`/auth/request`, `/auth/verify`, `/auth/logout`, `/health`,
-   * `/donations/*`, `/notifications/unsubscribe`) are left out on purpose.
+   * Every route behind the session guard, as declared in the controllers (`:param` placeholders).
+   * The next test checks this list against the app's real route table, so a new route must be
+   * added here or to `PUBLIC_ROUTES`: shipping an unguarded data route becomes a visible decision.
    */
-  it.each([
-    ['GET', '/auth/me'],
-    ['DELETE', '/auth/account'],
-    ['POST', '/auth/sessions/revoke'],
-    ['GET', '/auth/account/export'],
-    ['GET', '/account/connections'],
-    ['DELETE', `/account/connections/c1`],
-    ['GET', '/account/notifications'],
-    ['PATCH', '/account/notifications'],
-    ['GET', '/positions'],
-    ['POST', '/positions'],
-    ['GET', '/positions/lots'],
-    ['POST', `/positions/${UNKNOWN_ID}/combine`],
-    ['PATCH', `/positions/${UNKNOWN_ID}`],
-    ['DELETE', `/positions/${UNKNOWN_ID}`],
-    ['GET', `/positions/${UNKNOWN_ID}/lots`],
-    ['POST', `/positions/${UNKNOWN_ID}/lots`],
-    ['PATCH', `/positions/${UNKNOWN_ID}/lots/${UNKNOWN_ID}`],
-    ['DELETE', `/positions/${UNKNOWN_ID}/lots/${UNKNOWN_ID}`],
-    ['GET', '/income'],
-    ['POST', '/income'],
-    ['POST', '/income/resolve-dividends'],
-    ['PATCH', `/income/${UNKNOWN_ID}`],
-    ['DELETE', `/income/${UNKNOWN_ID}`],
-    ['GET', '/scenarios'],
-    ['POST', '/scenarios'],
-    ['PATCH', `/scenarios/${UNKNOWN_ID}`],
-    ['DELETE', `/scenarios/${UNKNOWN_ID}`],
-    ['GET', '/tax-return/2025'],
-    ['GET', '/tax-return/pending-balances'],
-    ['PUT', '/tax-return/pending-balances'],
-    ['GET', '/portfolio/history'],
-    ['POST', '/imports/trade-republic/preview'],
-    ['POST', '/imports/trade-republic/confirm'],
-    ['GET', '/prices'],
-    ['GET', '/prices/fx'],
-    ['POST', '/prices/refresh'],
-    ['GET', '/instruments/search?q=apple'],
-    ['GET', '/fx/reference-rates'],
-    ['GET', '/oauth/consent/client/c1'],
-    ['POST', '/oauth/consent'],
-  ])('%s %s answers 401 without a session', async (method, path) => {
-    expect((await call(method, path)).status).toBe(401);
+  const GUARDED_ROUTES = [
+    'GET /auth/me',
+    'DELETE /auth/account',
+    'POST /auth/sessions/revoke',
+    'GET /auth/account/export',
+    'GET /account/connections',
+    'DELETE /account/connections/:clientId',
+    'GET /account/notifications',
+    'PATCH /account/notifications',
+    'GET /positions',
+    'POST /positions',
+    'GET /positions/lots',
+    'POST /positions/:id/combine',
+    'PATCH /positions/:id',
+    'DELETE /positions/:id',
+    'GET /positions/:positionId/lots',
+    'POST /positions/:positionId/lots',
+    'PATCH /positions/:positionId/lots/:lotId',
+    'DELETE /positions/:positionId/lots/:lotId',
+    'GET /income',
+    'POST /income',
+    'POST /income/resolve-dividends',
+    'PATCH /income/:id',
+    'DELETE /income/:id',
+    'GET /scenarios',
+    'POST /scenarios',
+    'PATCH /scenarios/:id',
+    'DELETE /scenarios/:id',
+    'GET /tax-return/:year',
+    'GET /tax-return/pending-balances',
+    'PUT /tax-return/pending-balances',
+    'GET /portfolio/history',
+    'POST /imports/trade-republic/preview',
+    'POST /imports/trade-republic/confirm',
+    'GET /prices',
+    'GET /prices/fx',
+    'POST /prices/refresh',
+    'GET /instruments/search',
+    'GET /fx/reference-rates',
+    'GET /oauth/consent/client/:clientId',
+    'POST /oauth/consent',
+  ];
+
+  /** Routes that are public on purpose: login, health, donations and the unsubscribe link. */
+  const PUBLIC_ROUTES = [
+    'POST /auth/request',
+    'POST /auth/verify',
+    'POST /auth/logout',
+    'GET /health',
+    'GET /donations/status',
+    'POST /donations/checkout',
+    'POST /notifications/unsubscribe',
+  ];
+
+  it('the route table has no route outside the guarded and public lists', () => {
+    type Layer = { route?: { path: string; methods: Record<string, boolean> } };
+    const { router } = app.getHttpAdapter().getInstance() as { router: { stack: Layer[] } };
+    const registered = router.stack.flatMap(({ route }) =>
+      route
+        ? Object.keys(route.methods)
+            .filter((method) => method !== '_all')
+            .map((method) => `${method.toUpperCase()} ${route.path.replace(/^\/api/, '')}`)
+        : [],
+    );
+
+    expect([...new Set(registered)].sort()).toEqual([...GUARDED_ROUTES, ...PUBLIC_ROUTES].sort());
   });
 
+  it.each(GUARDED_ROUTES)('%s answers 401 without a session', async (route) => {
+    const [method = '', pattern = ''] = route.split(' ');
+    // Any id will do: the guard runs before the handler looks anything up.
+    expect((await call(method, pattern.replace(/:\w+/g, UNKNOWN_ID))).status).toBe(401);
+  });
+
+  // Every path below also appears (as a pattern) in GUARDED_ROUTES, so a typo would answer 404
+  // there and fail the 401 test: the 404s here are the handlers' answer, not an unknown route.
   it.each([
     ['PATCH', (b: SeededB) => `/positions/${b.positionId}`, { name: 'hijacked' }],
     ['POST', (b: SeededB) => `/positions/${b.positionId}/combine`, { quantity: 1, avgPrice: 1 }],
