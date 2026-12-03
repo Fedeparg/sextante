@@ -35,7 +35,16 @@ export default function SelectField<T extends string = string>({ label, value, o
         </label>
         {help && <HelpTooltip text={help} />}
       </div>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)} className={fieldClass}>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => {
+          // The DOM hands back a plain string; finding it among the options gives it back as `T`.
+          const next = options.find((option) => option.value === e.target.value);
+          if (next) onChange(next.value);
+        }}
+        className={fieldClass}
+      >
         {options.map((o) => (
           <option key={o.value} value={o.value} disabled={o.disabled}>
             {o.label}

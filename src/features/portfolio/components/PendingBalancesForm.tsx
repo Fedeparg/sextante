@@ -13,8 +13,11 @@ import { validatePendingBalances } from "@/features/portfolio/model/form-validat
 import { formatDecimalInput } from "@/shared/format/number-input";
 import { useFormat } from "@/shared/format/use-format";
 import Button from "@/shared/ui/Button";
+import ChoiceSelect from "@/shared/ui/ChoiceSelect";
 import DecimalField from "@/shared/ui/DecimalField";
 import { inputClass } from "@/shared/ui/field-classes";
+
+const SAVINGS_GROUPS: readonly SavingsGroup[] = ["gains", "capitalIncome"];
 
 type Row = { key: number; originYear: number; kind: SavingsGroup; amount: string };
 
@@ -99,15 +102,14 @@ export default function PendingBalancesForm({ balances, firstYear }: Props) {
                 </label>
                 <label className="flex flex-col gap-1 text-xs text-muted">
                   {t("kind")}
-                  <select
+                  <ChoiceSelect
                     id={`${uid}-kind-${row.key}`}
                     value={row.kind}
-                    onChange={(e) => update(row.key, { kind: e.target.value as SavingsGroup })}
+                    options={SAVINGS_GROUPS}
+                    optionLabel={(kind) => (kind === "gains" ? t("kindGains") : t("kindCapitalIncome"))}
+                    onChange={(kind) => update(row.key, { kind })}
                     className={inputClass}
-                  >
-                    <option value="gains">{t("kindGains")}</option>
-                    <option value="capitalIncome">{t("kindCapitalIncome")}</option>
-                  </select>
+                  />
                 </label>
                 <label className="flex flex-col gap-1 text-xs text-muted">
                   {t("amount")}

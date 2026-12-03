@@ -16,6 +16,7 @@ import {
 import { signedTone } from "@/shared/format/signed-tone";
 import { useFormat } from "@/shared/format/use-format";
 import type { PriceInfo, Position } from "@sextante/core/portfolio/types";
+import ChoiceSelect from "@/shared/ui/ChoiceSelect";
 import ToggleGroup from "@/shared/ui/ToggleGroup";
 import { PendingPrice, StaleBadge } from "./PriceStatus";
 import SortHeader from "./SortHeader";
@@ -114,22 +115,17 @@ export default function PositionList({
           <label htmlFor={sortId} className="text-xs text-muted">
             {t("sortLabel")}
           </label>
-          <select
+          <ChoiceSelect
             id={sortId}
             value={sortKey}
-            onChange={(e) => {
-              const key = e.target.value as SortKey;
+            options={SORT_OPTIONS}
+            optionLabel={(key) => t(`sort.${key}`)}
+            onChange={(key) => {
               setSortKey(key);
               setSortDir(key === "name" ? "asc" : "desc");
             }}
             className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-foreground"
-          >
-            {SORT_OPTIONS.map((key) => (
-              <option key={key} value={key}>
-                {t(`sort.${key}`)}
-              </option>
-            ))}
-          </select>
+          />
         </div>
       </div>
 
