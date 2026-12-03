@@ -45,15 +45,13 @@ export type SavedScenariosApi = {
 /**
  * CRUD for a calculator's (`slug`) saved scenarios, with their loading and session states.
  * Without a session (401) or without a response, `status` is `anonymous` and the caller keeps
- * computing locally. With an `undefined` `slug` nothing loads (it stays in `loading`).
+ * computing locally.
  *
  * The list lives in the query and actions patch it locally (without refetching) once the API
  * confirms; the local state is discarded if the query returns new data.
  */
-export function useSavedScenarios(slug: string | undefined): SavedScenariosApi {
-  const query = useApiQuery<SavedScenario[]>(slug ? scenariosListPath(slug) : null, {
-    init: NO_STORE,
-  });
+export function useSavedScenarios(slug: string): SavedScenariosApi {
+  const query = useApiQuery<SavedScenario[]>(scenariosListPath(slug), { init: NO_STORE });
   const { status, loadError } = classifyScenariosQuery(query);
   const loaded = query.status === "ready" ? query.data : null;
 
@@ -88,7 +86,7 @@ export function useSavedScenarios(slug: string | undefined): SavedScenariosApi {
   }
 
   async function create(name: string, inputs: Record<string, unknown>) {
-    if (!slug || rejectEmptyName(name)) return null;
+    if (rejectEmptyName(name)) return null;
     const created = await run(() => createScenarioRequest(slug, name.trim(), inputs));
     if (created) applyToList((list) => promoteScenario(list, created));
     return created;

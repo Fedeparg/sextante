@@ -120,17 +120,8 @@ export default function CalculatorStateProvider({ slug, children }: Props) {
   );
 }
 
-/** `null` outside a provider (pages that are not calculators). */
-export function useCalculatorState(): CalculatorStateContextValue | null {
-  return useContext(CalculatorStateContext);
-}
-
-/** Slug of the current calculator (its message namespace is `calc.<slug>`). */
-export function useCalculatorSlug(): string {
-  return useRequiredCalculatorState().slug;
-}
-
-function useRequiredCalculatorState(): CalculatorStateContextValue {
+/** The calculator's shared state. Only valid under `CalculatorStateProvider`, which every calculator page mounts. */
+export function useCalculatorState(): CalculatorStateContextValue {
   const context = useContext(CalculatorStateContext);
   if (!context) {
     throw new Error("Calculator fields require <CalculatorStateProvider>");
@@ -138,12 +129,17 @@ function useRequiredCalculatorState(): CalculatorStateContextValue {
   return context;
 }
 
+/** Slug of the current calculator (its message namespace is `calc.<slug>`). */
+export function useCalculatorSlug(): string {
+  return useCalculatorState().slug;
+}
+
 /**
  * Drop-in for `useState(defaultValue)` whose value travels in the URL and in scenarios.
  * `key` is the query-string parameter: changing it invalidates existing links and saved scenarios.
  */
 export function useNumberField(key: string, defaultValue: number): [number, (value: number) => void] {
-  const { values, registerField, setValue } = useRequiredCalculatorState();
+  const { values, registerField, setValue } = useCalculatorState();
   // In an effect, not during render: render must be pure (React may repeat or discard it in
   // strict or concurrent mode). A child's `useLayoutEffect` runs before the provider's, so the
   // spec is already registered when the provider reads the URL.
@@ -164,7 +160,7 @@ export function useOptionField<T extends string>(
   defaultValue: T,
   allowed: readonly T[],
 ): [T, (value: T) => void] {
-  const { values, registerField, setValue } = useRequiredCalculatorState();
+  const { values, registerField, setValue } = useCalculatorState();
   // See `useNumberField`.
   useLayoutEffect(() => {
     registerField(key, { kind: "option", defaultValue, allowed });
@@ -187,7 +183,7 @@ export function useOptionFields<T extends string>(
   defaultValue: T,
   allowed: readonly T[],
 ): [T[], (index: number, value: T) => void] {
-  const { values, registerField, setValue } = useRequiredCalculatorState();
+  const { values, registerField, setValue } = useCalculatorState();
   // See `useNumberField`.
   useLayoutEffect(() => {
     for (const key of keys) registerField(key, { kind: "option", defaultValue, allowed });

@@ -35,10 +35,9 @@ export default function CalculatorActions() {
     return () => clearTimeout(timer);
   }, [copyStatus]);
 
-  if (!state?.hasFields) return null;
+  if (!state.hasFields) return null;
 
   async function handleCopy() {
-    if (!state) return;
     // `flushUrl` writes the URL without waiting for the delay: that way the current state is
     // copied rather than the one from a quarter of a second ago.
     const href = state.flushUrl();
