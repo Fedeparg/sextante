@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import type { Position } from "@sextante/core/portfolio/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import PortfolioDataProvider, { usePortfolioData } from "./PortfolioDataProvider";
+import PortfolioDataProvider, { usePortfolioData, usePortfolioFreshness } from "./PortfolioDataProvider";
 
 const POSITION: Position = {
   id: "p1",
@@ -50,16 +50,27 @@ const calls = (prefix: string): number =>
     ([input]) => String(input).startsWith(prefix) && !String(input).startsWith(`${prefix}/fx`),
   ).length;
 
+/** Called on every render of the data consumer (only for the performance guard below). */
+const onDataRender = vi.fn();
+
 /** Consumer of the data ONLY. */
 function DataConsumer() {
   const { agg } = usePortfolioData();
+  onDataRender();
   return <p data-testid="value">{agg.marketValue}</p>;
+}
+
+/** Consumer of the freshness: when the prices were last checked (shown on the summary tab). */
+function FreshnessConsumer() {
+  const { pricesCheckedAt } = usePortfolioFreshness();
+  return <p data-testid="checked">{pricesCheckedAt ?? "none"}</p>;
 }
 
 function renderProvider() {
   return render(
     <PortfolioDataProvider initialPositions={[POSITION]}>
       <DataConsumer />
+      <FreshnessConsumer />
     </PortfolioDataProvider>,
   );
 }
@@ -73,6 +84,7 @@ function returnToTab() {
 describe("PortfolioDataProvider", () => {
   beforeEach(() => {
     currentClose = PRICES["VWCE.DE"].close;
+    onDataRender.mockClear();
     fetchMock.mockClear();
     vi.stubGlobal("fetch", fetchMock);
     // jsdom starts as a hidden tab; the auto-refresh only runs while the tab is visible.
@@ -93,6 +105,36 @@ describe("PortfolioDataProvider", () => {
 
     // 10 units x 130 close.
     await waitFor(() => expect(screen.getByTestId("value")).toHaveTextContent("1300"));
+  });
+
+  it("moves the 'prices checked at' time forward on each refresh, even when prices did not change", async () => {
+    renderProvider();
+    await waitFor(() => expect(screen.getByTestId("checked")).not.toHaveTextContent("none"));
+    const firstCheck = Number(screen.getByTestId("checked").textContent);
+
+    vi.spyOn(Date, "now").mockReturnValue(firstCheck + 60_000);
+    returnToTab();
+
+    await waitFor(() => expect(screen.getByTestId("checked")).toHaveTextContent(String(firstCheck + 60_000)));
+    vi.restoreAllMocks();
+  });
+
+  // Performance guard, not a user outcome: a poll that brings the same data must keep the data
+  // references (`PortfolioDataProvider` reconciles them) so the dashboard does not recompute.
+  it("performance: a refresh with identical data does not re-render a data-only reader", async () => {
+    renderProvider();
+    await waitFor(() => expect(screen.getByTestId("value")).toHaveTextContent("1200"));
+    await waitFor(() => expect(screen.getByTestId("checked")).not.toHaveTextContent("none"));
+    const settledRenders = onDataRender.mock.calls.length;
+    const firstCheck = Number(screen.getByTestId("checked").textContent);
+
+    vi.spyOn(Date, "now").mockReturnValue(firstCheck + 60_000);
+    returnToTab();
+    await waitFor(() => expect(screen.getByTestId("checked")).toHaveTextContent(String(firstCheck + 60_000)));
+    vi.restoreAllMocks();
+
+    expect(calls("/api/prices")).toBe(2);
+    expect(onDataRender).toHaveBeenCalledTimes(settledRenders);
   });
 
   it("refreshes only once when returning to the tab (no double focus trigger)", async () => {
