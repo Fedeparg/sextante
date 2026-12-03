@@ -185,7 +185,7 @@ export function registerWriteTools(runner: ToolRunner, deps: WriteToolDeps): voi
       description:
         'Updates the given fields of a payment (by id); only the fields sent change. ' + 'Requires write permission.',
       inputSchema: {
-        id: z.string().min(1).describe('Id of the payment.'),
+        id: z.uuid().describe('Id of the payment.'),
         ...incomeFieldsSchema.partial().shape,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },

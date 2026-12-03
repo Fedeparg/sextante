@@ -14,7 +14,7 @@ function makeService() {
   const positions = { remove: vi.fn(), update: vi.fn(), combine: vi.fn() };
   const lots = { listByPosition: vi.fn(), create: vi.fn(), remove: vi.fn() };
   const valuation = { valuateOne: vi.fn() };
-  const income = { remove: vi.fn() };
+  const income = { update: vi.fn(), remove: vi.fn() };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
   const service = new McpService(
     positions as never,
@@ -47,6 +47,7 @@ describe('MCP id parameters', () => {
     ['delete_position', { id: "1' or '1'='1" }],
     ['add_position_lot', { positionId: 'x', kind: 'buy', quantity: 1, price: 1, tradedAt: '2025-01-01' }],
     ['delete_position_lot', { positionId: VALID, lotId: 'nope' }],
+    ['update_income', { id: 'i1', gross: 10 }],
     ['delete_income', { id: 'i1' }],
   ])('%s rejects a malformed id as invalid input, without calling the services', async (name, args) => {
     const { service, services } = makeService();
