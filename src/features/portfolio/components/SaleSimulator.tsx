@@ -17,6 +17,7 @@ import type { PositionLot, PriceInfo, Position } from "@sextante/core/portfolio/
 import SaleMatchesTable from "./SaleMatchesTable";
 import DecimalField, { useDecimalText } from "@/shared/ui/DecimalField";
 import FormField from "@/shared/ui/FormField";
+import Metric from "@/shared/ui/Metric";
 
 type Props = {
   position: Position;
@@ -151,51 +152,25 @@ export default function SaleSimulator({ position, lots, price, rates }: Props) {
       {showResults && (
         <>
           <dl className="grid grid-cols-2 gap-4 @lg:grid-cols-3">
-            <div className="flex flex-col gap-1">
-              <dt className="text-sm text-muted">{t("transferValue")}</dt>
-              <dd className="text-lg font-semibold tabular-nums text-foreground">
-                {formatCurrency(simulation.transferValue, currency)}
-              </dd>
-            </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-sm text-muted">{t("acquisitionValue")}</dt>
-              <dd className="text-lg font-semibold tabular-nums text-foreground">
-                {formatCurrency(simulation.acquisitionValue, currency)}
-              </dd>
-            </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-sm text-muted">{simulation.gain < 0 ? t("loss") : t("gain")}</dt>
-              <dd className={`text-lg font-semibold tabular-nums ${signedTone(simulation.gain)}`}>
-                {formatSignedCurrency(simulation.gain, currency)}
-              </dd>
-            </div>
+            <Metric label={t("transferValue")}>{formatCurrency(simulation.transferValue, currency)}</Metric>
+            <Metric label={t("acquisitionValue")}>{formatCurrency(simulation.acquisitionValue, currency)}</Metric>
+            <Metric label={simulation.gain < 0 ? t("loss") : t("gain")} tone={signedTone(simulation.gain)}>
+              {formatSignedCurrency(simulation.gain, currency)}
+            </Metric>
           </dl>
 
           {tax === null ? (
             <p className="text-sm text-warning">{t("taxNotConvertible", { from: currency, to: TAX_CURRENCY })}</p>
           ) : (
             <dl className="grid grid-cols-2 gap-4 rounded-lg border border-border bg-surface-2 p-4 @lg:grid-cols-3">
-              <div className="flex flex-col gap-1">
-                <dt className="text-sm text-muted">{t("taxBase")}</dt>
-                <dd className="text-lg font-semibold tabular-nums text-foreground">
-                  {formatCurrency(tax.base, TAX_CURRENCY)}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-1">
-                <dt className="text-sm text-muted">{t("tax", { year: FISCAL_YEAR_LABEL })}</dt>
-                <dd className="text-lg font-semibold tabular-nums text-foreground">
-                  {formatCurrency(tax.tax, TAX_CURRENCY)}
-                  {tax.effectiveRate !== null && (
-                    <span className="ml-1.5 text-sm font-medium text-muted">({formatPercent(tax.effectiveRate)})</span>
-                  )}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-1">
-                <dt className="text-sm text-muted">{t("net")}</dt>
-                <dd className="text-lg font-semibold tabular-nums text-foreground">
-                  {formatCurrency(tax.net, TAX_CURRENCY)}
-                </dd>
-              </div>
+              <Metric label={t("taxBase")}>{formatCurrency(tax.base, TAX_CURRENCY)}</Metric>
+              <Metric label={t("tax", { year: FISCAL_YEAR_LABEL })}>
+                {formatCurrency(tax.tax, TAX_CURRENCY)}
+                {tax.effectiveRate !== null && (
+                  <span className="ml-1.5 text-sm font-medium text-muted">({formatPercent(tax.effectiveRate)})</span>
+                )}
+              </Metric>
+              <Metric label={t("net")}>{formatCurrency(tax.net, TAX_CURRENCY)}</Metric>
             </dl>
           )}
 
