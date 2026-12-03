@@ -1,25 +1,19 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Legend,
-  Line,
-  ReferenceArea,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/shared/format/use-format";
 import { useMediaQuery } from "@/shared/ui/use-media-query";
 import ChartDataTable, { type ChartTableColumn } from "./ChartDataTable";
-import ChartTooltip from "./ChartTooltip";
 import { fitYDomain } from "./fit-y-domain";
 import { useRangeSelection } from "./use-range-selection";
+
+// Recharts loads after hydration, off the critical path (see `TimeSeriesPlot`). `ssr: false`
+// costs nothing visible: `ResponsiveContainer` cannot measure on the server and rendered nothing
+// there anyway. Until the chunk arrives the fixed-height box below stays empty, as it already was
+// until hydration.
+const TimeSeriesPlot = dynamic(() => import("./TimeSeriesPlot"), { ssr: false });
 
 /**
  * Key of a data row `T`: series, bands and axes refer to columns that really exist in the point
@@ -40,6 +34,9 @@ export type SeriesDef<T> = {
  * filled area between `lowKey` and `highKey`, not stacked on the rest.
  */
 export type BandDef<T> = { lowKey: DataKey<T>; highKey: DataKey<T>; name: string; color: string };
+
+/** X-axis range shaded permanently (see the `shadedRanges` prop). */
+export type ShadedRange = { from: string | number; to: string | number; label?: string };
 
 /**
  * Generic data row, for callers that build their points on the fly (the portfolio). The X axis
@@ -99,7 +96,7 @@ type Props<T extends object> = {
    * calculator can reuse it; today the portfolio uses it to mark the history's `estimated`
    * points.
    */
-  shadedRanges?: readonly { from: string | number; to: string | number; label?: string }[];
+  shadedRanges?: readonly ShadedRange[];
   /**
    * Extra columns for the accessible table, besides the X axis and the series (`stack`/`lines`).
    * Like `shadedRanges`, it keeps the component agnostic of what the data means.
@@ -130,13 +127,6 @@ type Props<T extends object> = {
 // on every render, and the `useMemo`s depending on it would always recompute. A frozen empty
 // array works for any `T`.
 const NO_ITEMS: readonly never[] = Object.freeze([]);
-
-/**
- * Row type used to instantiate the Recharts components that take a key as text. Their
- * `TypedDataKey<T>` is a conditional type TypeScript cannot resolve while `T` is generic; the key
- * is already checked against `T` in this component's props.
- */
-type RechartsRow = Record<string, unknown>;
 
 const toNum = (v: unknown) => (v === undefined ? 0 : Number(v));
 
@@ -273,109 +263,28 @@ export default function TimeSeriesChart<T extends object>({
         role="img"
         aria-label={tc("imageLabel", { title })}
       >
-        <ResponsiveContainer>
-          <AreaChart
-            data={data}
-            margin={{ top: 8, right: showYAxis ? 8 : 2, bottom: 0, left: showYAxis ? 8 : 2 }}
-            {...selectionHandlers}
-          >
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis<RechartsRow>
-              dataKey={xKey}
-              // Compact mode has no X axis either: the caller shows the date range above, so
-              // the chart takes the full width without clipped labels.
-              hide={!showYAxis}
-              tick={{ fontSize: 12, fill: "var(--muted)" }}
-              // Without `xFormat` no formatter is passed: the axis renders as before.
-              tickFormatter={xFormat}
-              // With hundreds of points (a daily series) Recharts would draw one label per
-              // point: `xMinTickGap` spaces them and `preserveStartEnd` guarantees the ends.
-              minTickGap={xMinTickGap}
-              interval={xInterval}
-            />
-            <YAxis
-              hide={!showYAxis}
-              tick={{ fontSize: 12, fill: "var(--muted)" }}
-              tickFormatter={formatAxisValue}
-              width={70}
-              domain={fittedYDomain ?? [0, "auto"]}
-              // Without this Recharts extends the domain to include the baseline (0) it uses
-              // internally to fill the stacked area, and the 1% fit has no visible effect.
-              allowDataOverflow={yDomain === "fit"}
-            />
-            <Tooltip
-              content={
-                <ChartTooltip
-                  labelPrefix={axisX}
-                  totalKeys={showTotal ? totalKeys : []}
-                  totalLabel={showTotal ? tc("total") : undefined}
-                  currency={currency}
-                  labelFormat={xFormat}
-                />
-              }
-            />
-            {showLegend && <Legend />}
-            {stack.map((s) => (
-              <Area<RechartsRow>
-                key={s.key}
-                type="monotone"
-                dataKey={s.key}
-                name={s.name}
-                stackId="stack"
-                stroke={s.color}
-                fill={s.color}
-                fillOpacity={0.25}
-                strokeWidth={2}
-              />
-            ))}
-            {bands.map((b) => (
-              <Area
-                key={`${b.lowKey}-${b.highKey}`}
-                type="monotone"
-                // Recharts draws a range area when `dataKey` returns [min, max].
-                dataKey={(row: T) => [toNum(row[b.lowKey]), toNum(row[b.highKey])]}
-                name={b.name}
-                stroke="none"
-                fill={b.color}
-                fillOpacity={0.18}
-                activeDot={false}
-                isAnimationActive={false}
-              />
-            ))}
-            {lines.map((l) => (
-              <Line
-                key={l.key}
-                type="monotone"
-                dataKey={l.key}
-                name={l.name}
-                stroke={l.color}
-                strokeWidth={l.dashed === false ? 2 : 1.5}
-                strokeDasharray={l.dashed === false ? undefined : "5 5"}
-                dot={false}
-              />
-            ))}
-            {shadedRanges.map((range, index) => (
-              <ReferenceArea
-                key={`shaded-${index}`}
-                x1={range.from}
-                x2={range.to}
-                label={range.label}
-                strokeOpacity={0}
-                fill="var(--warning)"
-                fillOpacity={0.1}
-              />
-            ))}
-            {selection && (
-              <ReferenceArea
-                x1={Math.min(selection.start, selection.end)}
-                x2={Math.max(selection.start, selection.end)}
-                strokeOpacity={0}
-                fill="var(--brand)"
-                fillOpacity={0.12}
-              />
-            )}
-          </AreaChart>
-        </ResponsiveContainer>
+        <TimeSeriesPlot
+          data={data}
+          xKey={xKey}
+          stack={stack}
+          lines={lines}
+          bands={bands}
+          showYAxis={showYAxis}
+          xFormat={xFormat}
+          formatAxisValue={formatAxisValue}
+          yDomain={yDomain}
+          fittedYDomain={fittedYDomain}
+          xMinTickGap={xMinTickGap}
+          xInterval={xInterval}
+          showLegend={showLegend}
+          tooltipLabelPrefix={axisX}
+          totalKeys={showTotal ? totalKeys : []}
+          totalLabel={showTotal ? tc("total") : undefined}
+          currency={currency}
+          shadedRanges={shadedRanges}
+          selection={selection}
+          selectionHandlers={selectionHandlers}
+        />
       </div>
 
       <ChartDataTable title={title} columns={tableColumns} rows={data} />

@@ -275,6 +275,10 @@ describe("withdrawalSensitivity", () => {
     expect(itemAt(rows, 1).fireNumber).toBeCloseTo(600_000);
   });
 
+  it("with no rates returns an empty table", () => {
+    expect(withdrawalSensitivity(base, [], fast)).toEqual([]);
+  });
+
   it("each row matches simulating that rate on its own", () => {
     const row = firstItem(withdrawalSensitivity(base, [3.5], fast));
     expect(row.successRate).toBe(simulateFire({ ...base, withdrawalRate: 3.5 }, fast).successRate);

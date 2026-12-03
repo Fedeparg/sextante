@@ -19,7 +19,11 @@ import AnalyticsScript from "@/shared/analytics/components/AnalyticsScript";
 import "../globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// Not preloaded: the mono face only styles `<code>`/`<pre>` (Markdown content such as the wiki,
+// changelog and legal pages, plus a few UI spots like the connected apps list), so a preload on
+// every page would compete with the sans face and the JS for first-load bandwidth. `@font-face`
+// still fetches it wherever code is rendered; there it may briefly show the fallback face.
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], preload: false });
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

@@ -14,7 +14,7 @@ import { PositionsService } from '../positions/positions.service.js';
 import { HISTORY_MAX_DAYS, PriceHistoryService } from '../prices/price-history.service.js';
 import { PriceReadService } from '../prices/price-read.service.js';
 import { PortfolioValuationService, type MarketData } from './portfolio-valuation.service.js';
-import { SnapshotRebuildQueue } from './snapshot-rebuild.queue.js';
+import { SnapshotRebuildQueue, type RebuildBatch } from './snapshot-rebuild.queue.js';
 import { SnapshotRepository, type SnapshotInsert } from './snapshot.repository.js';
 import { convertCurrency } from '@sextante/core/fx';
 import {
@@ -292,14 +292,15 @@ export class PortfolioSnapshotsService {
     this.logger.log(`History backfill: ${backfilled}/${userIds.length} users` + (failed ? ` — ${failed} failed` : ''));
   }
 
-  /** Rebuilds the history after a creation (see `position-events.ts`). Must never break the flow that fired the event. */
+  /**
+   * Rebuilds the history after a creation (see `position-events.ts`). Must never break the flow
+   * that fired the event. Through the same per-user queue as lot changes: a burst of creations
+   * (an MCP client adding a list of holdings) becomes one rebuild plus one coalesced repeat,
+   * instead of one transaction per event holding a pool connection while it waits for the lock.
+   */
   @OnEvent(POSITION_CREATED_EVENT)
   async onPositionCreated({ userId }: PositionCreatedEvent): Promise<void> {
-    try {
-      await this.backfillUser(userId);
-    } catch (error) {
-      this.logger.warn(`Backfill after position creation failed (user ${userId}): ${errorMessage(error)}`);
-    }
+    await this.rebuilds.enqueue(userId, {}, this.rebuildFor(userId), this.rebuildFailed(userId));
   }
 
   /** A lot changed: fetches any missing price history and rebuilds the series. Fault-tolerant. */
@@ -308,12 +309,36 @@ export class PortfolioSnapshotsService {
     await this.rebuilds.enqueue(
       userId,
       { positionId, invalidateFrom },
-      async ({ positionIds, invalidateFrom: from }) => {
-        for (const id of positionIds) await this.ensureLotHistory(id);
-        await this.backfillUser(userId, { invalidateFrom: from });
-      },
-      (error) => this.logger.warn(`Rebuild after a lot change failed (user ${userId}): ${errorMessage(error)}`),
+      this.rebuildFor(userId),
+      this.rebuildFailed(userId),
     );
+  }
+
+  /**
+   * One queued rebuild pass, whichever event started it (the queue runs the starter's function for
+   * the changes it coalesces): history for the positions whose lots changed, then the series. A
+   * failed history fetch is only logged: the series is still rebuilt, since the batch may also
+   * carry a position creation that needs it.
+   */
+  private rebuildFor(userId: string): (batch: RebuildBatch) => Promise<void> {
+    return async ({ positionIds, invalidateFrom }) => {
+      for (const id of positionIds) {
+        try {
+          await this.ensureLotHistory(id);
+        } catch (error) {
+          this.logger.warn(`Price history for a changed lot failed (position ${id}): ${errorMessage(error)}`);
+        }
+      }
+      await this.backfillUser(userId, { invalidateFrom });
+    };
+  }
+
+  /**
+   * Failure log of a queued pass. Neutral on purpose: a pass can mix creations and lot changes,
+   * and the queue reports through the handler of whichever event started it.
+   */
+  private rebuildFailed(userId: string): (error: unknown) => void {
+    return (error) => this.logger.warn(`History rebuild failed (user ${userId}): ${errorMessage(error)}`);
   }
 
   private async ensureLotHistory(positionId: string): Promise<void> {

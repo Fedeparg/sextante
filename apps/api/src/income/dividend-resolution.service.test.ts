@@ -90,6 +90,66 @@ describe('DividendResolutionService (Postgres integration)', () => {
     });
   });
 
+  it('completes several payments of one user in a single pass, each with its own values', async () => {
+    const userId = await insertUser(db, 'a@example.com');
+    const market = await dividend(userId, 'NL0010273215', {
+      gross: '1.6',
+      grossSource: 'estimate',
+      withholdingOrigin: '0.24',
+      withholdingOriginSource: 'estimate',
+    });
+    const estimate = await dividend(userId, 'DE0007164600', { gross: '7.36', withholdingSpain: '1.4' });
+    await db
+      .insert(instrumentDividends)
+      .values({ symbol: 'ASML.AS', exDate: '2025-07-28', amount: '1.6', currency: 'EUR' });
+
+    expect(await service.resolvePending(userId)).toBe(2);
+    const [marketRow] = await db.select().from(incomeEvents).where(eq(incomeEvents.id, market));
+    const [estimateRow] = await db.select().from(incomeEvents).where(eq(incomeEvents.id, estimate));
+    expect(marketRow).toMatchObject({ gross: '1.600000', grossSource: 'market', withholdingOriginSource: 'market' });
+    expect(estimateRow).toMatchObject({ grossSource: 'estimate', withholdingOriginSource: 'estimate' });
+    expect(Number(estimateRow?.gross)).toBeCloseTo(10, 2);
+  });
+
+  it('completes more payments than fit in one UPDATE chunk (500), each with its own values', async () => {
+    const userId = await insertUser(db, 'a@example.com');
+    const position = await seedPosition(db, userId, {
+      ticker: 'DE0007164600',
+      quantity: '1',
+      avgPrice: '100',
+      broker: 'Trade Republic',
+    });
+    // Germany, no market data: each one is estimated at the statutory rate from its own net amount.
+    const nets = Array.from({ length: 501 }, (_, i) => (5 + i * 0.01).toFixed(2));
+    await db.insert(incomeEvents).values(
+      nets.map((gross, i) =>
+        makeIncome(userId, {
+          positionId: position.id,
+          country: 'DE',
+          paidAt: `2025-${String(1 + (i % 12)).padStart(2, '0')}-10`,
+          gross,
+          source: 'trade_republic',
+          grossSource: 'broker',
+          externalId: `perf:${i}`,
+        }),
+      ),
+    );
+
+    expect(await service.resolvePending(userId)).toBe(501);
+    const rows = await db.select().from(incomeEvents).where(eq(incomeEvents.userId, userId));
+    expect(rows).toHaveLength(501);
+    expect(rows.every((row) => row.grossSource === 'estimate' && row.withholdingOriginSource === 'estimate')).toBe(
+      true,
+    );
+    // The first and the last payment (one in each chunk) got their own gross: net grossed up.
+    const byExternalId = new Map(rows.map((row) => [row.externalId, row]));
+    for (const i of [0, 500]) {
+      const row = byExternalId.get(`perf:${i}`);
+      expect(Number(row?.gross) - Number(row?.withholdingOrigin)).toBeCloseTo(Number(nets[i]), 2);
+    }
+    expect(await service.resolvePending(userId)).toBe(0);
+  });
+
   it('undoes the adjustment for later splits and compares in the payment currency (Switzerland)', async () => {
     const userId = await insertUser(db, 'a@example.com');
     // 10 shares; CHF 19.83 = €21.10 paid out, with no Spanish withholding (before the branch).

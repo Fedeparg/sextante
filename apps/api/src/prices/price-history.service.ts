@@ -152,10 +152,13 @@ export class PriceHistoryService {
 
     const required = new Map<string, string>();
     let earliest: string | null = null;
+    // Cached resolutions in one query; `resolve` (one query each, external sources on a miss)
+    // only for what the cache does not map to a symbol.
+    const cached = await this.resolver.resolveManyCached(rows.map((row) => row.ticker));
     for (const { ticker, firstTrade } of rows) {
       const since = firstTrade && firstTrade > floor ? firstTrade : floor;
       if (earliest === null || since < earliest) earliest = since;
-      const symbol = await this.resolver.resolve(ticker);
+      const symbol = cached.get(ticker) ?? (await this.resolver.resolve(ticker));
       if (!symbol) continue;
       const current = required.get(symbol);
       if (current === undefined || since < current) required.set(symbol, since);
@@ -348,11 +351,15 @@ export class PriceHistoryService {
     return rows.map((r) => r.ticker);
   }
 
-  /** Resolves tickers to source symbols, without duplicates or nulls. */
+  /**
+   * Resolves tickers to source symbols, without duplicates or nulls. Cached resolutions come from
+   * one query; `resolve` (one query each, external sources on a miss) only runs for the rest.
+   */
   private async resolveSymbols(tickers: string[]): Promise<string[]> {
+    const cached = await this.resolver.resolveManyCached(tickers);
     const symbols = new Set<string>();
     for (const ticker of tickers) {
-      const symbol = await this.resolver.resolve(ticker);
+      const symbol = cached.get(ticker) ?? (await this.resolver.resolve(ticker));
       if (symbol) symbols.add(symbol);
     }
     return [...symbols];
