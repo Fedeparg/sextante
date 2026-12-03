@@ -68,6 +68,8 @@ export function registerWriteTools(runner: ToolRunner, deps: WriteToolDeps): voi
         'Updates the given fields of an existing position (by id). Only the fields sent are ' +
         'changed. Requires write permission.',
       inputSchema: {
+        // Ids are uuid columns. A malformed one is rejected by the SDK before ToolRunner runs, so it
+        // leaves no audit row (accepted).
         id: z.uuid().describe('Id of the position to edit.'),
         ...updatePositionSchema.shape,
       },

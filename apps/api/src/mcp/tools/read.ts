@@ -69,6 +69,8 @@ export function registerReadTools(runner: ToolRunner, deps: ReadToolDeps): void 
         "Returns a position by its id, with its market value and P&L in the position's " +
         'currency. Get the id from `list_positions` or `get_portfolio_valuation`. Read-only.',
       inputSchema: {
+        // Ids are uuid columns. A malformed one is rejected by the SDK before ToolRunner runs, so it
+        // leaves no audit row (accepted).
         id: z.uuid().describe('Id of the position.'),
       },
     },
