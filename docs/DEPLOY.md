@@ -96,7 +96,7 @@ ephemeral `.env` with mode 600 and deletes it at the end.
 
 | Secret | What it is | How to generate it |
 |---|---|---|
-| `POSTGRES_PASSWORD` | Postgres password | `openssl rand -base64 24` |
+| `POSTGRES_PASSWORD` | Postgres password (hex: it goes inside `DATABASE_URL`, where `/` or `+` break parsing) | `openssl rand -hex 24` |
 | `JWT_SECRET` | Signs the session JWT | `openssl rand -base64 48` |
 | `RESEND_API_KEY` | Resend API key (sends the magic link) | Resend dashboard |
 | `OPENFIGI_API_KEY` | ISIN/ticker → symbol resolution | OpenFIGI account |
@@ -104,7 +104,7 @@ ephemeral `.env` with mode 600 and deletes it at the end.
 | `BACKUP_GPG_PASSPHRASE` | Encrypts backups (AES256) before uploading them | `openssl rand -base64 32` |
 | `RCLONE_CONF_BASE64` | rclone config (access to the target Drive), base64-encoded | See §6 |
 | `STRIPE_SECRET_KEY` | Donations; consumed by `api`. Empty/missing = donations disabled | Stripe dashboard → Developers → API keys |
-| `ANALYTICS_DB_PASSWORD` | Password of the analytics (Umami) Postgres | `openssl rand -base64 24` |
+| `ANALYTICS_DB_PASSWORD` | Password of the analytics (Umami) Postgres (hex, same reason) | `openssl rand -hex 24` |
 | `ANALYTICS_APP_SECRET` | Signs Umami dashboard sessions and visit IDs | `openssl rand -base64 48` |
 
 **Non-secret** values (hard-coded in the workflow; edit them there if they change):
@@ -360,8 +360,9 @@ too.
     out**, and invalidates the unsubscribe links in emails already sent (their HMAC key
     is derived from it). OAuth/MCP tokens are random values, not JWTs, so connected apps
     keep working.
-  - `POSTGRES_PASSWORD` and `ANALYTICS_DB_PASSWORD`: the Postgres image only reads them
-    when it first creates the volume, so change the role's password in the database
+  - `POSTGRES_PASSWORD` and `ANALYTICS_DB_PASSWORD` (generate with `openssl rand -hex 24`:
+    base64 can contain `/`, which breaks the `DATABASE_URL` the services build from it):
+    the Postgres image only reads them when it first creates the volume, so change the role's password in the database
     **first**, then the secret, then deploy:
     `docker compose -f docker-compose.prod.yml exec postgres psql -U sextante -d sextante -c "ALTER ROLE sextante PASSWORD '<new>'"`
     (and in `analytics-db` with `-U umami -d umami` and `ALTER ROLE umami`). Between the two steps the API cannot
