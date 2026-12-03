@@ -1,14 +1,26 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import { NestFactory } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { firstItem, itemAt } from '@sextante/core/arrays';
+import { SESSION_COOKIE } from '@sextante/core/contracts';
 
 import type { Database } from '../db/database.module.js';
-import { mcpAuditLog, oauthTokens, positions } from '../db/schema.js';
+import {
+  incomeEvents,
+  mcpAuditLog,
+  oauthAuthCodes,
+  oauthClients,
+  oauthGrants,
+  oauthTokens,
+  positionLots,
+  positions,
+  savedScenarios,
+} from '../db/schema.js';
 import { SCOPE_PORTFOLIO_READ, SCOPE_PORTFOLIO_WRITE } from '../oauth/oauth.constants.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
@@ -24,6 +36,7 @@ const APP_URL = 'https://sextante.example.test';
 /** Canonical token audience: `<issuer>/api/mcp`. */
 const AUDIENCE = `${APP_URL}/api/mcp`;
 const CLIENT_ID = 'cliente-de-prueba';
+const REDIRECT_URI = 'http://localhost:9999/callback';
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
 
@@ -49,14 +62,16 @@ describe('mountMcp (HTTP)', () => {
       expiresAt?: Date;
       audience?: string;
       type?: 'access' | 'refresh';
+      owner?: string;
+      clientId?: string;
     } = {},
   ): Promise<string> => {
     const token = randomBytes(32).toString('base64url');
     await db.insert(oauthTokens).values({
       tokenHash: sha256(token),
       type: options.type ?? 'access',
-      userId,
-      clientId: CLIENT_ID,
+      userId: options.owner ?? userId,
+      clientId: options.clientId ?? CLIENT_ID,
       scopes: options.scopes ?? [SCOPE_PORTFOLIO_READ],
       audience: options.audience ?? AUDIENCE,
       expiresAt: options.expiresAt ?? new Date(Date.now() + 60 * 60 * 1000),
@@ -333,6 +348,309 @@ describe('mountMcp (HTTP)', () => {
       expect(JSON.parse(itemAt(result.content, 0).text)).toEqual({ deleted: true, id: position.id });
       expect(await auditRows()).toEqual([{ tool: 'delete_position', outcome: 'ok', clientId: CLIENT_ID }]);
       expect(await db.select().from(positions).where(eq(positions.id, position.id))).toHaveLength(0);
+    });
+  });
+
+  /**
+   * The token's user is the only owner a tool may ever act for. User B is seeded with recognisable
+   * data and every tool is called with A's token: nothing of B may come back, and nothing of B may
+   * change. Expected outcome is the product rule ("a user never sees or touches another's data"),
+   * not what the code happens to return.
+   */
+  describe('cross-user isolation', () => {
+    const MARKER = 'SECRETB';
+
+    type SeededB = { ownerB: string; positionId: string; lotId: string; incomeId: string };
+
+    const seedUserB = async (): Promise<SeededB> => {
+      const ownerB = await insertUser(db, 'b@example.com');
+      const position = firstItem(
+        await db
+          .insert(positions)
+          .values({ userId: ownerB, ticker: MARKER, name: MARKER, quantity: '2', avgPrice: '100', broker: MARKER })
+          .returning({ id: positions.id }),
+      );
+      const lot = firstItem(
+        await db
+          .insert(positionLots)
+          .values({
+            userId: ownerB,
+            positionId: position.id,
+            kind: 'buy',
+            quantity: '2',
+            price: '100',
+            tradedAt: '2025-01-02',
+          })
+          .returning({ id: positionLots.id }),
+      );
+      const income = firstItem(
+        await db
+          .insert(incomeEvents)
+          .values({
+            userId: ownerB,
+            positionId: position.id,
+            kind: 'dividend',
+            paidAt: '2025-08-06',
+            gross: '7',
+            name: MARKER,
+            source: 'manual',
+          })
+          .returning({ id: incomeEvents.id }),
+      );
+      await db.insert(savedScenarios).values({ userId: ownerB, slug: 'fire', name: MARKER, inputs: { note: MARKER } });
+      return { ownerB, positionId: position.id, lotId: lot.id, incomeId: income.id };
+    };
+
+    /** Snapshot of everything B owns, to prove a failed call left it untouched. */
+    const stateOfB = async (ownerB: string): Promise<unknown> => ({
+      positions: await db.select().from(positions).where(eq(positions.userId, ownerB)),
+      lots: await db.select().from(positionLots).where(eq(positionLots.userId, ownerB)),
+      income: await db.select().from(incomeEvents).where(eq(incomeEvents.userId, ownerB)),
+      scenarios: await db.select().from(savedScenarios).where(eq(savedScenarios.userId, ownerB)),
+    });
+
+    it.each([
+      ['list_positions', {}],
+      ['list_income', {}],
+      ['get_portfolio_valuation', {}],
+      ['get_portfolio_breakdown', { groupBy: 'asset' }],
+      ['get_portfolio_history', {}],
+      ['get_realised_gains', {}],
+      ['get_tax_return_report', { year: 2025 }],
+      ['list_saved_scenarios', {}],
+    ] as const)('%s with A token returns nothing of user B', async (tool, args) => {
+      const seeded = await seedUserB();
+      const token = await issueAccessToken({ scopes: [SCOPE_PORTFOLIO_READ] });
+
+      const result = await callTool(token, tool, args);
+
+      expect(result.isError).toBeFalsy();
+      const text = JSON.stringify(result.content);
+      expect(text).not.toContain(MARKER);
+      expect(text).not.toContain(seeded.positionId);
+      expect(text).not.toContain(seeded.incomeId);
+    });
+
+    it.each([
+      ['get_position', (b: SeededB) => ({ id: b.positionId })],
+      ['list_position_lots', (b: SeededB) => ({ positionId: b.positionId })],
+      ['update_position', (b: SeededB) => ({ id: b.positionId, name: 'hijacked' })],
+      ['combine_position', (b: SeededB) => ({ id: b.positionId, quantity: 1, avgPrice: 1 })],
+      ['delete_position', (b: SeededB) => ({ id: b.positionId })],
+      [
+        'add_position_lot',
+        (b: SeededB) => ({ positionId: b.positionId, kind: 'buy', quantity: 1, price: 1, tradedAt: '2026-01-05' }),
+      ],
+      ['delete_position_lot', (b: SeededB) => ({ positionId: b.positionId, lotId: b.lotId })],
+      ['update_income', (b: SeededB) => ({ id: b.incomeId, gross: 999 })],
+      ['delete_income', (b: SeededB) => ({ id: b.incomeId })],
+      ['add_income', (b: SeededB) => ({ kind: 'dividend', paidAt: '2026-01-05', gross: 5, positionId: b.positionId })],
+    ] as const)('%s on B ids with A token is an error and leaves B untouched', async (tool, argsFor) => {
+      const seeded = await seedUserB();
+      const before = await stateOfB(seeded.ownerB);
+      const token = await issueAccessToken({ scopes: [SCOPE_PORTFOLIO_READ, SCOPE_PORTFOLIO_WRITE] });
+
+      const result = await callTool(token, tool, argsFor(seeded));
+
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).not.toContain(MARKER);
+      expect(await stateOfB(seeded.ownerB)).toEqual(before);
+      // Nothing was created for A either (e.g. an income attached to B's position).
+      expect(await db.select().from(incomeEvents).where(eq(incomeEvents.userId, userId))).toEqual([]);
+      expect(await db.select().from(positionLots).where(eq(positionLots.userId, userId))).toEqual([]);
+    });
+  });
+
+  describe('revocation', () => {
+    const JWT_SECRET = 'test-secret-para-mount-mcp';
+    const initialize = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } },
+    };
+
+    /** Registers a public client (no secret), as dynamic client registration would. */
+    const registerClient = async (clientId: string): Promise<void> => {
+      await db.insert(oauthClients).values({
+        clientId,
+        data: { client_id: clientId, redirect_uris: [REDIRECT_URI], token_endpoint_auth_method: 'none' },
+      });
+    };
+
+    it('disconnecting the app under "Connected apps" kills its access token on the next MCP call', async () => {
+      await db.insert(oauthGrants).values({ userId, clientId: CLIENT_ID, scopes: [SCOPE_PORTFOLIO_READ] });
+      const token = await issueAccessToken();
+      const otherApp = await issueAccessToken({ clientId: 'otra-app' });
+      expect((await mcpPost(initialize, token)).status).toBe(200);
+      const session = await new JwtService({ secret: JWT_SECRET }).signAsync({ sub: userId, email: 'a@example.com' });
+
+      const res = await fetch(`${origin}/api/account/connections/${CLIENT_ID}`, {
+        method: 'DELETE',
+        headers: { Cookie: `${SESSION_COOKIE}=${session}` },
+      });
+
+      expect(res.status).toBe(204);
+      expect((await mcpPost(initialize, token)).status).toBe(401);
+      // Only that app is disconnected.
+      expect((await mcpPost(initialize, otherApp)).status).toBe(200);
+    });
+
+    it('a user cannot disconnect another user app: the other user token keeps working', async () => {
+      const ownerB = await insertUser(db, 'b@example.com');
+      const tokenB = await issueAccessToken({ owner: ownerB });
+      const sessionA = await new JwtService({ secret: JWT_SECRET }).signAsync({ sub: userId, email: 'a@example.com' });
+
+      await fetch(`${origin}/api/account/connections/${CLIENT_ID}`, {
+        method: 'DELETE',
+        headers: { Cookie: `${SESSION_COOKIE}=${sessionA}` },
+      });
+
+      expect((await mcpPost(initialize, tokenB)).status).toBe(200);
+    });
+
+    it('POST /revoke (RFC 7009) by the owning client kills the token; another client cannot revoke it', async () => {
+      await registerClient(CLIENT_ID);
+      await registerClient('otra-app');
+      const token = await issueAccessToken();
+      const revoke = (clientId: string): Promise<Response> =>
+        fetch(`${origin}/revoke`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ client_id: clientId, token }),
+        });
+
+      // RFC 7009 §2.2: the response is 200 even when nothing is revoked, so the outcome is the token.
+      expect((await revoke('otra-app')).status).toBe(200);
+      expect((await mcpPost(initialize, token)).status).toBe(200);
+
+      expect((await revoke(CLIENT_ID)).status).toBe(200);
+      expect((await mcpPost(initialize, token)).status).toBe(401);
+    });
+  });
+
+  /**
+   * Authorization-code leg over the real `/token` endpoint: PKCE is verified by the SDK and the rest
+   * (single use, client, redirect_uri, expiry) by our provider, so only HTTP exercises both.
+   * The SDK limits `/token` to 50 requests per 15 min per IP: keep the number of calls low.
+   */
+  describe('authorization code exchange (POST /token)', () => {
+    const VERIFIER = 'v'.repeat(43);
+    /** S256 challenge computed here (RFC 7636 §4.2), independently of the SDK. */
+    const CHALLENGE = createHash('sha256').update(VERIFIER).digest('base64url');
+
+    const seedCode = async (overrides: { clientId?: string; expiresAt?: Date } = {}): Promise<string> => {
+      const code = randomBytes(32).toString('base64url');
+      await db.insert(oauthAuthCodes).values({
+        codeHash: sha256(code),
+        userId,
+        clientId: overrides.clientId ?? CLIENT_ID,
+        scopes: [SCOPE_PORTFOLIO_READ],
+        codeChallenge: CHALLENGE,
+        redirectUri: REDIRECT_URI,
+        resource: AUDIENCE,
+        expiresAt: overrides.expiresAt ?? new Date(Date.now() + 60_000),
+      });
+      return code;
+    };
+
+    const exchange = (code: string, overrides: Record<string, string> = {}): Promise<Response> =>
+      fetch(`${origin}/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: CLIENT_ID,
+          code,
+          code_verifier: VERIFIER,
+          redirect_uri: REDIRECT_URI,
+          ...overrides,
+        }),
+      });
+
+    const initialize = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } },
+    };
+
+    beforeEach(async () => {
+      for (const clientId of [CLIENT_ID, 'otra-app']) {
+        await db.insert(oauthClients).values({
+          clientId,
+          data: { client_id: clientId, redirect_uris: [REDIRECT_URI], token_endpoint_auth_method: 'none' },
+        });
+      }
+    });
+
+    it('a valid code with the right verifier yields a working access token; replaying it is invalid_grant', async () => {
+      const code = await seedCode();
+
+      const first = await exchange(code);
+      expect(first.status).toBe(200);
+      const tokens = (await first.json()) as { access_token: string; refresh_token: string };
+      expect((await mcpPost(initialize, tokens.access_token)).status).toBe(200);
+
+      const replay = await exchange(code);
+      expect(replay.status).toBe(400);
+      expect(await replay.json()).toMatchObject({ error: 'invalid_grant' });
+    });
+
+    // BUG?: a replayed code does not revoke the tokens issued by its first exchange. RFC 6749 §4.1.2
+    // and OAuth 2.1 §4.1.3 say the server SHOULD (not MUST) revoke them: product or expectation, the owner decides.
+    it.fails('replaying a code revokes the tokens the first exchange issued (RFC 6749 §4.1.2 SHOULD)', async () => {
+      const code = await seedCode();
+      const tokens = (await (await exchange(code)).json()) as { access_token: string };
+
+      await exchange(code);
+
+      expect((await mcpPost(initialize, tokens.access_token)).status).toBe(401);
+    });
+
+    it('a wrong code_verifier is invalid_grant and does not spend the code (PKCE, RFC 7636)', async () => {
+      const code = await seedCode();
+
+      const wrong = await exchange(code, { code_verifier: 'w'.repeat(43) });
+      expect(wrong.status).toBe(400);
+      expect(await wrong.json()).toMatchObject({ error: 'invalid_grant' });
+      expect(await db.select().from(oauthTokens)).toEqual([]);
+
+      expect((await exchange(code)).status).toBe(200);
+    });
+
+    it.each([
+      ['an expired code', { expiresAt: new Date(Date.now() - 1_000) }, {}],
+      ['a code issued to another client', { clientId: 'otra-app' }, {}],
+      ['a redirect_uri different from the authorization request', {}, { redirect_uri: 'http://localhost:9999/evil' }],
+    ] as const)('%s is invalid_grant and issues no token', async (_case, codeOverrides, requestOverrides) => {
+      const code = await seedCode(codeOverrides);
+
+      const res = await exchange(code, requestOverrides);
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: 'invalid_grant' });
+      expect(await db.select().from(oauthTokens)).toEqual([]);
+    });
+
+    // BUG: `OAuthGrantsService.revoke` deletes tokens and the consent but not pending auth codes, so a
+    // code issued up to 60 s before the user clicked "disconnect" can still be exchanged for tokens.
+    it.fails('a code issued before the user disconnected the app can no longer be exchanged', async () => {
+      await db.insert(oauthGrants).values({ userId, clientId: CLIENT_ID, scopes: [SCOPE_PORTFOLIO_READ] });
+      const code = await seedCode();
+      const session = await new JwtService({ secret: 'test-secret-para-mount-mcp' }).signAsync({
+        sub: userId,
+        email: 'a@example.com',
+      });
+      const disconnect = await fetch(`${origin}/api/account/connections/${CLIENT_ID}`, {
+        method: 'DELETE',
+        headers: { Cookie: `${SESSION_COOKIE}=${session}` },
+      });
+      expect(disconnect.status).toBe(204);
+
+      const res = await exchange(code);
+
+      expect(res.status).toBe(400);
     });
   });
 });
