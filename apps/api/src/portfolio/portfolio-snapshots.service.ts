@@ -300,16 +300,17 @@ export class PortfolioSnapshotsService {
    */
   @OnEvent(POSITION_CREATED_EVENT)
   async onPositionCreated({ userId }: PositionCreatedEvent): Promise<void> {
-    await this.rebuilds.enqueue(userId, {}, this.rebuildFor(userId), (error) =>
-      this.logger.warn(`Backfill after position creation failed (user ${userId}): ${errorMessage(error)}`),
-    );
+    await this.rebuilds.enqueue(userId, {}, this.rebuildFor(userId), this.rebuildFailed(userId));
   }
 
   /** A lot changed: fetches any missing price history and rebuilds the series. Fault-tolerant. */
   @OnEvent(LOT_CHANGED_EVENT)
   async onLotChanged({ userId, positionId, invalidateFrom }: LotChangedEvent): Promise<void> {
-    await this.rebuilds.enqueue(userId, { positionId, invalidateFrom }, this.rebuildFor(userId), (error) =>
-      this.logger.warn(`Rebuild after a lot change failed (user ${userId}): ${errorMessage(error)}`),
+    await this.rebuilds.enqueue(
+      userId,
+      { positionId, invalidateFrom },
+      this.rebuildFor(userId),
+      this.rebuildFailed(userId),
     );
   }
 
@@ -330,6 +331,14 @@ export class PortfolioSnapshotsService {
       }
       await this.backfillUser(userId, { invalidateFrom });
     };
+  }
+
+  /**
+   * Failure log of a queued pass. Neutral on purpose: a pass can mix creations and lot changes,
+   * and the queue reports through the handler of whichever event started it.
+   */
+  private rebuildFailed(userId: string): (error: unknown) => void {
+    return (error) => this.logger.warn(`History rebuild failed (user ${userId}): ${errorMessage(error)}`);
   }
 
   private async ensureLotHistory(positionId: string): Promise<void> {

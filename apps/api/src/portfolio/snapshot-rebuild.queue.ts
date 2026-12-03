@@ -25,7 +25,9 @@ export class SnapshotRebuildQueue {
   /**
    * Records the change and, if no other rebuild is running for the user, runs `rebuild` in
    * batches until nothing is pending. A `rebuild` that throws does not stop the following batches:
-   * the error is passed to `onError`. Resolves when the rebuild it started finishes, or
+   * the error is passed to `onError`. Both `rebuild` and `onError` are the first caller's: the
+   * changes coalesced into its batches go through them too, so neither should assume which
+   * kind of change it is handling. Resolves when the rebuild it started finishes, or
    * immediately if it only recorded the change.
    */
   async enqueue(
