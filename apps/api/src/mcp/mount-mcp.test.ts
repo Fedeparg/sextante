@@ -674,11 +674,12 @@ describe('mountMcp (HTTP)', () => {
         sub: userId,
         email: 'a@example.com',
       });
-      const disconnect = await fetch(`${origin}/api/account/connections/${CLIENT_ID}`, {
+      // No assertion here: inside `it.fails` any failing check would count as "the bug is still
+      // there". That disconnecting works is proven by the passing "Connected apps" test above.
+      await fetch(`${origin}/api/account/connections/${CLIENT_ID}`, {
         method: 'DELETE',
         headers: { Cookie: `${SESSION_COOKIE}=${session}` },
       });
-      expect(disconnect.status).toBe(204);
 
       const res = await exchange(code);
 
