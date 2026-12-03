@@ -3,6 +3,7 @@ import { eq, inArray, min, sql } from 'drizzle-orm';
 
 import { addDays, MS_PER_DAY, todayUtc } from '../common/dates.js';
 import { errorMessage } from '../common/errors.js';
+import { logSafe } from '../common/log-safe.js';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import {
   instrumentDividends,
@@ -92,7 +93,7 @@ export class PriceHistoryService {
     const missing = symbols.filter((s) => !quotes.has(s));
     const detail =
       `(${this.provider.name}): ${quotes.size}/${symbols.length} symbols` +
-      (missing.length ? ` — no data: ${missing.join(', ')}` : '');
+      (missing.length ? ` — no data: ${missing.map(logSafe).join(', ')}` : '');
 
     if (quotes.size === 0) {
       // Zero out of N requested symbols is not a bad symbol but a source outage, rate limit or
@@ -128,7 +129,7 @@ export class PriceHistoryService {
       try {
         await this.primeHistory(symbol);
       } catch (error) {
-        this.logger.warn(`History of "${symbol}" could not be completed: ${errorMessage(error)}`);
+        this.logger.warn(`History of "${logSafe(symbol)}" could not be completed: ${errorMessage(error)}`);
       }
     }
   }
@@ -205,7 +206,7 @@ export class PriceHistoryService {
       const fxPairs = [...fxCurrencies].filter((c): c is string => !!c && c !== FX_QUOTE).map(fxSymbol);
       await this.ensureHistory(new Map(fxPairs.map((pair) => [pair, daysAgo(HISTORY_MAX_DAYS)])));
     } catch (error) {
-      this.logger.warn(`Prime of "${ticker}" failed (will be retried on the refresh): ${errorMessage(error)}`);
+      this.logger.warn(`Prime of "${logSafe(ticker)}" failed (will be retried on the refresh): ${errorMessage(error)}`);
     }
   }
 
