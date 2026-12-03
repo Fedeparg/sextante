@@ -1,12 +1,16 @@
 /**
- * Human-checkable label of where a redirect URI sends the user: its host (WHATWG `URL` already
- * returns IDNs in punycode, so a look-alike domain shows as `xn--…`), or the scheme for a native
- * app's custom scheme without a host (`cursor:`).
+ * Human-checkable label of where a redirect URI sends the user. An `https:` website shows as its
+ * host (WHATWG `URL` already returns IDNs in punycode, so a look-alike domain shows as `xn--…`).
+ * Anything else keeps its scheme, because the scheme changes who receives the code: `http:` is
+ * unencrypted or a local port, and a custom scheme hands the code to whatever app on the device
+ * registered it. So `x-evil://claude.ai/cb` reads as `x-evil://claude.ai`, not `claude.ai`, and a
+ * custom scheme without a host shows as the scheme alone (`com.example.app:`).
  */
 function destinationLabel(uri: string): string | null {
   try {
     const url = new URL(uri);
-    return url.host || url.protocol;
+    if (url.protocol === "https:") return url.host;
+    return url.host ? `${url.protocol}//${url.host}` : url.protocol;
   } catch {
     return null;
   }

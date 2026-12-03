@@ -25,6 +25,17 @@ describe("redirectDestinations", () => {
     expect(label).not.toBe("claude.ai");
   });
 
+  it("keeps the scheme of every non-https destination, so it cannot pass for a website", () => {
+    expect(
+      redirectDestinations([
+        "x-evil://claude.ai/cb",
+        "http://claude.ai/cb",
+        "http://127.0.0.1:3334/callback",
+        "cursor://anysphere.cursor-mcp/oauth/callback",
+      ]),
+    ).toEqual(["x-evil://claude.ai", "http://claude.ai", "http://127.0.0.1:3334", "cursor://anysphere.cursor-mcp"]);
+  });
+
   it("labels a native app's custom scheme without a host by its scheme", () => {
     expect(redirectDestinations(["com.example.app:/oauth"])).toEqual(["com.example.app:"]);
   });
