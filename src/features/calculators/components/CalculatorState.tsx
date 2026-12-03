@@ -11,6 +11,7 @@ import {
   type FieldValue,
   type FieldValues,
 } from "@/shared/url-state/url-state";
+import { isOneOf } from "@/shared/is-one-of";
 import CalculatorActions from "./CalculatorActions";
 
 /**
@@ -167,7 +168,7 @@ export function useOptionField<T extends string>(
   }, [registerField, key, defaultValue, allowed]);
 
   const raw = values[key];
-  const value = typeof raw === "string" && (allowed as readonly string[]).includes(raw) ? (raw as T) : defaultValue;
+  const value = isOneOf(allowed, raw) ? raw : defaultValue;
   const set = useCallback((next: T) => setValue(key, next), [setValue, key]);
 
   return [value, set];
@@ -193,7 +194,7 @@ export function useOptionFields<T extends string>(
     () =>
       keys.map((key) => {
         const raw = values[key];
-        return typeof raw === "string" && (allowed as readonly string[]).includes(raw) ? (raw as T) : defaultValue;
+        return isOneOf(allowed, raw) ? raw : defaultValue;
       }),
     [values, keys, defaultValue, allowed],
   );

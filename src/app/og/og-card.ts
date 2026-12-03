@@ -8,6 +8,7 @@ import { CALCULATORS, isCalculatorSlug } from "@/features/calculators/registry";
 import { CATEGORIES } from "@/features/calculators/types";
 import { getArticle, getLegalDoc } from "@/features/wiki/content";
 import { asLocale, type Locale } from "@/i18n/types";
+import { isOneOf } from "@/shared/is-one-of";
 import { OG_CARD_PARAM, OG_PAGES, type OgPage } from "@/shared/seo/seo";
 import { SITE_NAME } from "@/shared/seo/site";
 
@@ -25,10 +26,6 @@ const PAGE_TITLES = {
   about: "about.meta.title",
 } as const satisfies Record<OgPage, string>;
 
-function isOgPage(value: string): value is OgPage {
-  return (OG_PAGES as readonly string[]).includes(value);
-}
-
 /**
  * Card title and subtitle from the `/og` query (`?calc=<slug>`, `?article=<slug>`,
  * `?legal=<slug>` or `?page=<id>`, plus `locale`). It only renders text that already exists in
@@ -42,7 +39,7 @@ export async function resolveOgCard(params: URLSearchParams): Promise<ResolvedOg
 
   const page = params.get(OG_CARD_PARAM.page);
   if (page !== null) {
-    if (!isOgPage(page)) return generic;
+    if (!isOneOf(OG_PAGES, page)) return generic;
     return { title: t(PAGE_TITLES[page]), subtitle: null, locale };
   }
 

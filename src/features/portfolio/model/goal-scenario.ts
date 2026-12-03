@@ -14,6 +14,7 @@ import {
 import { FREQUENCIES, type Frequency } from "@sextante/core/projection";
 import { decodeCalculatorInputs, type FieldSpecs } from "@/shared/url-state/url-state";
 import { SUPPORTED_CURRENCIES } from "@sextante/core/contracts";
+import { isOneOf } from "@/shared/is-one-of";
 
 /**
  * Goal fields, with the SAME keys as the financial independence calculator (`FireCalculator`), so
@@ -58,10 +59,6 @@ export interface GoalSettings {
   targetYears: number;
 }
 
-function isFrequency(value: unknown): value is Frequency {
-  return typeof value === "string" && (FREQUENCIES as readonly string[]).includes(value);
-}
-
 const number = (value: unknown, fallback: number): number => (typeof value === "number" ? value : fallback);
 
 /**
@@ -76,7 +73,7 @@ export function goalSettingsFromInputs(inputs: unknown): GoalSettings {
     currency: typeof values.goalCurrency === "string" ? values.goalCurrency : "EUR",
     annualExpenses: number(values.annualExpenses, 0),
     contribution: number(values.savings, 0),
-    frequency: isFrequency(values.frequency) ? values.frequency : "monthly",
+    frequency: isOneOf(FREQUENCIES, values.frequency) ? values.frequency : "monthly",
     annualReturn: number(values.annualReturn, 5),
     withdrawalRate: number(values.withdrawalRate, 4),
     volatility: number(values.volatility, 15),
