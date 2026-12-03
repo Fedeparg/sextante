@@ -619,7 +619,7 @@ describe('AuthController (HTTP)', () => {
       return counts;
     };
 
-    it('erases every row of the user in every table and leaves another user untouched', async () => {
+    it('erases the user rows in every table with a user_id column and leaves another user untouched', async () => {
       const idA = await insertUser(db, 'a@example.com');
       const idB = await insertUser(db, 'b@example.com');
       await seedEverything(idA);
@@ -639,6 +639,17 @@ describe('AuthController (HTTP)', () => {
       expect(Object.values(await rowsPerTable(idA)).every((n) => n === 0)).toBe(true);
       expect(await db.select().from(users).where(eq(users.id, idA))).toEqual([]);
       expect(await rowsPerTable(idB)).toEqual(beforeB);
+    });
+
+    // BUG: `login_tokens` is keyed by email, not `user_id`, so deletion leaves the user's email in
+    // the magic-link rows until the 30-day reaper (`jobs/data-retention.ts`); GDPR erasure must remove it.
+    it.fails('also erases the magic-link rows that hold the user email', async () => {
+      const token = await requestToken('a@example.com');
+      const jwt = cookieValue(sessionSetCookie(await postJson(`${baseUrl}/verify`, { token })) ?? '');
+
+      await fetch(`${baseUrl}/account`, { method: 'DELETE', headers: { Cookie: `${SESSION_COOKIE}=${jwt}` } });
+
+      expect(await db.select().from(loginTokens).where(eq(loginTokens.email, 'a@example.com'))).toEqual([]);
     });
 
     it('logging in again with the same email after deletion starts an empty account', async () => {
