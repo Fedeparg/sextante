@@ -423,6 +423,20 @@ describe('AuthController (HTTP)', () => {
       expect(res.status).toBe(401);
     });
 
+    it('returns 401 with a JWT signed with the right secret but another HMAC algorithm (HS256 is pinned)', async () => {
+      const id = await insertUser(db, 'a@example.com');
+      const hs512 = await new JwtService({ secret: SECRET }).signAsync(
+        { sub: id, email: 'a@example.com', ver: 0 },
+        { algorithm: 'HS512' },
+      );
+      const hs256 = await new JwtService({ secret: SECRET }).signAsync({ sub: id, email: 'a@example.com', ver: 0 });
+
+      const me = (jwt: string) => fetch(`${baseUrl}/me`, { headers: { Cookie: `${SESSION_COOKIE}=${jwt}` } });
+
+      expect((await me(hs512)).status).toBe(401);
+      expect((await me(hs256)).status).toBe(200);
+    });
+
     it('returns 401 with an expired JWT', async () => {
       const id = await insertUser(db, 'a@example.com');
       const expired = await new JwtService({ secret: SECRET }).signAsync(
