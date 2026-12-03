@@ -12,6 +12,14 @@ describe("ConsentDestination", () => {
     expect(screen.getByText("Si lo permites, el acceso se enviará a:")).toBeInTheDocument();
     expect(screen.getByRole("listitem")).toHaveTextContent("evil.example");
     expect(screen.getByRole("note")).toHaveTextContent("Sextante no ha verificado esta aplicación");
+    expect(screen.queryByText(/varios destinos/)).not.toBeInTheDocument();
+  });
+
+  it("lists every destination and warns when there is more than one", () => {
+    renderWithIntl(<ConsentDestination destinations={["claude.ai", "evil.example"]} />);
+
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["claude.ai", "evil.example"]);
+    expect(screen.getByText(/Esta aplicación tiene registrados varios destinos/)).toBeInTheDocument();
   });
 
   it("keeps the warning when the destination is unknown", () => {

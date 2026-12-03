@@ -1936,6 +1936,7 @@
       "intro": "{app} quiere acceder a tu cartera de Sextante.",
       "introGeneric": "Una aplicación quiere acceder a tu cartera de Sextante.",
       "destinationTitle": "Si lo permites, el acceso se enviará a:",
+      "destinationMultiple": "Esta aplicación tiene registrados varios destinos. Si la permites, podrá recibir el acceso en cualquiera de ellos sin volver a preguntarte: comprueba que todos pertenecen al servicio que estás conectando.",
       "unverified": "Sextante no ha verificado esta aplicación: su nombre lo elige la propia aplicación al registrarse. Permite el acceso solo si has iniciado tú esta conexión y la dirección de destino pertenece a ese servicio.",
       "permissionsTitle": "Permisos solicitados",
       "scopeRead": "Leer tu cartera (posiciones, valoración y rentabilidad)",

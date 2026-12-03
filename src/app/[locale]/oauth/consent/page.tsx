@@ -59,9 +59,9 @@ export default async function ConsentPage({ params, searchParams }: Props) {
   const redirectUris = client?.redirectUris ?? [];
 
   const scopes = scope.split(" ").filter(Boolean);
-  // Clients self-register (DCR) and pick their own name, so the destination host is what the user
-  // can actually check against the service they meant to connect.
-  const destinations = redirectDestinations(authorizeParams, clientId, redirectUris);
+  // Clients self-register (DCR) and pick their own name, so the destinations are what the user can
+  // actually check. All of them: consent is per client, not per redirect URI.
+  const destinations = redirectDestinations(redirectUris);
 
   return (
     <RouteMessages route="oauth/consent">

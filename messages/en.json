@@ -1936,6 +1936,7 @@
       "intro": "{app} wants to access your Sextante portfolio.",
       "introGeneric": "An application wants to access your Sextante portfolio.",
       "destinationTitle": "If you allow it, access will be sent to:",
+      "destinationMultiple": "This application has registered several destinations. If you allow it, it can receive access at any of them without asking you again: check that they all belong to the service you are connecting.",
       "unverified": "Sextante has not verified this application: the application chooses its own name when it registers. Only allow access if you started this connection yourself and the destination address belongs to that service.",
       "permissionsTitle": "Requested permissions",
       "scopeRead": "Read your portfolio (positions, valuation and returns)",

@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import Notice from "@/shared/ui/Notice";
 
 type Props = {
-  /** Hosts (or custom schemes) the authorization would be sent to; see `redirectDestinations`. */
+  /** Every destination the client registered (see `redirectDestinations`). */
   destinations: readonly string[];
 };
 
@@ -26,6 +26,7 @@ export default function ConsentDestination({ destinations }: Props) {
               </li>
             ))}
           </ul>
+          {destinations.length > 1 && <p className="text-sm text-warning">{t("destinationMultiple")}</p>}
         </div>
       )}
       <Notice>{t("unverified")}</Notice>
