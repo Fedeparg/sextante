@@ -1,4 +1,3 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 import { createIncomeSchema, incomeFieldsSchema } from '../../income/dto/create-income.dto.js';
@@ -43,8 +42,8 @@ function asRest<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
   return result.data;
 }
 
-export function registerWriteTools(server: McpServer, runner: ToolRunner, deps: WriteToolDeps): void {
-  server.registerTool(
+export function registerWriteTools(runner: ToolRunner, deps: WriteToolDeps): void {
+  runner.writeTool(
     'add_position',
     {
       title: 'Add a position',
@@ -55,14 +54,13 @@ export function registerWriteTools(server: McpServer, runner: ToolRunner, deps: 
       inputSchema: createPositionSchema.shape,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
-    (args) =>
-      runner.runWrite('add_position', async () => {
-        const position = await deps.positions.create(runner.userId, asRest(createPositionSchema, args));
-        return jsonResult({ position });
-      }),
+    async (args) => {
+      const position = await deps.positions.create(runner.userId, asRest(createPositionSchema, args));
+      return jsonResult({ position });
+    },
   );
 
-  server.registerTool(
+  runner.writeTool(
     'update_position',
     {
       title: 'Edit a position',
@@ -75,14 +73,13 @@ export function registerWriteTools(server: McpServer, runner: ToolRunner, deps: 
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
-    ({ id, ...rest }) =>
-      runner.runWrite('update_position', async () => {
-        const position = await deps.positions.update(runner.userId, id, asRest(updatePositionSchema, rest));
-        return jsonResult({ position });
-      }),
+    async ({ id, ...rest }) => {
+      const position = await deps.positions.update(runner.userId, id, asRest(updatePositionSchema, rest));
+      return jsonResult({ position });
+    },
   );
 
-  server.registerTool(
+  runner.writeTool(
     'combine_position',
     {
       title: 'Merge a purchase into an existing position',
@@ -96,14 +93,13 @@ export function registerWriteTools(server: McpServer, runner: ToolRunner, deps: 
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
-    ({ id, ...rest }) =>
-      runner.runWrite('combine_position', async () => {
-        const position = await deps.positions.combine(runner.userId, id, asRest(combinePositionSchema, rest));
-        return jsonResult({ position });
-      }),
+    async ({ id, ...rest }) => {
+      const position = await deps.positions.combine(runner.userId, id, asRest(combinePositionSchema, rest));
+      return jsonResult({ position });
+    },
   );
 
-  server.registerTool(
+  runner.writeTool(
     'delete_position',
     {
       title: 'Delete a position',
@@ -113,14 +109,13 @@ export function registerWriteTools(server: McpServer, runner: ToolRunner, deps: 
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
-    ({ id }) =>
-      runner.runWrite('delete_position', async () => {
-        await deps.positions.remove(runner.userId, id);
-        return jsonResult({ deleted: true, id });
-      }),
+    async ({ id }) => {
+      await deps.positions.remove(runner.userId, id);
+      return jsonResult({ deleted: true, id });
+    },
   );
 
-  server.registerTool(
+  runner.writeTool(
     'add_position_lot',
     {
       title: 'Record a buy or sell on a position',
@@ -137,14 +132,13 @@ export function registerWriteTools(server: McpServer, runner: ToolRunner, deps: 
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
-    ({ positionId, ...rest }) =>
-      runner.runWrite('add_position_lot', async () => {
-        const lot = await deps.lots.create(runner.userId, positionId, asRest(createPositionLotSchema, rest));
-        return jsonResult({ lot });
-      }),
+    async ({ positionId, ...rest }) => {
+      const lot = await deps.lots.create(runner.userId, positionId, asRest(createPositionLotSchema, rest));
+      return jsonResult({ lot });
+    },
   );
 
-  server.registerTool(
+  runner.writeTool(
     'delete_position_lot',
     {
       title: 'Delete a trade (lot) from a position',
@@ -159,14 +153,13 @@ export function registerWriteTools(server: McpServer, runner: ToolRunner, deps: 
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
-    ({ positionId, lotId }) =>
-      runner.runWrite('delete_position_lot', async () => {
-        await deps.lots.remove(runner.userId, positionId, lotId);
-        return jsonResult({ deleted: true, lotId });
-      }),
+    async ({ positionId, lotId }) => {
+      await deps.lots.remove(runner.userId, positionId, lotId);
+      return jsonResult({ deleted: true, lotId });
+    },
   );
 
-  server.registerTool(
+  runner.writeTool(
     'add_income',
     {
       title: 'Record a dividend, interest or reward',
@@ -179,14 +172,13 @@ export function registerWriteTools(server: McpServer, runner: ToolRunner, deps: 
       inputSchema: incomeFieldsSchema.shape,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
-    (args) =>
-      runner.runWrite('add_income', async () => {
-        const income = await deps.income.create(runner.userId, asRest(createIncomeSchema, args));
-        return jsonResult({ income });
-      }),
+    async (args) => {
+      const income = await deps.income.create(runner.userId, asRest(createIncomeSchema, args));
+      return jsonResult({ income });
+    },
   );
 
-  server.registerTool(
+  runner.writeTool(
     'update_income',
     {
       title: 'Edit a payment',
@@ -198,14 +190,13 @@ export function registerWriteTools(server: McpServer, runner: ToolRunner, deps: 
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
-    ({ id, ...rest }) =>
-      runner.runWrite('update_income', async () => {
-        const income = await deps.income.update(runner.userId, id, asRest(updateIncomeSchema, rest));
-        return jsonResult({ income });
-      }),
+    async ({ id, ...rest }) => {
+      const income = await deps.income.update(runner.userId, id, asRest(updateIncomeSchema, rest));
+      return jsonResult({ income });
+    },
   );
 
-  server.registerTool(
+  runner.writeTool(
     'delete_income',
     {
       title: 'Delete a payment',
@@ -215,10 +206,9 @@ export function registerWriteTools(server: McpServer, runner: ToolRunner, deps: 
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
-    ({ id }) =>
-      runner.runWrite('delete_income', async () => {
-        await deps.income.remove(runner.userId, id);
-        return jsonResult({ deleted: true, id });
-      }),
+    async ({ id }) => {
+      await deps.income.remove(runner.userId, id);
+      return jsonResult({ deleted: true, id });
+    },
   );
 }

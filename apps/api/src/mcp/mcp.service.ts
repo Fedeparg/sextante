@@ -68,7 +68,7 @@ export class McpService {
       },
     );
 
-    const runner = new ToolRunner(ctx, this.audit);
+    const runner = new ToolRunner(server, ctx, this.audit);
     const deps = {
       positions: this.positions,
       lots: this.lots,
@@ -79,9 +79,9 @@ export class McpService {
       income: this.income,
       taxReturn: this.taxReturn,
     };
-    registerReadTools(server, runner, deps);
-    registerAnalysisTools(server, runner, deps);
-    registerWriteTools(server, runner, deps);
+    registerReadTools(runner, deps);
+    registerAnalysisTools(runner, deps);
+    registerWriteTools(runner, deps);
     registerCalculatorTools(server, runner);
     return server;
   }
