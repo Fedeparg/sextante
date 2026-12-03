@@ -1,0 +1,266 @@
+import { JwtService } from '@nestjs/jwt';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { firstItem } from '@sextante/core/arrays';
+import { SESSION_COOKIE } from '@sextante/core/contracts';
+import cookieParser from 'cookie-parser';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
+
+import type { Database } from './db/database.module.js';
+import { incomeEvents, positionLots, positions, savedScenarios } from './db/schema.js';
+import { createTestDb, insertUser, resetDb } from '../test/db.js';
+import { disableStartupBackfill, waitForStartupJobs } from '../test/startup-jobs.js';
+
+/**
+ * Authorization at the REST boundary, over HTTP against the full app. The service tests prove
+ * isolation when they are handed a `userId`; these prove the controllers take that id from the
+ * session and nowhere else, and that no data route ships without the guard.
+ *
+ * `AppModule` is imported lazily: `ConfigModule.forRoot({ validate })` validates the environment
+ * when the module is evaluated, and the environment is set in `beforeAll`.
+ */
+const loadAppModule = async () => (await import('./app.module.js')).AppModule;
+
+const SECRET = 'test-secret-for-rest-isolation';
+const MARKER = 'SECRETB';
+const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
+
+let nextClientIp = 1;
+
+describe('REST authorization (HTTP)', () => {
+  const original = { ...process.env };
+  let app: NestExpressApplication;
+  let api: string;
+  let db: Database;
+  let closeDb: () => Promise<void>;
+  let idA: string;
+  let idB: string;
+  let cookieA: string;
+
+  /**
+   * Request from a fresh client IP: the global throttler (100 req/min per IP) would otherwise make
+   * the later requests of this file answer 429 instead of the status under test.
+   */
+  const call = (method: string, path: string, options: { cookie?: string; body?: unknown } = {}): Promise<Response> =>
+    fetch(`${api}${path}`, {
+      method,
+      headers: {
+        'X-Forwarded-For': `10.1.${Math.floor(nextClientIp / 250)}.${(nextClientIp++ % 250) + 1}`,
+        ...(options.cookie ? { Cookie: `${SESSION_COOKIE}=${options.cookie}` } : {}),
+        ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+
+  type SeededB = { positionId: string; lotId: string; incomeId: string; scenarioId: string };
+
+  const seedUserB = async (): Promise<SeededB> => {
+    const position = firstItem(
+      await db
+        .insert(positions)
+        .values({ userId: idB, ticker: MARKER, name: MARKER, quantity: '2', avgPrice: '100', broker: MARKER })
+        .returning({ id: positions.id }),
+    );
+    const lot = firstItem(
+      await db
+        .insert(positionLots)
+        .values({
+          userId: idB,
+          positionId: position.id,
+          kind: 'buy',
+          quantity: '2',
+          price: '100',
+          tradedAt: '2025-01-02',
+        })
+        .returning({ id: positionLots.id }),
+    );
+    const income = firstItem(
+      await db
+        .insert(incomeEvents)
+        .values({
+          userId: idB,
+          positionId: position.id,
+          kind: 'dividend',
+          paidAt: '2025-08-06',
+          gross: '7',
+          name: MARKER,
+          source: 'manual',
+        })
+        .returning({ id: incomeEvents.id }),
+    );
+    const scenario = firstItem(
+      await db
+        .insert(savedScenarios)
+        .values({ userId: idB, slug: 'fire', name: MARKER, inputs: { note: MARKER } })
+        .returning({ id: savedScenarios.id }),
+    );
+    return { positionId: position.id, lotId: lot.id, incomeId: income.id, scenarioId: scenario.id };
+  };
+
+  /** Everything B owns, to prove that a rejected request changed nothing. */
+  const stateOfB = async (): Promise<unknown> => ({
+    positions: await db.select().from(positions).where(eq(positions.userId, idB)),
+    lots: await db.select().from(positionLots).where(eq(positionLots.userId, idB)),
+    income: await db.select().from(incomeEvents).where(eq(incomeEvents.userId, idB)),
+    scenarios: await db.select().from(savedScenarios).where(eq(savedScenarios.userId, idB)),
+  });
+
+  beforeAll(async () => {
+    process.env.DATABASE_URL = inject('databaseUrl');
+    process.env.JWT_SECRET = SECRET;
+    process.env.EMAIL_TRANSPORT = 'dev';
+    process.env.EMAIL_FROM = 'Sextante <no-reply@example.test>';
+    process.env.APP_URL = 'https://sextante.example.test';
+    // The crons must not deadlock with `resetDb`'s TRUNCATE (see imports.controller.test).
+    process.env.PRICE_REFRESH_CRON = '0 0 4 1 1 *';
+    process.env.PRICE_INTRADAY_CRON = 'off';
+
+    ({ db, close: closeDb } = createTestDb());
+    disableStartupBackfill();
+    app = await NestFactory.create<NestExpressApplication>(await loadAppModule(), {
+      abortOnError: false,
+      logger: false,
+    });
+    app.set('trust proxy', 1);
+    app.use(cookieParser());
+    app.setGlobalPrefix('api');
+    await app.listen(0, '127.0.0.1');
+    api = `${await app.getUrl()}/api`;
+    await waitForStartupJobs(app);
+  });
+
+  beforeEach(async () => {
+    await resetDb(db);
+    idA = await insertUser(db, 'a@example.com');
+    idB = await insertUser(db, 'b@example.com');
+    cookieA = await new JwtService({ secret: SECRET }).signAsync({ sub: idA, email: 'a@example.com' });
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await resetDb(db);
+    await closeDb();
+    process.env = original;
+  });
+
+  /**
+   * Every route that touches a user's data. Adding a public route is a deliberate decision, so the
+   * list is explicit; the public ones (`/auth/request`, `/auth/verify`, `/auth/logout`, `/health`,
+   * `/donations/*`, `/notifications/unsubscribe`) are left out on purpose.
+   */
+  it.each([
+    ['GET', '/auth/me'],
+    ['DELETE', '/auth/account'],
+    ['POST', '/auth/sessions/revoke'],
+    ['GET', '/auth/account/export'],
+    ['GET', '/account/connections'],
+    ['DELETE', `/account/connections/c1`],
+    ['GET', '/account/notifications'],
+    ['PATCH', '/account/notifications'],
+    ['GET', '/positions'],
+    ['POST', '/positions'],
+    ['GET', '/positions/lots'],
+    ['POST', `/positions/${UNKNOWN_ID}/combine`],
+    ['PATCH', `/positions/${UNKNOWN_ID}`],
+    ['DELETE', `/positions/${UNKNOWN_ID}`],
+    ['GET', `/positions/${UNKNOWN_ID}/lots`],
+    ['POST', `/positions/${UNKNOWN_ID}/lots`],
+    ['PATCH', `/positions/${UNKNOWN_ID}/lots/${UNKNOWN_ID}`],
+    ['DELETE', `/positions/${UNKNOWN_ID}/lots/${UNKNOWN_ID}`],
+    ['GET', '/income'],
+    ['POST', '/income'],
+    ['POST', '/income/resolve-dividends'],
+    ['PATCH', `/income/${UNKNOWN_ID}`],
+    ['DELETE', `/income/${UNKNOWN_ID}`],
+    ['GET', '/scenarios'],
+    ['POST', '/scenarios'],
+    ['PATCH', `/scenarios/${UNKNOWN_ID}`],
+    ['DELETE', `/scenarios/${UNKNOWN_ID}`],
+    ['GET', '/tax-return/2025'],
+    ['GET', '/tax-return/pending-balances'],
+    ['PUT', '/tax-return/pending-balances'],
+    ['GET', '/portfolio/history'],
+    ['POST', '/imports/trade-republic/preview'],
+    ['POST', '/imports/trade-republic/confirm'],
+    ['GET', '/prices'],
+    ['GET', '/prices/fx'],
+    ['POST', '/prices/refresh'],
+    ['GET', '/instruments/search?q=apple'],
+    ['GET', '/fx/reference-rates'],
+    ['GET', '/oauth/consent/client/c1'],
+    ['POST', '/oauth/consent'],
+  ])('%s %s answers 401 without a session', async (method, path) => {
+    expect((await call(method, path)).status).toBe(401);
+  });
+
+  it.each([
+    ['PATCH', (b: SeededB) => `/positions/${b.positionId}`, { name: 'hijacked' }],
+    ['POST', (b: SeededB) => `/positions/${b.positionId}/combine`, { quantity: 1, avgPrice: 1 }],
+    ['DELETE', (b: SeededB) => `/positions/${b.positionId}`, undefined],
+    ['GET', (b: SeededB) => `/positions/${b.positionId}/lots`, undefined],
+    [
+      'POST',
+      (b: SeededB) => `/positions/${b.positionId}/lots`,
+      { kind: 'buy', quantity: 1, price: 1, tradedAt: '2026-01-05' },
+    ],
+    ['PATCH', (b: SeededB) => `/positions/${b.positionId}/lots/${b.lotId}`, { quantity: 9 }],
+    ['DELETE', (b: SeededB) => `/positions/${b.positionId}/lots/${b.lotId}`, undefined],
+    ['PATCH', (b: SeededB) => `/income/${b.incomeId}`, { gross: 999 }],
+    ['DELETE', (b: SeededB) => `/income/${b.incomeId}`, undefined],
+    ['PATCH', (b: SeededB) => `/scenarios/${b.scenarioId}`, { name: 'hijacked' }],
+    ['DELETE', (b: SeededB) => `/scenarios/${b.scenarioId}`, undefined],
+  ] as const)('%s on another user resource answers 404 and changes nothing', async (method, pathFor, body) => {
+    const seeded = await seedUserB();
+    const before = await stateOfB();
+
+    const res = await call(method, pathFor(seeded), { cookie: cookieA, body });
+
+    // 404, not 403: an id of someone else must be indistinguishable from one that does not exist.
+    expect(res.status).toBe(404);
+    expect(await res.text()).not.toContain(MARKER);
+    expect(await stateOfB()).toEqual(before);
+  });
+
+  it.each([
+    '/positions',
+    '/positions/lots',
+    '/income',
+    '/scenarios',
+    '/tax-return/2025',
+    '/tax-return/pending-balances',
+    '/portfolio/history',
+    '/auth/account/export',
+    '/account/connections',
+  ])('GET %s as A shows nothing of B, even with a forged ?userId=', async (path) => {
+    const seeded = await seedUserB();
+
+    const plain = await call('GET', path, { cookie: cookieA });
+    expect(plain.status).toBe(200);
+    const plainText = await plain.text();
+    expect(plainText).not.toContain(MARKER);
+    expect(plainText).not.toContain(seeded.positionId);
+
+    // A strict query schema may reject the unknown parameter (400); either way B's data never comes back.
+    const forged = await call('GET', `${path}?userId=${idB}`, { cookie: cookieA });
+    expect([200, 400]).toContain(forged.status);
+    const forgedText = await forged.text();
+    expect(forgedText).not.toContain(MARKER);
+    expect(forgedText).not.toContain(seeded.positionId);
+  });
+
+  it('a forged userId in the body neither creates nor moves data for another user', async () => {
+    await seedUserB();
+    const before = await stateOfB();
+
+    const res = await call('POST', '/positions', {
+      cookie: cookieA,
+      body: { ticker: 'VWCE', quantity: 1, avgPrice: 1, userId: idB },
+    });
+
+    // The DTOs are strict objects: an unknown field is a 400, so nothing is written at all.
+    expect(res.status).toBe(400);
+    expect(await stateOfB()).toEqual(before);
+    expect(await db.select().from(positions).where(eq(positions.ticker, 'VWCE'))).toEqual([]);
+  });
+});
