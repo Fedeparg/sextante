@@ -1,0 +1,1113 @@
+[
+  {
+    "name": "list_positions",
+    "title": "List portfolio positions",
+    "description": "Returns every position in the authenticated user's portfolio (symbol, name, quantity, average price, broker and currency). Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_portfolio_valuation",
+    "title": "Value the portfolio (market value and P&L)",
+    "description": "Computes the current value and the profit/loss (P&L) of the portfolio with the last known price of each position. Returns the aggregate converted to the `display` currency (positions without a price or in a non-convertible currency are left out of the total and flagged) and the per-position breakdown in its native currency. Derivatives (`isDerivative`) are recorded but Sextante does not track their price: they never count towards the total. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "display": {
+          "description": "Currency of the aggregate total (default EUR).",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD",
+            "GBP",
+            "JPY",
+            "CHF",
+            "CAD",
+            "AUD",
+            "CNY",
+            "HKD",
+            "SGD"
+          ]
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_position",
+    "title": "Position detail and P&L",
+    "description": "Returns a position by its id, with its market value and P&L in the position's currency. Get the id from `list_positions` or `get_portfolio_valuation`. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the position."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_instruments",
+    "title": "Search instruments by name or symbol",
+    "description": "Searches stocks, ETFs, funds and crypto by free text (\"bitcoin\", \"apple\", \"world etf\") and returns the EXACT symbol of each result, with its name, type and market. ALWAYS use it before `add_position` to get the right symbol instead of guessing it: a bare ticker is ambiguous (e.g. \"BTC\" is a real ETF on NYSE; Bitcoin is \"BTC-USD\"). Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Text to search for (name or symbol)."
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_portfolio_history",
+    "title": "Portfolio valuation history",
+    "description": "Returns the daily series of the portfolio's cost and market value (one point per day), to analyse its evolution and the return over a period. Amounts are stored in EUR and restated in the `display` currency with the rates of EACH day. The series is rebuilt from the portfolio's first trade (up to 5 years, with the quantity held on each day). Points from before the user started recording their portfolio in Sextante are a reconstruction and carry `estimated: true`; from then on points carry `estimated: false` (a daily capture, or the reconstruction of a day the capture missed or that became stale when older trades were recorded). A newly created account has few points. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "days": {
+          "description": "Look-back window in days (default 365).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1825
+        },
+        "display": {
+          "description": "Currency to return the amounts in (default EUR).",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD",
+            "GBP",
+            "JPY",
+            "CHF",
+            "CAD",
+            "AUD",
+            "CNY",
+            "HKD",
+            "SGD"
+          ]
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_position_lots",
+    "title": "List the trades (lots) of a position",
+    "description": "Returns the recorded buys and sells of a position, in chronological order, with date, quantity, price and fees. The position's quantity and average price are DERIVED from these lots (moving average cost). Get the id from `list_positions`. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "positionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the position."
+        }
+      },
+      "required": [
+        "positionId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_income",
+    "title": "List dividends, interest and rewards",
+    "description": "Returns the user's payments taxed as investment income (rendimientos del capital mobiliario): dividends (`dividend`), interest (`interest`) and broker rewards such as saveback (`benefit`, declared as interest). Each payment carries the gross amount, the withholding tax at source (`withholdingOrigin`, null if unknown) and the Spanish one, in its currency, and `reportedToAeat`: whether the payer already reported it to the Spanish tax agency (AEAT), so it may appear in the draft return (borrador). Filter by tax year (`year`) or position. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "number"
+        },
+        "positionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_realised_gains",
+    "title": "Realised capital gains by tax year (for the Renta tax return)",
+    "description": "Capital gains and losses (ganancias y pérdidas patrimoniales) of the recorded sales, computed by FIFO as Spanish law requires and grouped by tax year (ejercicio), in euros: transfer value (valor de transmisión), acquisition value (valor de adquisición, fees included) and the result of each sale, plus an estimate of the tax due on the savings base (base del ahorro). Sales in another currency are computed in that currency and converted to euros at the ECB reference rate on the sale date (DGT ruling V0152-26); the exchange difference on the invested currency is reported separately (`fxDifference`), assuming the broker converts to euros on buying and on selling. Sales without a published rate go in `unconverted`, outside the totals; if `ratesLoaded` is false, the ECB rates could not be loaded and every foreign-currency sale stays unconverted: warn the user. Use it to prepare the capital gains boxes (casillas). Applies the two-month rule (art. 33.5.f LIRPF): the loss on a sale with a homogeneous repurchase within the window is deferred (`deferredLoss`) and included when that repurchase is sold (`integratedLoss`). It offsets sales within the same tax year, but does NOT apply the negative balances of the previous four tax years nor the 25% offset against dividends and interest (for that, use `get_tax_return_report`). Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "description": "Tax year (ejercicio). Without a value, returns every tax year with sales.",
+          "type": "integer",
+          "minimum": 1990,
+          "maximum": 2100
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_tax_return_report",
+    "title": "Savings base of a tax year (to fill in Renta WEB)",
+    "description": "Report on the savings base (base del ahorro) of a tax year to help fill in Renta WEB (the Spanish online tax return), built with the same functions as the website. Blocks: `gains` = sales of securities (FIFO, in euros, with the transfer value, acquisition value and result of each sale in `sales`, plus the exchange difference `fxDifference`); `income` = interest and dividends received (investment income, rendimientos del capital mobiliario, with withholding tax at source and in Spain and the part already in the AEAT draft return, borrador); `incomeEvents` = each payment; `savings` = the savings base: net capital gains and losses, investment income, offset of negative balances from previous years (including the pending ones the user entered by hand), tax due (cuota), international double taxation relief and Spanish withholdings (`result` = tax due − withholdings). `availableYears` lists the tax years with data; `null` in a block means that tax year has no data of that kind. The figures are indicative, not advice, and do not replace the AEAT draft return: check them against it. Every figure carries its source: in payments, `grossSource` and `withholdingOriginSource` are `broker` (broker data), `derived` (computed from broker data), `market` (market data), `estimate` (an estimate, e.g. the country's statutory withholding rate: check it against the payer's certificate) or `manual` (entered by the user); in sales, `eur` gives the ECB rate (and its date) applied to the sale and to each purchase. If `incomplete` is true or `ratesLoaded` is false, the figure is incomplete (sales or payments without an exchange rate, or an unknown withholding at source) and you must warn the user. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "description": "Tax year (ejercicio). Without a value, the latest tax year with sales or payments.",
+          "type": "integer",
+          "minimum": 1990,
+          "maximum": 2100
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_portfolio_breakdown",
+    "title": "Portfolio breakdown",
+    "description": "Splits the portfolio's current market value by asset, broker or currency and returns the weight of each group in %, converted to the `display` currency. Positions without a price or in a non-convertible currency are left out and counted; derivatives are not included. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "groupBy": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "broker",
+            "currency"
+          ],
+          "description": "Grouping: asset (by security), broker or currency."
+        },
+        "display": {
+          "description": "Currency of the breakdown (default EUR).",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD",
+            "GBP",
+            "JPY",
+            "CHF",
+            "CAD",
+            "AUD",
+            "CNY",
+            "HKD",
+            "SGD"
+          ]
+        }
+      },
+      "required": [
+        "groupBy"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_fire_goal_progress",
+    "title": "Portfolio progress towards the FIRE goal",
+    "description": "Measures the user's REAL portfolio (its current market value) against a goal, in one of two modes. FIRE (`annualExpenses` + `withdrawalRate`): target wealth = annual spending / withdrawal rate; with `volatility` and `retirementYears` it adds the Monte Carlo probability of reaching it and of the money lasting. Amount (`targetAmount` + `targetYears`): gather a sum within a term, with the contribution needed per period and whether the current pace gets there. Both return the % achieved, what is missing and the estimated years with the given contribution and return. If the user saved a FIRE calculator scenario (slug independencia-financiera in `list_saved_scenarios`), use its values: `goalMode: \"amount\"` means amount mode. Amounts are in the `display` currency. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "annualExpenses": {
+          "description": "FIRE mode: desired annual spending.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "withdrawalRate": {
+          "description": "FIRE mode: withdrawal rate (typically 4).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "targetAmount": {
+          "description": "Amount mode: sum to gather. Excludes annualExpenses/withdrawalRate.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "targetYears": {
+          "description": "Amount mode: term in whole years.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "contribution": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Contribution per period."
+        },
+        "frequency": {
+          "description": "Contribution frequency (default monthly).",
+          "type": "string",
+          "enum": [
+            "weekly",
+            "monthly",
+            "quarterly",
+            "semiannual",
+            "annual"
+          ]
+        },
+        "annualReturn": {
+          "type": "number",
+          "minimum": -99,
+          "maximum": 100,
+          "description": "Expected REAL annual return, on a base of 100."
+        },
+        "volatility": {
+          "description": "Annual volatility on a base of 100, for the Monte Carlo simulation.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "retirementYears": {
+          "description": "Years the money must last, for the Monte Carlo simulation.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "display": {
+          "description": "Currency of the goal and the portfolio (default EUR).",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD",
+            "GBP",
+            "JPY",
+            "CHF",
+            "CAD",
+            "AUD",
+            "CNY",
+            "HKD",
+            "SGD"
+          ]
+        }
+      },
+      "required": [
+        "contribution",
+        "annualReturn"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_saved_scenarios",
+    "title": "Saved calculator scenarios",
+    "description": "Returns the scenarios the user saved in the website calculators (name, calculator by its slug and the values entered), to reuse them with `calculate` or `get_fire_goal_progress`. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "description": "Only those of one calculator (e.g. independencia-financiera).",
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "add_position",
+    "title": "Add a position",
+    "description": "Creates a new position in the portfolio. If the same symbol already exists, give the broker to tell them apart; if the exact (symbol, broker) pair already exists, use `combine_position` instead. Requires write permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ticker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Symbol (e.g. \"IWDA\", \"AAPL\")."
+        },
+        "name": {
+          "description": "Human-readable name (optional).",
+          "type": "string",
+          "maxLength": 100
+        },
+        "quantity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 999999999999,
+          "description": "Number of units/shares."
+        },
+        "avgPrice": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 999999999999,
+          "description": "Average purchase price."
+        },
+        "broker": {
+          "description": "Broker (optional).",
+          "type": "string",
+          "maxLength": 100
+        },
+        "currency": {
+          "description": "Currency (default EUR).",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD",
+            "GBP",
+            "JPY",
+            "CHF",
+            "CAD",
+            "AUD",
+            "CNY",
+            "HKD",
+            "SGD"
+          ]
+        },
+        "assetClass": {
+          "description": "Asset class: stock, fund (fund or ETF), derivative or other.",
+          "type": "string",
+          "enum": [
+            "stock",
+            "fund",
+            "derivative",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "ticker",
+        "quantity",
+        "avgPrice"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "update_position",
+    "title": "Edit a position",
+    "description": "Updates the given fields of an existing position (by id). Only the fields sent are changed. Requires write permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the position to edit."
+        },
+        "ticker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "quantity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 999999999999
+        },
+        "avgPrice": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 999999999999
+        },
+        "broker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD",
+            "GBP",
+            "JPY",
+            "CHF",
+            "CAD",
+            "AUD",
+            "CNY",
+            "HKD",
+            "SGD"
+          ]
+        },
+        "assetClass": {
+          "type": "string",
+          "enum": [
+            "stock",
+            "fund",
+            "derivative",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "combine_position",
+    "title": "Merge a purchase into an existing position",
+    "description": "Merges a new purchase into an existing position (by id) using the weighted average of quantity and price. The currency must match the position's. Requires write permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the existing position."
+        },
+        "quantity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 999999999999,
+          "description": "Quantity of the new purchase."
+        },
+        "avgPrice": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 999999999999,
+          "description": "Price of the new purchase."
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD",
+            "GBP",
+            "JPY",
+            "CHF",
+            "CAD",
+            "AUD",
+            "CNY",
+            "HKD",
+            "SGD"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "quantity",
+        "avgPrice"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "delete_position",
+    "title": "Delete a position",
+    "description": "Deletes a position from the portfolio (by id). This cannot be undone. Requires write permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the position to delete."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "add_position_lot",
+    "title": "Record a buy or sell on a position",
+    "description": "Adds a trade with its DATE to an existing position and recalculates its quantity and average price (buys and sells; the average price follows the moving average cost, so a sell lowers the quantity but does not move it). Prefer this tool to `combine_position` when you know the trade date, and use it to record sells: it is what builds the history. A sell larger than the holding is rejected. Requires write permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "positionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the position."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "buy",
+            "sell"
+          ],
+          "description": "Trade type: buy or sell."
+        },
+        "quantity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 999999999999,
+          "description": "Quantity traded."
+        },
+        "price": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 999999999999,
+          "description": "Unit price of the trade."
+        },
+        "fees": {
+          "description": "Fees (optional).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 999999999999
+        },
+        "tradedAt": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Trade date in YYYY-MM-DD format."
+        },
+        "note": {
+          "description": "Free-text note (optional).",
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "positionId",
+        "kind",
+        "quantity",
+        "price",
+        "tradedAt"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "delete_position_lot",
+    "title": "Delete a trade (lot) from a position",
+    "description": "Deletes a recorded trade and recalculates the position's quantity and average price from the remaining ones. This cannot be undone: it fixes recording mistakes and is not the way to record a sell (for that, `add_position_lot` with kind \"sell\"). Requires write permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "positionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the position."
+        },
+        "lotId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the lot to delete."
+        }
+      },
+      "required": [
+        "positionId",
+        "lotId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "add_income",
+    "title": "Record a dividend, interest or reward",
+    "description": "Adds a payment taxed as investment income (rendimiento del capital mobiliario), with its payment date, the gross amount and the withholding taxes (at source and in Spain). For a foreign dividend, give `country` and the withholding at source: they are needed for the double taxation relief (deducción por doble imposición). Requires write permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dividend",
+            "interest",
+            "benefit"
+          ],
+          "description": "dividend, interest or benefit (a broker reward such as saveback, declared as interest)."
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Payment date (YYYY-MM-DD): it decides the tax year."
+        },
+        "positionId": {
+          "description": "Position the payment comes from (optional).",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "isin": {
+          "description": "ISIN of the security (optional).",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "description": "Security or account it comes from (optional).",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "country": {
+          "description": "Source country, two-letter ISO code (e.g. US). Needed for the double taxation relief.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "description": "Currency of the payment (default EUR).",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD",
+            "GBP",
+            "JPY",
+            "CHF",
+            "CAD",
+            "AUD",
+            "CNY",
+            "HKD",
+            "SGD"
+          ]
+        },
+        "gross": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 999999999999,
+          "description": "Gross amount, before withholding tax."
+        },
+        "withholdingOrigin": {
+          "description": "Withholding tax in the source country; null if unknown.",
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 999999999999
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "withholdingSpain": {
+          "description": "Withholding tax applied in Spain (default 0).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 999999999999
+        },
+        "reportedToAeat": {
+          "description": "The payer already reported it to the Spanish tax agency (AEAT), so it appears in the draft return (borrador).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "paidAt",
+        "gross"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "update_income",
+    "title": "Edit a payment",
+    "description": "Updates the given fields of a payment (by id); only the fields sent change. Requires write permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the payment."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dividend",
+            "interest",
+            "benefit"
+          ],
+          "description": "dividend, interest or benefit (a broker reward such as saveback, declared as interest)."
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Payment date (YYYY-MM-DD): it decides the tax year."
+        },
+        "positionId": {
+          "description": "Position the payment comes from (optional).",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "isin": {
+          "description": "ISIN of the security (optional).",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "description": "Security or account it comes from (optional).",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "country": {
+          "description": "Source country, two-letter ISO code (e.g. US). Needed for the double taxation relief.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "description": "Currency of the payment (default EUR).",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD",
+            "GBP",
+            "JPY",
+            "CHF",
+            "CAD",
+            "AUD",
+            "CNY",
+            "HKD",
+            "SGD"
+          ]
+        },
+        "gross": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 999999999999,
+          "description": "Gross amount, before withholding tax."
+        },
+        "withholdingOrigin": {
+          "description": "Withholding tax in the source country; null if unknown.",
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 999999999999
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "withholdingSpain": {
+          "description": "Withholding tax applied in Spain (default 0).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 999999999999
+        },
+        "reportedToAeat": {
+          "description": "The payer already reported it to the Spanish tax agency (AEAT), so it appears in the draft return (borrador).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "delete_income",
+    "title": "Delete a payment",
+    "description": "Deletes a payment (by id). This cannot be undone. Requires write permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the payment to delete."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_calculators",
+    "title": "Available calculators",
+    "description": "Lists the Sextante calculators with their slug, category, description and input schema (JSON Schema with the units, minimum and maximum of each field). Use it before `calculate` to know which calculator to use and which `inputs` to send. Filter by `category` or `slug`: without a filter it returns all of them (about 40 KB). Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "description": "Only those in this category.",
+          "type": "string",
+          "enum": [
+            "inversion",
+            "fire",
+            "hipoteca",
+            "ahorro",
+            "fiscalidad",
+            "deuda",
+            "herramientas"
+          ]
+        },
+        "slug": {
+          "description": "Only the one with this slug.",
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "calculate",
+    "title": "Run a calculator",
+    "description": "Runs a Sextante calculator with the same engine as the website. `calculator` is the slug (see `list_calculators`) and `inputs` an object that matches that calculator's schema: a field that is out of range, of the wrong type or unknown returns an error without computing. Amounts are in the user's currency (the tax calculators, in euros) and percentages on a base of 100 (5 = 5%). Computation only, without reading user data; it is an indicative estimate, not advice. Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "calculator": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Calculator slug (e.g. hipoteca-fija)."
+        },
+        "inputs": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {},
+          "description": "Calculator inputs, following its schema."
+        }
+      },
+      "required": [
+        "calculator",
+        "inputs"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  }
+]

@@ -13,7 +13,11 @@ export function roundCents(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** Amount as typed into a Renta WEB tax box: two decimals, decimal comma and no thousands separator. */
+/**
+ * Amount as typed into a Renta WEB tax box: two decimals, decimal comma and no thousands separator.
+ * An amount that rounds to zero cents is "0,00": `toFixed` keeps the sign of -0.004 ("-0.00").
+ */
 export function formatTaxBox(value: number): string {
-  return value.toFixed(2).replace(".", ",");
+  const fixed = value.toFixed(2);
+  return (Number(fixed) === 0 ? "0.00" : fixed).replace(".", ",");
 }

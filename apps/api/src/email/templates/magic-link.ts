@@ -1,6 +1,6 @@
 import { LOGIN_LINK_TTL_MINUTES } from '../../auth/session.constants.js';
 import type { EmailLocale, RenderedEmail } from './fire-milestone.js';
-import { escapeHtml } from './html.js';
+import { emailLayout, escapeHtml } from './html.js';
 
 /**
  * Sign-in magic link email, in Spanish or English (the language of the site it was requested
@@ -39,21 +39,10 @@ export function renderMagicLinkEmail(locale: EmailLocale, link: string, logoUrl:
   const text = ['Sextante', '', copy.intro, '', link, '', copy.expiry, '', copy.ignore].join('\n');
 
   // HTML with inline styles: mail clients don't apply external CSS.
-  const html = `<!doctype html>
-<html lang="${locale}">
-  <body style="margin:0;padding:0;background-color:#f4f5f7;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f5f7;">
-      <tr>
-        <td align="center" style="padding:32px 16px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#ffffff;border-radius:12px;border:1px solid #e5e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-            <tr>
-              <td style="padding:32px 32px 8px 32px;">
-                <p style="margin:0;font-size:20px;font-weight:700;color:#0f172a;">
-                  <img src="${escapeHtml(logoUrl)}" width="42" height="40" alt="" style="vertical-align:middle;margin-right:10px;border:0;" />Sextante
-                </p>
-              </td>
-            </tr>
-            <tr>
+  const html = emailLayout(
+    locale,
+    logoUrl,
+    `            <tr>
               <td style="padding:8px 32px 0 32px;">
                 <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#334155;">${escapeHtml(copy.introHtml)}</p>
               </td>
@@ -75,13 +64,8 @@ export function renderMagicLinkEmail(locale: EmailLocale, link: string, logoUrl:
               <td style="padding:0 32px 32px 32px;border-top:1px solid #e5e7eb;">
                 <p style="margin:16px 0 0 0;font-size:13px;line-height:1.6;color:#64748b;">${escapeHtml(copy.expiry)} ${escapeHtml(copy.ignore)}</p>
               </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
+            </tr>`,
+  );
 
   return { subject: copy.subject, text, html };
 }

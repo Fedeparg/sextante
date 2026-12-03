@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne, type SQL } from 'drizzle-orm';
 import { firstItem } from '@sextante/core/arrays';
 
 import { DRIZZLE, type Database } from '../db/database.module.js';
@@ -112,7 +112,7 @@ export class PositionsService {
    * 400 if the currency differs (EUR is not averaged with USD).
    */
   async combine(userId: string, id: string, dto: CombinePositionDto): Promise<PositionResponse> {
-    const current = await this.findOwned(userId, id);
+    const current = await findOwnedPosition(this.db, userId, id);
 
     if (dto.currency && dto.currency !== current.currency) {
       throw new BadRequestException('No se pueden combinar posiciones en distinta divisa');
@@ -136,7 +136,7 @@ export class PositionsService {
 
   /** Manual edit; 409 if `ticker`/`broker` clash with another of the user's positions. */
   async update(userId: string, id: string, dto: UpdatePositionDto): Promise<PositionResponse> {
-    const current = await this.findOwned(userId, id);
+    const current = await findOwnedPosition(this.db, userId, id);
 
     const ticker = dto.ticker !== undefined ? this.normalizeTicker(dto.ticker) : current.ticker;
     const broker = dto.broker !== undefined ? dto.broker.trim() || '' : (current.broker ?? '');
@@ -200,11 +200,6 @@ export class PositionsService {
     if (deleted.length === 0) throw positionNotFound();
   }
 
-  /** Delegates to the helper shared with the lots service (see `position-access.ts`). */
-  private findOwned(userId: string, id: string): Promise<Position> {
-    return findOwnedPosition(this.db, userId, id);
-  }
-
   /** Re-reads the position after a lot recompute. */
   private async reread(tx: DatabaseOrTransaction, id: string): Promise<Position> {
     // The position exists: it was just recomputed inside the same transaction.
@@ -233,14 +228,10 @@ export class PositionsService {
       return;
     }
 
-    const conditions = [eq(positions.userId, userId), eq(positions.ticker, ticker), brokerEquals(broker)];
-    if (excludeId) {
-      conditions.push(ne(positions.id, excludeId));
-    }
     const [existing] = await this.db
       .select()
       .from(positions)
-      .where(and(...conditions))
+      .where(and(...sameSymbol(userId, ticker, excludeId), brokerEquals(broker)))
       .limit(1);
     if (existing) {
       throw new ConflictException({
@@ -252,14 +243,10 @@ export class PositionsService {
   }
 
   private async symbolExists(userId: string, ticker: string, excludeId?: string): Promise<boolean> {
-    const conditions = [eq(positions.userId, userId), eq(positions.ticker, ticker)];
-    if (excludeId) {
-      conditions.push(ne(positions.id, excludeId));
-    }
     const [row] = await this.db
       .select({ id: positions.id })
       .from(positions)
-      .where(and(...conditions))
+      .where(and(...sameSymbol(userId, ticker, excludeId)))
       .limit(1);
     return Boolean(row);
   }
@@ -268,4 +255,11 @@ export class PositionsService {
   private normalizeTicker(ticker: string): string {
     return ticker.trim().toUpperCase();
   }
+}
+
+/** The user's positions with `ticker`, other than `excludeId` (the row itself on edits). */
+function sameSymbol(userId: string, ticker: string, excludeId?: string): SQL[] {
+  const conditions = [eq(positions.userId, userId), eq(positions.ticker, ticker)];
+  if (excludeId) conditions.push(ne(positions.id, excludeId));
+  return conditions;
 }

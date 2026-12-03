@@ -7,7 +7,7 @@
  * nothing and passes no judgement (Sextante gives no advice, see ROADMAP).
  */
 
-import { escapeHtml } from './html.js';
+import { emailLayout, escapeHtml } from './html.js';
 
 export type EmailLocale = 'es' | 'en';
 
@@ -98,21 +98,10 @@ export function renderFireMilestoneEmail(data: FireMilestoneEmail, logoUrl: stri
 
   const portfolio = escapeHtml(data.portfolioUrl);
   const unsubscribe = escapeHtml(data.unsubscribeUrl);
-  const html = `<!doctype html>
-<html lang="${data.locale}">
-  <body style="margin:0;padding:0;background-color:#f4f5f7;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f5f7;">
-      <tr>
-        <td align="center" style="padding:32px 16px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#ffffff;border-radius:12px;border:1px solid #e5e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-            <tr>
-              <td style="padding:32px 32px 8px 32px;">
-                <p style="margin:0;font-size:20px;font-weight:700;color:#0f172a;">
-                  <img src="${escapeHtml(logoUrl)}" width="42" height="40" alt="" style="vertical-align:middle;margin-right:10px;border:0;" />Sextante
-                </p>
-              </td>
-            </tr>
-            <tr>
+  const html = emailLayout(
+    data.locale,
+    logoUrl,
+    `            <tr>
               <td style="padding:8px 32px 0 32px;">
                 <h1 style="margin:0 0 12px 0;font-size:18px;line-height:1.4;color:#0f172a;">${escapeHtml(copy.heading(data.milestone))}</h1>
                 <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#334155;">${escapeHtml(copy.body(value, target))}</p>
@@ -128,13 +117,8 @@ export function renderFireMilestoneEmail(data: FireMilestoneEmail, logoUrl: stri
                 <p style="margin:16px 0 8px 0;font-size:13px;line-height:1.6;color:#64748b;">${escapeHtml(copy.disclaimer)}</p>
                 <p style="margin:0;font-size:13px;line-height:1.6;color:#64748b;">${escapeHtml(copy.why)} <a href="${unsubscribe}" style="color:#2563eb;text-decoration:underline;">${escapeHtml(copy.unsubscribe)}</a></p>
               </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
+            </tr>`,
+  );
 
   return { subject, text, html };
 }

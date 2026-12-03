@@ -2,6 +2,7 @@ import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 import type Stripe from 'stripe';
 
+import { publicAppUrl } from '../common/app-url.js';
 import type { Env } from '../config/env.js';
 import { STRIPE_CLIENT } from './donations.constants.js';
 
@@ -35,7 +36,7 @@ export class DonationsService {
       throw new ServiceUnavailableException('Donaciones no configuradas');
     }
 
-    const appUrl = this.config.getOrThrow('APP_URL', { infer: true });
+    const appUrl = publicAppUrl(this.config);
     // The default locale (es) has no URL prefix; en uses /en.
     const base = locale === 'en' ? `${appUrl}/en` : appUrl;
 

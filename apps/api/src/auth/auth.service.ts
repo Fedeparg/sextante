@@ -9,6 +9,7 @@ import { DRIZZLE, type Database } from '../db/database.module.js';
 import { loginTokens, users, type User } from '../db/schema.js';
 import { EMAIL_SERVICE, type EmailService } from '../email/email.service.js';
 import type { EmailLocale } from '../email/templates/fire-milestone.js';
+import { publicAppUrl } from '../common/app-url.js';
 import { randomToken, sha256Hex } from '../common/crypto.js';
 import { LOGIN_LINK_TTL_MINUTES } from './session.constants.js';
 
@@ -75,7 +76,7 @@ export class AuthService {
       return;
     }
 
-    const appUrl = this.config.getOrThrow('APP_URL', { infer: true });
+    const appUrl = publicAppUrl(this.config);
     // Spanish has no prefix (next-intl `as-needed`); English uses `/en`.
     const localePrefix = locale === 'es' ? '' : `/${locale}`;
     const link = `${appUrl}${localePrefix}/auth/verify?token=${token}`;
