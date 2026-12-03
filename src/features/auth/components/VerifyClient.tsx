@@ -25,13 +25,19 @@ export default function VerifyClient() {
   const t = useTranslations("auth.verify");
   const params = useSearchParams();
   const router = useRouter();
-  const token = params.get("token");
+  // Read once: the token is then removed from the address bar (see the effect), and the search
+  // params Next derives from it would come back without it.
+  const [token] = useState(() => params.get("token"));
   const verify = useApiMutation();
   const working = verify.status === "pending" || verify.status === "success";
   const [preview, setPreview] = useState<LinkPreview>({ status: "checking" });
 
   useEffect(() => {
     if (!token) return;
+    // Take the single-use token out of the URL before any request: otherwise it stays in the
+    // history and travels in the `Referer` of the requests below. `history.state` is kept as is
+    // because Next's router stores its own state there.
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.hash);
     const controller = new AbortController();
     void (async () => {
       // The preview does not consume the token, so a double run (StrictMode) is harmless.

@@ -42,6 +42,27 @@ describe("VerifyClient", () => {
     apiJson.mockReset();
     search.params = new URLSearchParams({ token: "t".repeat(43) });
     window.localStorage.clear();
+    window.history.replaceState(null, "", "/auth/verify?token=" + "t".repeat(43));
+  });
+
+  it("removes the token from the address bar before calling the API, and still redeems it", async () => {
+    let searchWhenCalled: string | undefined;
+    apiJson.mockImplementation((path: string) => {
+      searchWhenCalled ??= window.location.search;
+      return path === "/api/auth/link"
+        ? Promise.resolve({ email: "ana@example.com" })
+        : Promise.reject(new ApiError(401));
+    });
+    renderWithIntl(<VerifyClient />);
+
+    expect(await screen.findByText("ana@example.com")).toBeInTheDocument();
+    expect(searchWhenCalled).toBe("");
+    expect(window.location.pathname).toBe("/auth/verify");
+    expect(window.location.search).toBe("");
+
+    apiFetch.mockResolvedValue(new Response(JSON.stringify({ id: "u1", email: "ana@example.com" })));
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(apiFetch).toHaveBeenCalledWith("/api/auth/verify", { method: "POST", body: { token: "t".repeat(43) } });
   });
 
   it("does not redeem the link on load: it shows the account and waits for a click", async () => {
