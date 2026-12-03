@@ -4,9 +4,10 @@ import { useTranslations } from "next-intl";
 
 import type { LotPayload, PositionLot } from "@sextante/core/portfolio/types";
 import type { usePositionLots } from "@/features/portfolio/use-position-lots";
-import { useEditableCollection } from "@/shared/ui/use-editable-collection";
+import { formatIsoDate } from "@/shared/format/format";
+import { useFormat } from "@/shared/format/use-format";
 import { useApiErrorText } from "@/shared/api/use-api-error-text";
-import LotList from "./LotList";
+import EditableList from "@/shared/ui/EditableList";
 import PositionLotForm from "./PositionLotForm";
 
 type Props = {
@@ -17,42 +18,69 @@ type Props = {
   lots: ReturnType<typeof usePositionLots>;
 };
 
-/** The detail's "Trades" view: the lot history and the create/edit form. */
+/**
+ * The detail's "Trades" view: the position's trade history, with edit and delete (with
+ * confirmation) per lot, and the create/edit form.
+ */
 export default function PositionLotsView({ ticker, currency, lots }: Props) {
   const t = useTranslations("portfolio.lots");
   const errorText = useApiErrorText(t);
-  const rows = useEditableCollection<PositionLot, LotPayload>({ save: lots.save, remove: lots.remove });
+  const { formatCurrency, formatQuantity } = useFormat();
+  const kindLabel = (lot: PositionLot) => (lot.kind === "buy" ? t("kindBuy") : t("kindSell"));
 
   return (
-    <div className="flex flex-col gap-4">
-      <LotList
-        lots={lots.lots}
-        ticker={ticker}
-        currency={currency}
-        editingId={rows.editing?.id ?? null}
-        confirmingId={rows.confirmingId}
-        submitting={lots.submitting}
-        onEdit={rows.startEdit}
-        onAskDelete={rows.askDelete}
-        onCancelDelete={rows.cancelDelete}
-        onConfirmDelete={(lotId) => void rows.confirmDelete(lotId)}
-      />
-
-      {lots.errorKey && (
-        <p role="alert" className="text-sm text-warning">
-          {errorText(lots.errorKey)}
-        </p>
+    <EditableList<PositionLot, LotPayload>
+      items={lots.lots}
+      listLabel={t("tableCaption", { ticker })}
+      emptyText={t("empty")}
+      rowLabels={(lot) => {
+        const item = `${kindLabel(lot)} · ${formatIsoDate(lot.tradedAt)}`;
+        return {
+          edit: t("edit"),
+          delete: t("delete"),
+          confirm: t("confirmDelete"),
+          cancel: t("cancel"),
+          editLabel: t("editItem", { item }),
+          deleteLabel: t("deleteItem", { item }),
+          confirmLabel: t("confirmDeleteItem", { item }),
+        };
+      }}
+      save={lots.save}
+      remove={lots.remove}
+      submitting={lots.submitting}
+      error={lots.errorKey && errorText(lots.errorKey)}
+      renderItem={(lot, actions) => (
+        <>
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span>
+              <span className={`font-medium ${lot.kind === "buy" ? "text-success" : "text-danger"}`}>
+                {kindLabel(lot)}
+              </span>
+              <span className="text-muted"> · {formatIsoDate(lot.tradedAt)}</span>
+            </span>
+            <span className="text-right tabular-nums text-foreground">
+              {formatQuantity(lot.quantity)} × {formatCurrency(lot.price, currency)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 text-xs text-muted">
+            <span className="min-w-0 truncate">
+              {[lot.fees > 0 ? `${t("feesShort")}: ${formatCurrency(lot.fees, currency)}` : null, lot.note]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {actions}
+          </div>
+        </>
       )}
-
-      {/* The `key` forces a remount when switching the edited lot (or going back to create). */}
-      <PositionLotForm
-        key={rows.editing?.id ?? "add"}
-        editing={rows.editing}
-        currency={currency}
-        submitting={lots.submitting}
-        onSubmit={(payload) => void rows.submit(payload)}
-        onCancelEdit={rows.cancelEdit}
-      />
-    </div>
+      renderForm={(form) => (
+        <PositionLotForm
+          editing={form.editing}
+          currency={currency}
+          submitting={lots.submitting}
+          onSubmit={form.onSubmit}
+          onCancelEdit={form.onCancelEdit}
+        />
+      )}
+    />
   );
 }
