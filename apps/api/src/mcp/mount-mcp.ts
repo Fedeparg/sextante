@@ -14,6 +14,7 @@ import {
   MCP_IP_RATE_LIMIT_MAX,
   MCP_TOKEN_RATE_LIMIT_MAX,
 } from './mcp-rate-limit.js';
+import { sendJsonRpcError } from './json-rpc-error.js';
 import { McpService } from './mcp.service.js';
 
 /**
@@ -86,13 +87,8 @@ export function mountMcp(app: NestExpressApplication): void {
   // Stateless server: there is no server→client SSE stream nor session to close. After
   // initialize, clients open a GET for the stream; we answer 405 (not 404) so they know the
   // endpoint exists and stay in POST-only mode instead of assuming there is no MCP.
-  const methodNotAllowed = (_req: Request, res: Response): void => {
-    res.status(405).json({
-      jsonrpc: '2.0',
-      error: { code: -32000, message: 'Method not allowed. The MCP server is stateless (POST only).' },
-      id: null,
-    });
-  };
+  const methodNotAllowed = (_req: Request, res: Response): void =>
+    sendJsonRpcError(res, 405, 'Method not allowed. The MCP server is stateless (POST only).');
   server_.get('/api/mcp', methodNotAllowed);
   server_.delete('/api/mcp', methodNotAllowed);
 

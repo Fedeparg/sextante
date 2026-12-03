@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { ipKeyGenerator, rateLimit, type RateLimitRequestHandler } from 'express-rate-limit';
 import { sha256Hex } from '../common/crypto.js';
+import { sendJsonRpcError } from './json-rpc-error.js';
 
 export const MCP_RATE_LIMIT_WINDOW_MS = 60_000;
 /** 120/min per token is generous for a normal LLM client and bounds the cost of an abusive one (each request does a token SELECT + an audit INSERT). */
@@ -29,16 +30,9 @@ export function mcpTokenRateLimitKey(req: Request): string {
   return token ? `token:${sha256Hex(token)}` : mcpIpRateLimitKey(req);
 }
 
-/** 429 response in JSON-RPC, like the 405 in `mount-mcp.ts`: the MCP client would not parse the default HTML. */
+/** 429 response in JSON-RPC, like the 405 in `mount-mcp.ts`. */
 function rateLimitExceeded(_req: Request, res: Response): void {
-  res.status(429).json({
-    jsonrpc: '2.0',
-    error: {
-      code: -32000,
-      message: 'Rate limit exceeded. Too many MCP requests; try again in a minute.',
-    },
-    id: null,
-  });
+  sendJsonRpcError(res, 429, 'Rate limit exceeded. Too many MCP requests; try again in a minute.');
 }
 
 function createLimiter(limit: number, keyGenerator: (req: Request) => string): RateLimitRequestHandler {
