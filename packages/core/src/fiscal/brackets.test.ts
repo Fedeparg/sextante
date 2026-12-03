@@ -6,15 +6,14 @@ import {
   IRPF_SAVINGS_SCALE,
   IRPF_DEFAULT_REGIONAL_SCALE,
   IRPF_STATE_SCALE,
-  IRPF_GENERAL_SCALE,
   GIFT_TAX_STATE_SCALE,
   WEALTH_TAX_STATE_SCALE,
   applyProgressiveBrackets,
-  effectiveRate,
   marginalRate,
   type Bracket,
 } from "./brackets.js";
 import { itemAt } from "../arrays.js";
+import { SUMMED_GENERAL_SCALE } from "../test-support/irpf-summed-scale.js";
 
 const SIMPLE: Bracket[] = [
   { upTo: 100, rate: 10 },
@@ -48,23 +47,13 @@ describe("applyProgressiveBrackets", () => {
 describe("marginalRate", () => {
   it("returns the rate of the bracket the base falls in", () => {
     expect(marginalRate(150, SIMPLE)).toBe(20);
-    expect(marginalRate(5000, IRPF_GENERAL_SCALE)).toBe(19);
-    expect(marginalRate(40000, IRPF_GENERAL_SCALE)).toBe(37);
-  });
-});
-
-describe("effectiveRate", () => {
-  it("base 0 → 0", () => {
-    expect(effectiveRate(0, SIMPLE)).toBe(0);
-  });
-
-  it("is always less than or equal to the marginal rate", () => {
-    expect(effectiveRate(250, SIMPLE)).toBeLessThan(marginalRate(250, SIMPLE));
+    expect(marginalRate(5000, SUMMED_GENERAL_SCALE)).toBe(19);
+    expect(marginalRate(40000, SUMMED_GENERAL_SCALE)).toBe(37);
   });
 });
 
 describe.each([
-  ["IRPF_GENERAL_SCALE", IRPF_GENERAL_SCALE],
+  ["SUMMED_GENERAL_SCALE", SUMMED_GENERAL_SCALE],
   ["IRPF_STATE_SCALE", IRPF_STATE_SCALE],
   ["IRPF_DEFAULT_REGIONAL_SCALE", IRPF_DEFAULT_REGIONAL_SCALE],
   ["IRPF_SAVINGS_SCALE", IRPF_SAVINGS_SCALE],

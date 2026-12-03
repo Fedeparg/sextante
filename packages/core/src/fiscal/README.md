@@ -25,8 +25,8 @@ single source of truth for tax rates.
   €300,000 to 24.50%. Mixing them up overstates income above €300,000 (49% instead of the
   actual 47%). Since 2011 there is no real fallback: it only applies to Ceuta and Melilla
   (DA 32ª LIRPF) and to residents abroad, and it is the one used when no region is given.
-- **General scale** `IRPF_GENERAL_SCALE` = state + default regional scale, bracket by bracket
-  (the final 47% comes from 24.50 + 22.50).
+- **Combined general scale** (19/24/30/37/45/47): not stored; it is the state scale plus the
+  default regional scale, bracket by bracket (the final 47% comes from 24.50 + 22.50).
 - **Savings, Wealth Tax (Ley 19/1991, art. 30) and Inheritance Tax (Ley 29/1987, art. 21)**:
   state scales; the regions (CCAA) may pass their own.
 - **Employee Social Security**: 6.50% permanent contract (common contingencies 4.70 +
@@ -49,8 +49,8 @@ Employment income for the gross-to-net salary, withholding, pension-plan and sel
 calculators. It approximates the AEAT calculation with the two-scale method:
 tax(base) − tax(personal and family minimum).
 
-- **No region**: combined scale `IRPF_GENERAL_SCALE` and the state minimum (the behaviour of
-  Ceuta and Melilla).
+- **No region**: the same path as with a region, with the default regional scale and the state
+  minimum in both taxes (the behaviour of Ceuta and Melilla). It equals the combined scale.
 - **With a region**: state tax (state scale and minimum) + regional tax (the region's scale and
   its own minimum, if it has one), each floored at zero separately. The regional minimum only
   feeds the regional tax (art. 46.1.a Ley 22/2009).

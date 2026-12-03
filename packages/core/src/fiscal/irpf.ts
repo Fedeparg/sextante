@@ -1,12 +1,13 @@
 // IRPF on employment income (payslip, withholding, pension plans, self-employed): an indicative
 // approximation of the AEAT two-scale calculation. Pure core module.
-// Scope and assumptions: see ./README.md. With no region, the default regional scale applies.
+// Scope and assumptions: see ./README.md. With no region, the regional tax uses the default
+// regional scale.
 
 import { itemAt } from "../arrays.js";
 import { nonNegative } from "../inputs.js";
 import {
+  IRPF_DEFAULT_REGIONAL_SCALE,
   IRPF_STATE_SCALE,
-  IRPF_GENERAL_SCALE,
   PERSONAL_MINIMUM,
   JOINT_RETURN_REDUCTION,
   SS_EMPLOYEE_RATE,
@@ -22,6 +23,7 @@ import {
   WORK_OTHER_EXPENSES,
   applyProgressiveBrackets,
   marginalRate,
+  type Bracket,
 } from "./brackets.js";
 import {
   STATE_PERSONAL_MINIMUM,
@@ -125,35 +127,36 @@ export function regionalPersonalAndFamilyMinimum(c: PersonalCircumstances = {}):
   return minimumFromSchedule(schedule, c);
 }
 
+/** Scale of the regional tax: the region's own or, with no region, the default one (art. 65 LIRPF). */
+function regionalScaleOrDefault(region: RegionCode | undefined): readonly Bracket[] {
+  return region === undefined ? IRPF_DEFAULT_REGIONAL_SCALE : regionalScale(region);
+}
+
 /** Optional settings for `generalIncomeTax`. */
 export interface GeneralIncomeTaxOptions {
   /** Common-regime region (comunidad autónoma de régimen común). When unset: default regional scale. */
   readonly region?: RegionCode;
-  /** Regional minimum; only with a region. Defaults to the state one in `minimum`. */
+  /** Regional minimum; only with a region (ignored without one). Defaults to the state one in `minimum`. */
   readonly regionalMinimum?: number;
 }
 
 /**
  * IRPF gross tax liability (cuota íntegra) on the general taxable base (two-scale method:
- * tax(base) − tax(minimum)), never negative. With no region it uses `IRPF_GENERAL_SCALE`; with
- * a region it adds the state and regional taxes, each floored at zero separately.
+ * tax(base) − tax(minimum)): the state tax plus the regional tax, each floored at zero
+ * separately. With no region the regional tax uses the default regional scale and the state
+ * minimum, so the two add up to the combined 19/24/30/37/45/47 scale.
  */
 export function generalIncomeTax(
   taxableBase: number,
   minimum: number = PERSONAL_MINIMUM,
   options: GeneralIncomeTaxOptions = {},
 ): number {
+  const { region } = options;
   const base = nonNegative(taxableBase);
   const stateMinimum = Math.max(0, minimum);
-
-  if (options.region === undefined) {
-    const onBase = applyProgressiveBrackets(base, IRPF_GENERAL_SCALE);
-    const onMinimum = applyProgressiveBrackets(stateMinimum, IRPF_GENERAL_SCALE);
-    return Math.max(0, onBase - onMinimum);
-  }
-
-  const scale = regionalScale(options.region);
-  const regionalMinimum = Math.max(0, options.regionalMinimum ?? stateMinimum);
+  const scale = regionalScaleOrDefault(region);
+  // A regional minimum only exists with a region; without one, both taxes use the state minimum.
+  const regionalMinimum = region === undefined ? stateMinimum : Math.max(0, options.regionalMinimum ?? stateMinimum);
 
   const stateQuota = Math.max(
     0,
@@ -169,8 +172,7 @@ export function generalIncomeTax(
 
 /** General IRPF marginal rate (%), state + regional (default regional scale with no region). */
 export function generalMarginalRate(taxableBase: number, region?: RegionCode): number {
-  if (region === undefined) return marginalRate(taxableBase, IRPF_GENERAL_SCALE);
-  return marginalRate(taxableBase, IRPF_STATE_SCALE) + marginalRate(taxableBase, regionalScale(region));
+  return marginalRate(taxableBase, IRPF_STATE_SCALE) + marginalRate(taxableBase, regionalScaleOrDefault(region));
 }
 
 export interface NetSalaryInput extends PersonalCircumstances {
