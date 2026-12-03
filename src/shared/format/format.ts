@@ -67,7 +67,9 @@ export interface Formatters {
 function build(locale: Locale): Formatters {
   const l = INTL_LOCALE[locale];
 
-  // `signDisplay: "negative"`: without it, -0.4 € rounded to 0 comes out as "-0 €".
+  // `signDisplay: "negative"` on every unsigned formatter: without it, a value that rounds to zero
+  // keeps its minus sign (-0.4 € → "-0 €", -0.004 → "-0,00 €", -0.004 % → "-0 %"), which reads as
+  // a loss that does not exist. Real negatives keep their "-".
   const eur = new Intl.NumberFormat(l, {
     style: "currency",
     currency: "EUR",
@@ -79,30 +81,35 @@ function build(locale: Locale): Formatters {
     currency: "EUR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+    signDisplay: "negative",
   });
-  const num = new Intl.NumberFormat(l, { maximumFractionDigits: 0 });
+  const num = new Intl.NumberFormat(l, { maximumFractionDigits: 0, signDisplay: "negative" });
   // Quantities: up to 6 decimals (the DB stores `numeric(18,6)`), without forcing decimals so an
   // integer shows cleanly. Rounding to an integer would misreport 1368.8 → "1.369" and hide
   // 0.5 BTC as "1".
   const quantity = new Intl.NumberFormat(l, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 6,
+    signDisplay: "negative",
   });
   const multiplier = new Intl.NumberFormat(l, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
+    signDisplay: "negative",
   });
-  const compact = new Intl.NumberFormat(l, { notation: "compact", maximumFractionDigits: 1 });
+  const compact = new Intl.NumberFormat(l, { notation: "compact", maximumFractionDigits: 1, signDisplay: "negative" });
   const pct = new Intl.NumberFormat(l, {
     style: "percent",
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
+    signDisplay: "negative",
   });
   // Variant with ALWAYS two decimals, for columns of aligned figures (see `formatPercent`).
   const pctFixed2 = new Intl.NumberFormat(l, {
     style: "percent",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+    signDisplay: "negative",
   });
   // `exceptZero`: "+" for positives, "-" for negatives and nothing for an already rounded zero.
   const signedPct = new Intl.NumberFormat(l, {
@@ -126,7 +133,11 @@ function build(locale: Locale): Formatters {
   const currencySymbols = new Map<string, string>();
   // For a currency `Intl` does not know (an invalid ISO code in imported data): the amount with
   // two decimals followed by the code, instead of a `RangeError` mid-render.
-  const plainAmount = new Intl.NumberFormat(l, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const plainAmount = new Intl.NumberFormat(l, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    signDisplay: "negative",
+  });
   const signedPlainAmount = new Intl.NumberFormat(l, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -147,7 +158,7 @@ function build(locale: Locale): Formatters {
     let fmt = currencyFormatters.get(currency);
     if (!fmt) {
       // `Intl` picks the decimals per currency (EUR/USD → 2, JPY → 0): forcing 2 would break the yen.
-      const created = currencyFormat({ style: "currency", currency });
+      const created = currencyFormat({ style: "currency", currency, signDisplay: "negative" });
       if (!created) return `${plainAmount.format(n)} ${currency}`;
       fmt = created;
       currencyFormatters.set(currency, fmt);
@@ -174,7 +185,13 @@ function build(locale: Locale): Formatters {
     if (!Number.isFinite(n)) return NON_FINITE;
     let fmt = compactCurrencyFormatters.get(currency);
     if (!fmt) {
-      const created = currencyFormat({ style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
+      const created = currencyFormat({
+        style: "currency",
+        currency,
+        notation: "compact",
+        maximumFractionDigits: 1,
+        signDisplay: "negative",
+      });
       if (!created) return `${compact.format(n)} ${currency}`;
       fmt = created;
       compactCurrencyFormatters.set(currency, fmt);
