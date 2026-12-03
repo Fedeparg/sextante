@@ -111,6 +111,56 @@ describe.each([
 });
 
 /**
+ * Independent oracle for the wealth and gift tax scales: the cumulative "cuota íntegra" column
+ * published with each scale in the law (BOE). The scale objects above are only checked against
+ * themselves; these figures are typed from the official tables, not computed by the code. The
+ * official column is rounded to cents, so the comparison allows one cent.
+ */
+describe("state scales match the official cumulative tax column", () => {
+  const withinOneCent = (base: number, scale: readonly Bracket[], official: number): void => {
+    expect(Math.abs(applyProgressiveBrackets(base, scale) - official), `base ${base}`).toBeLessThanOrEqual(0.01);
+  };
+
+  // Ley 19/1991, art. 30.1 (Impuesto sobre el Patrimonio), top rate 3.5% since Ley 11/2021.
+  it.each([
+    [167129.45, 334.26],
+    [334252.88, 835.63],
+    [668499.75, 2506.86],
+    [1336999.51, 8523.36],
+    [2673999.01, 25904.35],
+    [5347998.03, 71362.33],
+    [10695996.06, 183670.29],
+    // Above the last limit: 183,670.29 + 1,000,000 x 3.5% = 218,670.29.
+    [11695996.06, 218670.29],
+  ])("wealth tax on a base of %d is %d", (base, official) => {
+    withinOneCent(base, WEALTH_TAX_STATE_SCALE, official);
+  });
+
+  // Ley 29/1987, art. 21.2 (Impuesto sobre Sucesiones y Donaciones).
+  it.each([
+    [7993.46, 611.5],
+    [15980.91, 1290.43],
+    [23968.36, 2037.26],
+    [31955.81, 2851.98],
+    [39943.26, 3734.59],
+    [47930.72, 4685.1],
+    [55918.17, 5703.5],
+    [63905.62, 6789.79],
+    [71893.07, 7943.98],
+    [79880.52, 9166.06],
+    [119757.67, 15606.22],
+    [159634.83, 23063.25],
+    [239389.13, 40011.04],
+    [398777.54, 80655.08],
+    [797555.08, 199291.4],
+    // Above the last limit: 199,291.40 + 202,444.92 x 34% = 268,122.67.
+    [1000000, 268122.67],
+  ])("gift tax on a base of %d is %d", (base, official) => {
+    withinOneCent(base, GIFT_TAX_STATE_SCALE, official);
+  });
+});
+
+/**
  * The review date used to be asserted against the wall clock, which turned every unrelated PR red
  * on the day it passed. Now the test only checks what is date-free (the review date is a real day
  * of the year after `FISCAL_YEAR`, so bumping one without the other fails), and an overdue review

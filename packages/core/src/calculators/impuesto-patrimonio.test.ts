@@ -30,17 +30,20 @@ describe("computeWealthTax", () => {
     expect(r.taxableBase).toBe(0);
   });
 
-  it("computes a progressive tax on the excess", () => {
+  it("computes a progressive tax on the excess, from the official scale", () => {
     const r = computeWealthTax({ totalWealth: 1700000, primaryResidenceValue: 0 });
-    // base = 1,000,000 → 167,129.45×0.2% + (1,000,000−167,129.45)×0.3%
+    // base 1,000,000 -> official cuota 2,506.86 up to 668,499.75 (Ley 19/1991, art. 30)
+    // + (1,000,000 - 668,499.75) x 0.9% = 2,983.50 -> 5,490.36
     expect(r.taxableBase).toBe(1000000);
-    expect(r.tax).toBeGreaterThan(0);
+    expect(r.tax).toBeCloseTo(5490.36, 1);
   });
 
-  it("the regional rebate reduces the tax", () => {
-    const base = computeWealthTax({ totalWealth: 2000000, primaryResidenceValue: 0 });
+  it("the regional rebate takes its percentage off the tax", () => {
+    // base 1,300,000 -> 2,506.86 + 631,500.25 x 0.9% = 8,190.37; a 50% rebate leaves 4,095.18.
+    const half = computeWealthTax({ totalWealth: 2000000, primaryResidenceValue: 0, regionalRebate: 50 });
     const fullRebate = computeWealthTax({ totalWealth: 2000000, primaryResidenceValue: 0, regionalRebate: 100 });
+    expect(half.grossTax).toBeCloseTo(8190.37, 1);
+    expect(half.tax).toBeCloseTo(4095.18, 1);
     expect(fullRebate.tax).toBe(0);
-    expect(base.tax).toBeGreaterThan(0);
   });
 });
