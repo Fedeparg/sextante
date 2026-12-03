@@ -5,7 +5,7 @@ import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/m
 import type { ShapeOutput, ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 
-import { DomainError, domainErrorToHttp } from '../../common/domain-error.js';
+import { translate } from '../../common/error-translation.filter.js';
 import { SCOPE_PORTFOLIO_READ, SCOPE_PORTFOLIO_WRITE } from '../../oauth/oauth.constants.js';
 import type { McpAuditService } from '../mcp-audit.service.js';
 import { errorResult } from '../mcp-results.js';
@@ -132,8 +132,8 @@ export class ToolRunner {
   /**
    * Turns an error into a message for the MCP host, which passes it on to the LLM and the user.
    * Only the text of errors MEANT for the user is forwarded: tool input errors, Nest
-   * `HttpException`s (detail in `response`: a string or an object with `message`/`code`) and domain
-   * errors (`DomainError`), with the same translation as REST.
+   * `HttpException`s (detail in `response`: a string or an object with `message`/`code`), and domain
+   * and Postgres errors (unique, FK, range, concurrency) with the same translation as REST.
    * Any other error (a Drizzle query with its SQL and parameters, a network failure, a bug) is
    * logged here with a reference, and only that reference reaches the host.
    */
@@ -144,8 +144,8 @@ export class ToolRunner {
     if (error instanceof ToolUserError) {
       return error.message;
     }
-    const http = error instanceof DomainError ? domainErrorToHttp(error) : error;
-    if (http instanceof HttpException) {
+    const http = error instanceof HttpException ? error : translate(error);
+    if (http) {
       const message = httpExceptionMessage(http);
       if (message) return message;
     }
