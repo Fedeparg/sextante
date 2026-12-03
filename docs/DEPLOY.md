@@ -111,6 +111,12 @@ ephemeral `.env` with mode 600 and deletes it at the end.
 `APP_URL`, `NEXT_PUBLIC_SITE_URL`, `EMAIL_FROM`, `WEB_PORT`, `COOKIE_SECURE=true`,
 `EMAIL_TRANSPORT=resend`, `RCLONE_REMOTE`.
 
+> `APP_URL` must be the exact public origin users browse from. The API rejects
+> state-changing requests (sign-in included) that a browser sends from any other origin.
+> Over HTTPS browsers send `Sec-Fetch-Site`, so this only bites on plain http: reaching
+> the stack directly by LAN IP or a Tailscale name over http gets a 403 on every
+> change unless `APP_URL` is that origin.
+
 **Variables** (not secret; **Settings → Secrets and variables → Actions → Variables**):
 `NEXT_PUBLIC_DONATIONS_ENABLED=1` turns on the donation button (baked into the
 `web` build; leave it empty to hide it). It must go together with the
