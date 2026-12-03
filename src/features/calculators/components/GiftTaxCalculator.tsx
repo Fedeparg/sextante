@@ -5,26 +5,25 @@ import { useTranslations } from "next-intl";
 import { KINSHIP_GROUPS, computeGiftTax, type KinshipGroup } from "@sextante/core/calculators/impuesto-donaciones";
 import { FISCAL_YEAR_LABEL } from "@sextante/core/fiscal/brackets";
 import { useFormat } from "@/shared/format/use-format";
-import NumberField from "@/shared/ui/NumberField";
 import SelectField from "@/shared/ui/SelectField";
 import Stat from "@/shared/ui/Stat";
 import Notice from "@/shared/ui/Notice";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField, useOptionField } from "./CalculatorState";
+import { useBoundNumberField, useBoundOptionField } from "./CalculatorState";
+import NumField from "./NumField";
+import { useInputs } from "./use-inputs";
 
 export default function GiftTaxCalculator() {
   const t = useTranslations("calc.impuesto-donaciones");
   const { formatEUR, formatMultiplier, formatPercent } = useFormat();
-  const [amount, setAmount] = useNumberField("amount", 100000);
-  const [reduction, setReduction] = useNumberField("reduction", 0);
-  const [kinship, setKinship] = useOptionField<KinshipGroup>("kinship", "grupoI_II", KINSHIP_GROUPS);
-  const [preexistingWealth, setPreexistingWealth] = useNumberField("preexistingWealth", 0);
-  const [regionalRebate, setRegionalRebate] = useNumberField("regionalRebate", 0);
+  const amount = useBoundNumberField("amount", 100000);
+  const reduction = useBoundNumberField("reduction", 0);
+  const kinship = useBoundOptionField<KinshipGroup>("kinship", "grupoI_II", KINSHIP_GROUPS);
+  const preexistingWealth = useBoundNumberField("preexistingWealth", 0);
+  const regionalRebate = useBoundNumberField("regionalRebate", 0);
 
-  const result = useMemo(
-    () => computeGiftTax({ amount, reduction, kinship, preexistingWealth, regionalRebate }),
-    [amount, reduction, kinship, preexistingWealth, regionalRebate],
-  );
+  const inputs = useInputs({ amount, reduction, kinship, preexistingWealth, regionalRebate });
+  const result = useMemo(() => computeGiftTax(inputs), [inputs]);
 
   return (
     <CalculatorLayout
@@ -32,18 +31,12 @@ export default function GiftTaxCalculator() {
       notice={<Notice>{t("note", { year: FISCAL_YEAR_LABEL })}</Notice>}
       inputs={
         <>
-          <NumberField label={t("amount")} value={amount} onChange={setAmount} step={5000} help={t("help.amount")} />
-          <NumberField
-            label={t("reduction")}
-            value={reduction}
-            onChange={setReduction}
-            step={1000}
-            help={t("help.reduction")}
-          />
+          <NumField field={amount} step={5000} />
+          <NumField field={reduction} step={1000} />
           <SelectField
             label={t("kinship")}
-            value={kinship}
-            onChange={setKinship}
+            value={kinship.value}
+            onChange={kinship.set}
             options={[
               { value: "grupoI_II", label: t("kinshipI_II") },
               { value: "grupoIII", label: t("kinshipIII") },
@@ -51,23 +44,8 @@ export default function GiftTaxCalculator() {
             ]}
             help={t("help.kinship")}
           />
-          <NumberField
-            label={t("preexistingWealth")}
-            value={preexistingWealth}
-            onChange={setPreexistingWealth}
-            min={0}
-            step={10000}
-            help={t("help.preexistingWealth")}
-          />
-          <NumberField
-            label={t("regionalRebate")}
-            value={regionalRebate}
-            onChange={setRegionalRebate}
-            min={0}
-            max={100}
-            step={5}
-            help={t("help.regionalRebate")}
-          />
+          <NumField field={preexistingWealth} min={0} step={10000} />
+          <NumField field={regionalRebate} min={0} max={100} step={5} />
         </>
       }
       results={

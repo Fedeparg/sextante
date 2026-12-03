@@ -7,30 +7,23 @@ import { FISCAL_YEAR_LABEL } from "@sextante/core/fiscal/brackets";
 import { SELECTABLE_REGIONS, toSupportedRegion, type RegionSelection } from "@sextante/core/fiscal/regions";
 import { useFormat } from "@/shared/format/use-format";
 import RegionSelectField from "./RegionSelectField";
-import NumberField from "@/shared/ui/NumberField";
 import Stat from "@/shared/ui/Stat";
 import Notice from "@/shared/ui/Notice";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField, useOptionField } from "./CalculatorState";
+import { useBoundNumberField, useBoundOptionField } from "./CalculatorState";
+import NumField from "./NumField";
+import { useInputs } from "./use-inputs";
 
 export default function PensionReliefCalculator() {
   const t = useTranslations("calc.desgravacion-plan-pensiones");
   const { formatEUR, formatPercent } = useFormat();
-  const [grossAnnual, setGrossAnnual] = useNumberField("grossAnnual", 40000);
-  const [contribution, setContribution] = useNumberField("contribution", 1500);
-  const [employerContribution, setEmployerContribution] = useNumberField("employerContribution", 0);
-  const [region, setRegion] = useOptionField<RegionSelection>("region", "", SELECTABLE_REGIONS);
+  const grossAnnual = useBoundNumberField("grossAnnual", 40000);
+  const contribution = useBoundNumberField("contribution", 1500);
+  const employerContribution = useBoundNumberField("employerContribution", 0);
+  const region = useBoundOptionField<RegionSelection>("region", "", SELECTABLE_REGIONS);
 
-  const result = useMemo(
-    () =>
-      computePensionRelief({
-        grossAnnual,
-        contribution,
-        employerContribution,
-        region: toSupportedRegion(region),
-      }),
-    [grossAnnual, contribution, employerContribution, region],
-  );
+  const inputs = useInputs({ grossAnnual, contribution, employerContribution, region });
+  const result = useMemo(() => computePensionRelief({ ...inputs, region: toSupportedRegion(inputs.region) }), [inputs]);
 
   return (
     <CalculatorLayout
@@ -38,29 +31,10 @@ export default function PensionReliefCalculator() {
       notice={<Notice>{t("note", { year: FISCAL_YEAR_LABEL })}</Notice>}
       inputs={
         <>
-          <NumberField
-            label={t("grossAnnual")}
-            value={grossAnnual}
-            onChange={setGrossAnnual}
-            step={1000}
-            help={t("help.grossAnnual")}
-          />
-          <NumberField
-            label={t("contribution")}
-            value={contribution}
-            onChange={setContribution}
-            step={100}
-            help={t("help.contribution")}
-          />
-          <NumberField
-            label={t("employerContribution")}
-            value={employerContribution}
-            onChange={setEmployerContribution}
-            min={0}
-            step={500}
-            help={t("help.employerContribution")}
-          />
-          <RegionSelectField value={region} onChange={setRegion} />
+          <NumField field={grossAnnual} step={1000} />
+          <NumField field={contribution} step={100} />
+          <NumField field={employerContribution} min={0} step={500} />
+          <RegionSelectField value={region.value} onChange={region.set} />
         </>
       }
       results={

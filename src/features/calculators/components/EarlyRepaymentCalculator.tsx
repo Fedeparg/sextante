@@ -4,24 +4,23 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { computeEarlyRepayment } from "@sextante/core/calculators/amortizacion-anticipada";
 import { useFormat } from "@/shared/format/use-format";
-import NumberField from "@/shared/ui/NumberField";
 import Stat from "@/shared/ui/Stat";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField } from "./CalculatorState";
+import { useBoundNumberField } from "./CalculatorState";
+import NumField from "./NumField";
+import { useInputs } from "./use-inputs";
 
 export default function EarlyRepaymentCalculator() {
   const t = useTranslations("calc.amortizacion-anticipada");
   const { formatEUR, formatEURCents, formatNumber } = useFormat();
-  const [pendingPrincipal, setPendingPrincipal] = useNumberField("pendingPrincipal", 150000);
-  const [annualRate, setAnnualRate] = useNumberField("annualRate", 3);
-  const [remainingYears, setRemainingYears] = useNumberField("remainingYears", 25);
-  const [extraPayment, setExtraPayment] = useNumberField("extraPayment", 15000);
-  const [compensationRate, setCompensationRate] = useNumberField("compensationRate", 0);
+  const pendingPrincipal = useBoundNumberField("pendingPrincipal", 150000);
+  const annualRate = useBoundNumberField("annualRate", 3);
+  const remainingYears = useBoundNumberField("remainingYears", 25);
+  const extraPayment = useBoundNumberField("extraPayment", 15000);
+  const compensationRate = useBoundNumberField("compensationRate", 0);
 
-  const result = useMemo(
-    () => computeEarlyRepayment({ pendingPrincipal, annualRate, remainingYears, extraPayment, compensationRate }),
-    [pendingPrincipal, annualRate, remainingYears, extraPayment, compensationRate],
-  );
+  const inputs = useInputs({ pendingPrincipal, annualRate, remainingYears, extraPayment, compensationRate });
+  const result = useMemo(() => computeEarlyRepayment(inputs), [inputs]);
 
   const hasFee = result.prepaymentFee > 0;
 
@@ -30,45 +29,11 @@ export default function EarlyRepaymentCalculator() {
       layout="sidebar"
       inputs={
         <>
-          <NumberField
-            label={t("pendingPrincipal")}
-            value={pendingPrincipal}
-            onChange={setPendingPrincipal}
-            step={5000}
-            help={t("help.pendingPrincipal")}
-          />
-          <NumberField
-            label={t("annualRate")}
-            value={annualRate}
-            onChange={setAnnualRate}
-            step={0.1}
-            max={100}
-            help={t("help.annualRate")}
-          />
-          <NumberField
-            label={t("remainingYears")}
-            value={remainingYears}
-            onChange={setRemainingYears}
-            step={1}
-            min={1}
-            max={40}
-            help={t("help.remainingYears")}
-          />
-          <NumberField
-            label={t("extraPayment")}
-            value={extraPayment}
-            onChange={setExtraPayment}
-            step={1000}
-            help={t("help.extraPayment")}
-          />
-          <NumberField
-            label={t("compensationRate")}
-            value={compensationRate}
-            onChange={setCompensationRate}
-            step={0.1}
-            max={100}
-            help={t("help.compensationRate")}
-          />
+          <NumField field={pendingPrincipal} step={5000} />
+          <NumField field={annualRate} step={0.1} max={100} />
+          <NumField field={remainingYears} step={1} min={1} max={40} />
+          <NumField field={extraPayment} step={1000} />
+          <NumField field={compensationRate} step={0.1} max={100} />
         </>
       }
       results={

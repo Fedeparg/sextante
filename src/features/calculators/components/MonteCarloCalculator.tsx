@@ -18,7 +18,9 @@ import SelectField from "@/shared/ui/SelectField";
 import Stat from "@/shared/ui/Stat";
 import TimeSeriesChart from "@/shared/charts/TimeSeriesChart";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField, useOptionField } from "./CalculatorState";
+import { useBoundNumberField, useBoundOptionField } from "./CalculatorState";
+import NumField from "./NumField";
+import { useInputs } from "./use-inputs";
 
 const MODELS = ["lognormal", "historical"] as const;
 type ModelKind = (typeof MODELS)[number];
@@ -33,15 +35,15 @@ export default function MonteCarloCalculator() {
   const { formatCurrency, formatPercent } = useFormat();
 
   // Same keys as the FIRE calculator wherever the value means the same.
-  const [annualExpenses, setAnnualExpenses] = useNumberField("annualExpenses", 24000);
-  const [currentSavings, setCurrentSavings] = useNumberField("currentSavings", 20000);
-  const [monthlySavings, setMonthlySavings] = useNumberField("savings", 800);
-  const [annualReturn, setAnnualReturn] = useNumberField("annualReturn", 5);
-  const [volatility, setVolatility] = useNumberField("volatility", 15);
-  const [withdrawalRate, setWithdrawalRate] = useNumberField("withdrawalRate", 4);
-  const [retirementYears, setRetirementYears] = useNumberField("retirementYears", 40);
-  const [model, setModel] = useOptionField<ModelKind>("model", "lognormal", MODELS);
-  const [stockShare, setStockShare] = useNumberField("stockShare", 60);
+  const annualExpenses = useBoundNumberField("annualExpenses", 24000);
+  const currentSavings = useBoundNumberField("currentSavings", 20000);
+  const monthlySavings = useBoundNumberField("savings", 800);
+  const annualReturn = useBoundNumberField("annualReturn", 5);
+  const volatility = useBoundNumberField("volatility", 15);
+  const withdrawalRate = useBoundNumberField("withdrawalRate", 4);
+  const retirementYears = useBoundNumberField("retirementYears", 40);
+  const model = useBoundOptionField<ModelKind>("model", "lognormal", MODELS);
+  const stockShare = useBoundNumberField("stockShare", 60);
 
   // 5,000 paths × ~120 years take about 60 ms on a laptop (more on a modest phone), and it
   // recomputes on every keystroke. `useDeferredValue` tells React the simulation may lag
@@ -49,31 +51,26 @@ export default function MonteCarloCalculator() {
   // discarding intermediate computations while typing continues. A single object is deferred
   // so all values change together. The seed is fixed, so the result is identical on server
   // and client.
-  const latestInputs = useMemo(
-    () => ({
-      annualExpenses,
-      currentSavings,
-      monthlySavings,
-      annualReturn,
-      volatility,
-      withdrawalRate,
-      retirementYears,
+  const fields = useInputs({
+    annualExpenses,
+    currentSavings,
+    monthlySavings,
+    annualReturn,
+    volatility,
+    withdrawalRate,
+    retirementYears,
+    model,
+    stockShare,
+  });
+  const latestInputs = useMemo(() => {
+    const { model, stockShare, ...rest } = fields;
+    return {
+      ...rest,
       returnModel: (model === "historical"
         ? { kind: "historical", stockShare }
         : { kind: "lognormal" }) satisfies ReturnModel,
-    }),
-    [
-      annualExpenses,
-      currentSavings,
-      monthlySavings,
-      annualReturn,
-      volatility,
-      withdrawalRate,
-      retirementYears,
-      model,
-      stockShare,
-    ],
-  );
+    };
+  }, [fields]);
   const inputs = useDeferredValue(latestInputs);
   // While the deferred value lags behind the latest keystroke, what is shown belongs to the
   // previous input: it is flagged and dimmed so nobody reads a stale result as the new one.
@@ -96,87 +93,34 @@ export default function MonteCarloCalculator() {
       notice={<Notice>{t("note")}</Notice>}
       inputs={
         <>
-          <NumberField
-            label={t("annualExpenses")}
-            value={annualExpenses}
-            onChange={setAnnualExpenses}
-            min={0}
-            step={1000}
-            help={t("help.annualExpenses")}
-          />
-          <NumberField
-            label={t("currentSavings")}
-            value={currentSavings}
-            onChange={setCurrentSavings}
-            min={0}
-            step={1000}
-            help={t("help.currentSavings")}
-          />
+          <NumField field={annualExpenses} min={0} step={1000} />
+          <NumField field={currentSavings} min={0} step={1000} />
           <NumberField
             label={t("monthlySavings")}
-            value={monthlySavings}
-            onChange={setMonthlySavings}
+            value={monthlySavings.value}
+            onChange={monthlySavings.set}
             min={0}
             step={50}
             help={t("help.monthlySavings")}
           />
           <SelectField
             label={t("model")}
-            value={model}
-            onChange={setModel}
+            value={model.value}
+            onChange={model.set}
             options={MODELS.map((m) => ({ value: m, label: t(`models.${m}`) }))}
             help={t("help.model", { from: FIRST_YEAR, to: LAST_YEAR })}
           />
           {/* Each model shows only its own parameters; the other's are kept in the URL. */}
-          {model === "historical" ? (
-            <NumberField
-              label={t("stockShare")}
-              value={stockShare}
-              onChange={setStockShare}
-              step={5}
-              min={0}
-              max={100}
-              help={t("help.stockShare")}
-            />
+          {fields.model === "historical" ? (
+            <NumField field={stockShare} step={5} min={0} max={100} />
           ) : (
             <>
-              <NumberField
-                label={t("annualReturn")}
-                value={annualReturn}
-                onChange={setAnnualReturn}
-                step={0.5}
-                max={100}
-                help={t("help.annualReturn")}
-              />
-              <NumberField
-                label={t("volatility")}
-                value={volatility}
-                onChange={setVolatility}
-                step={1}
-                min={0}
-                max={MAX_VOLATILITY}
-                help={t("help.volatility")}
-              />
+              <NumField field={annualReturn} step={0.5} max={100} />
+              <NumField field={volatility} step={1} min={0} max={MAX_VOLATILITY} />
             </>
           )}
-          <NumberField
-            label={t("withdrawalRate")}
-            value={withdrawalRate}
-            onChange={setWithdrawalRate}
-            step={0.1}
-            min={1}
-            max={100}
-            help={t("help.withdrawalRate")}
-          />
-          <NumberField
-            label={t("retirementYears")}
-            value={retirementYears}
-            onChange={setRetirementYears}
-            step={1}
-            min={0}
-            max={MAX_RETIREMENT_YEARS}
-            help={t("help.retirementYears")}
-          />
+          <NumField field={withdrawalRate} step={0.1} min={1} max={100} />
+          <NumField field={retirementYears} step={1} min={0} max={MAX_RETIREMENT_YEARS} />
         </>
       }
       results={
@@ -235,7 +179,7 @@ export default function MonteCarloCalculator() {
                 {sensitivity.map((row) => (
                   <tr
                     key={row.rate}
-                    className={`border-b border-border last:border-0 ${row.rate === withdrawalRate ? "bg-surface-2" : ""}`}
+                    className={`border-b border-border last:border-0 ${row.rate === fields.withdrawalRate ? "bg-surface-2" : ""}`}
                   >
                     <th scope="row" className="px-3 py-2 font-normal text-foreground">
                       {formatPercent(row.rate)}
@@ -252,7 +196,7 @@ export default function MonteCarloCalculator() {
             </table>
           </div>
 
-          {model === "historical" && (
+          {fields.model === "historical" && (
             <p className="text-xs text-muted">{t("historicalSource", { from: FIRST_YEAR, to: LAST_YEAR })}</p>
           )}
         </div>

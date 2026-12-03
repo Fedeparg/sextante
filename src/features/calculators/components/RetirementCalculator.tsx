@@ -4,51 +4,40 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { computeRetirement } from "@sextante/core/calculators/ahorro-jubilacion";
 import { useFormat } from "@/shared/format/use-format";
-import NumberField from "@/shared/ui/NumberField";
 import Stat from "@/shared/ui/Stat";
 import Notice from "@/shared/ui/Notice";
 import TimeSeriesChart from "@/shared/charts/TimeSeriesChart";
 import BreakdownDonut from "@/shared/charts/BreakdownDonut";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField } from "./CalculatorState";
+import { useBoundNumberField } from "./CalculatorState";
+import NumField from "./NumField";
+import { useInputs } from "./use-inputs";
 import StatGrid from "@/shared/ui/StatGrid";
 
 export default function RetirementCalculator() {
   const t = useTranslations("calc.ahorro-jubilacion");
   const { formatEUR, formatEURCents, formatNumber } = useFormat();
 
-  const [currentAge, setCurrentAge] = useNumberField("currentAge", 30);
-  const [retirementAge, setRetirementAge] = useNumberField("retirementAge", 67);
-  const [currentSavings, setCurrentSavings] = useNumberField("currentSavings", 15000);
-  const [monthlySavings, setMonthlySavings] = useNumberField("monthlySavings", 300);
-  const [annualReturn, setAnnualReturn] = useNumberField("annualReturn", 6);
-  const [inflationRate, setInflationRate] = useNumberField("inflationRate", 2.5);
-  const [annualFee, setAnnualFee] = useNumberField("annualFee", 0.3);
-  const [contributionGrowth, setContributionGrowth] = useNumberField("contributionGrowth", 0);
+  const currentAge = useBoundNumberField("currentAge", 30);
+  const retirementAge = useBoundNumberField("retirementAge", 67);
+  const currentSavings = useBoundNumberField("currentSavings", 15000);
+  const monthlySavings = useBoundNumberField("monthlySavings", 300);
+  const annualReturn = useBoundNumberField("annualReturn", 6);
+  const inflationRate = useBoundNumberField("inflationRate", 2.5);
+  const annualFee = useBoundNumberField("annualFee", 0.3);
+  const contributionGrowth = useBoundNumberField("contributionGrowth", 0);
 
-  const result = useMemo(
-    () =>
-      computeRetirement({
-        currentAge,
-        retirementAge,
-        currentSavings,
-        monthlySavings,
-        annualReturn,
-        inflationRate,
-        annualFee,
-        contributionGrowth,
-      }),
-    [
-      currentAge,
-      retirementAge,
-      currentSavings,
-      monthlySavings,
-      annualReturn,
-      inflationRate,
-      annualFee,
-      contributionGrowth,
-    ],
-  );
+  const inputs = useInputs({
+    currentAge,
+    retirementAge,
+    currentSavings,
+    monthlySavings,
+    annualReturn,
+    inflationRate,
+    annualFee,
+    contributionGrowth,
+  });
+  const result = useMemo(() => computeRetirement(inputs), [inputs]);
 
   return (
     <CalculatorLayout
@@ -56,72 +45,14 @@ export default function RetirementCalculator() {
       notice={<Notice>{t("note")}</Notice>}
       inputs={
         <>
-          <NumberField
-            label={t("currentAge")}
-            value={currentAge}
-            onChange={setCurrentAge}
-            step={1}
-            max={100}
-            help={t("help.currentAge")}
-          />
-          <NumberField
-            label={t("retirementAge")}
-            value={retirementAge}
-            onChange={setRetirementAge}
-            step={1}
-            max={100}
-            help={t("help.retirementAge")}
-          />
-          <NumberField
-            label={t("currentSavings")}
-            value={currentSavings}
-            onChange={setCurrentSavings}
-            step={1000}
-            help={t("help.currentSavings")}
-          />
-          <NumberField
-            label={t("monthlySavings")}
-            value={monthlySavings}
-            onChange={setMonthlySavings}
-            step={50}
-            help={t("help.monthlySavings")}
-          />
-          <NumberField
-            label={t("annualReturn")}
-            value={annualReturn}
-            onChange={setAnnualReturn}
-            step={0.5}
-            min={-100}
-            max={100}
-            help={t("help.annualReturn")}
-          />
-          <NumberField
-            label={t("inflationRate")}
-            value={inflationRate}
-            onChange={setInflationRate}
-            step={0.1}
-            min={0}
-            max={100}
-            help={t("help.inflationRate")}
-          />
-          <NumberField
-            label={t("annualFee")}
-            value={annualFee}
-            onChange={setAnnualFee}
-            step={0.1}
-            min={0}
-            max={100}
-            help={t("help.annualFee")}
-          />
-          <NumberField
-            label={t("contributionGrowth")}
-            value={contributionGrowth}
-            onChange={setContributionGrowth}
-            step={0.5}
-            min={0}
-            max={100}
-            help={t("help.contributionGrowth")}
-          />
+          <NumField field={currentAge} step={1} max={100} />
+          <NumField field={retirementAge} step={1} max={100} />
+          <NumField field={currentSavings} step={1000} />
+          <NumField field={monthlySavings} step={50} />
+          <NumField field={annualReturn} step={0.5} min={-100} max={100} />
+          <NumField field={inflationRate} step={0.1} min={0} max={100} />
+          <NumField field={annualFee} step={0.1} min={0} max={100} />
+          <NumField field={contributionGrowth} step={0.5} min={0} max={100} />
         </>
       }
       results={
