@@ -38,6 +38,31 @@ describe('SnapshotRebuildQueue', () => {
     ]);
   });
 
+  it('a change without a position (a position created) still triggers a repeat pass', async () => {
+    const queue = new SnapshotRebuildQueue();
+    const batches: RebuildBatch[] = [];
+    const first = deferred();
+    const rebuild = async (batch: RebuildBatch): Promise<void> => {
+      batches.push(batch);
+      if (batches.length === 1) await first.promise;
+    };
+    const fail = (error: unknown): void => {
+      throw error;
+    };
+
+    const running = queue.enqueue('u1', {}, rebuild, fail);
+    await queue.enqueue('u1', {}, rebuild, fail);
+    await queue.enqueue('u1', { positionId: 'p1' }, rebuild, fail);
+    await queue.enqueue('u1', {}, rebuild, fail);
+    first.resolve();
+    await running;
+
+    expect(batches).toEqual([
+      { positionIds: [], invalidateFrom: null },
+      { positionIds: ['p1'], invalidateFrom: null },
+    ]);
+  });
+
   it('users do not wait for each other', async () => {
     const queue = new SnapshotRebuildQueue();
     const seen: string[] = [];

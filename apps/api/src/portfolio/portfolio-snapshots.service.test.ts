@@ -861,6 +861,24 @@ describe('PortfolioSnapshotsService (Postgres integration)', () => {
       expect(rows.every((r) => r.estimated)).toBe(true);
     });
 
+    it('a burst of creations is coalesced: few rebuilds and the correct final result', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const { id } = await positions.create(userId, { ticker: 'IWDA', quantity: 10, avgPrice: 100 });
+      await db
+        .update(positionLots)
+        .set({ tradedAt: daysAgo(4) })
+        .where(eq(positionLots.positionId, id));
+      for (const days of [4, 3, 2, 1]) await cachePriceOn('IWDA', daysAgo(days), '100', 'EUR');
+      const rebuild = vi.spyOn(snapshots, 'backfillUser');
+
+      await Promise.all(Array.from({ length: 10 }, () => snapshots.onPositionCreated({ userId })));
+
+      // The first pass and ONE repeat covering the remaining 9, never ten transactions at once.
+      expect(rebuild.mock.calls.length).toBeLessThanOrEqual(2);
+      const rows = await db.select().from(portfolioSnapshots).where(eq(portfolioSnapshots.userId, userId));
+      expect(rows).toHaveLength(4);
+    });
+
     it('a backfill failure does not propagate (fault-tolerant)', async () => {
       // Non-existent user: `backfillUser` does not throw (it has no positions to read), so what
       // matters is that the method itself never rejects, whether or not there is data to backfill.
