@@ -1,18 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import cookieParser from 'cookie-parser';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { firstItem, itemAt } from '@sextante/core/arrays';
 
 import type { Database } from '../db/database.module.js';
+import { createHttpApp } from '../http-app.js';
 import { mcpAuditLog, oauthTokens, positions } from '../db/schema.js';
 import { SCOPE_PORTFOLIO_READ, SCOPE_PORTFOLIO_WRITE } from '../oauth/oauth.constants.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
-import { mountMcp } from './mount-mcp.js';
 
 /**
  * `AppModule` is imported lazily: `ConfigModule.forRoot({ validate })` validates the environment when
@@ -110,14 +108,8 @@ describe('mountMcp (HTTP)', () => {
     ({ db, close: closeDb } = createTestDb());
     disableStartupBackfill();
 
-    // Same order as `main.ts`: cookieParser before `mountMcp`, and that before listening.
-    app = await NestFactory.create<NestExpressApplication>(await loadAppModule(), {
-      abortOnError: false,
-      logger: false,
-    });
-    app.use(cookieParser());
-    app.setGlobalPrefix('api');
-    mountMcp(app);
+    // The same middleware stack as `main.ts` (cookie parser, OAuth/MCP routes, same-origin check).
+    app = await createHttpApp(await loadAppModule(), { abortOnError: false, logger: false, mcp: true });
     await app.listen(0, '127.0.0.1');
     origin = await app.getUrl();
     await waitForStartupJobs(app);

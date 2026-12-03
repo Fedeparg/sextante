@@ -1,12 +1,10 @@
 import { createHash } from 'node:crypto';
 
 import { ConfigService } from '@nestjs/config';
-import { NestFactory } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { firstItem, itemAt } from '@sextante/core/arrays';
 import { SESSION_COOKIE } from '@sextante/core/contracts';
-import cookieParser from 'cookie-parser';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 
@@ -14,6 +12,7 @@ import type { Env } from '../config/env.js';
 import type { Database } from '../db/database.module.js';
 import { loginTokens, users } from '../db/schema.js';
 import { DevEmailService } from '../email/dev-email.service.js';
+import { createHttpApp } from '../http-app.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
 import { SESSION_TTL_SECONDS } from './session.constants.js';
@@ -31,15 +30,10 @@ const sha256 = (value: string): string => createHash('sha256').update(value).dig
 
 /** Boots the full app (same setup as `main.ts`, without MCP) on a free port. */
 async function bootApp(): Promise<{ app: NestExpressApplication; baseUrl: string }> {
-  const app = await NestFactory.create<NestExpressApplication>(await loadAppModule(), {
-    abortOnError: false,
-    logger: false,
-  });
+  const app = await createHttpApp(await loadAppModule(), { abortOnError: false, logger: false });
   // As in production: the first proxy is trusted, so `X-Forwarded-For` sets the client IP.
   // The tests rely on it so they do not share the `/auth/request` throttling quota.
   app.set('trust proxy', 1);
-  app.use(cookieParser());
-  app.setGlobalPrefix('api');
   await app.listen(0, '127.0.0.1');
   return { app, baseUrl: `${await app.getUrl()}/api/auth` };
 }
@@ -532,6 +526,80 @@ describe('AuthController (HTTP)', () => {
 
       expect(res.status).toBe(204);
       expect((await me(jwt)).status).toBe(401);
+    });
+  });
+
+  describe('cross-site requests (CSRF)', () => {
+    const verifyWith = (token: string, headers: Record<string, string>): Promise<Response> =>
+      fetch(`${baseUrl}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ token }),
+      });
+
+    it('rejects a form-encoded verify (what a cross-site <form> can send) and leaves the token usable', async () => {
+      const token = await requestToken('victim@example.com');
+
+      const form = await fetch(`${baseUrl}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token }).toString(),
+      });
+
+      expect(form.status).toBe(400);
+      expect(sessionSetCookie(form)).toBeUndefined();
+      expect((await postJson(`${baseUrl}/verify`, { token })).status).toBe(200);
+    });
+
+    it.each(['cross-site', 'same-site'])(
+      'rejects a verify with Sec-Fetch-Site: %s (403), without consuming the token',
+      async (site) => {
+        const token = await requestToken('victim@example.com');
+
+        const res = await verifyWith(token, { 'Sec-Fetch-Site': site, Origin: APP_URL });
+
+        expect(res.status).toBe(403);
+        expect(sessionSetCookie(res)).toBeUndefined();
+        expect((await postJson(`${baseUrl}/verify`, { token })).status).toBe(200);
+      },
+    );
+
+    it('accepts Sec-Fetch-Site: same-origin', async () => {
+      const token = await requestToken('a@example.com');
+
+      expect((await verifyWith(token, { 'Sec-Fetch-Site': 'same-origin' })).status).toBe(200);
+    });
+
+    it('without Sec-Fetch-Site, requires the Origin to be the app origin', async () => {
+      const token = await requestToken('a@example.com');
+
+      expect((await verifyWith(token, { Origin: 'https://evil.example' })).status).toBe(403);
+      expect((await verifyWith(token, { Origin: APP_URL })).status).toBe(200);
+    });
+
+    it('protects cookie-authenticated mutations: a cross-site "sign out everywhere" does nothing', async () => {
+      const jwt = cookieValue(
+        sessionSetCookie(await postJson(`${baseUrl}/verify`, { token: await requestToken('a@example.com') })) ?? '',
+      );
+
+      const res = await fetch(`${baseUrl}/sessions/revoke`, {
+        method: 'POST',
+        headers: { Cookie: `${SESSION_COOKIE}=${jwt}`, 'Sec-Fetch-Site': 'cross-site' },
+      });
+
+      expect(res.status).toBe(403);
+      const me = await fetch(`${baseUrl}/me`, { headers: { Cookie: `${SESSION_COOKIE}=${jwt}` } });
+      expect(me.status).toBe(200);
+    });
+
+    it('keeps the RFC 8058 one-click unsubscribe reachable cross-site (token-authorised, no cookie)', async () => {
+      const res = await fetch(`${baseUrl.replace(/\/auth$/, '')}/notifications/unsubscribe?token=bogus`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'cross-site' },
+        body: 'List-Unsubscribe=One-Click',
+      });
+
+      expect(res.status).toBe(204);
     });
   });
 

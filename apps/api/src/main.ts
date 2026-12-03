@@ -2,20 +2,16 @@
 // metadata through reflect-metadata when the classes are defined.
 import 'reflect-metadata';
 
-import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from '@nestjs/common';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import cookieParser from 'cookie-parser';
 
 import { AppModule } from './app.module.js';
 import type { Env } from './config/env.js';
-import { mountMcp } from './mcp/mount-mcp.js';
+import { createHttpApp } from './http-app.js';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    bufferLogs: false,
-  });
+  // Cookie parser, OAuth/MCP routes, JSON-only body parser and the same-origin check.
+  const app = await createHttpApp(AppModule, { bufferLogs: false, mcp: true });
 
   // Runs OnModuleDestroy (closes the Postgres pool).
   app.enableShutdownHooks();
@@ -27,14 +23,6 @@ async function bootstrap(): Promise<void> {
   // everyone would share a bucket. Tune it with `TRUST_PROXY_HOPS` based on the diagnostic log
   // of `POST /api/auth/request` (`req.ip` and `X-Forwarded-For`).
   app.set('trust proxy', config.get('TRUST_PROXY_HOPS', { infer: true }));
-
-  app.use(cookieParser());
-
-  // /api fits the same-origin topology (Caddy in prod, Next rewrites in dev).
-  app.setGlobalPrefix('api');
-
-  // After cookieParser: /authorize reads the session cookie.
-  mountMcp(app);
 
   const port = config.get('PORT', { infer: true });
 
