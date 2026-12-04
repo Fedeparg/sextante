@@ -328,11 +328,15 @@ too.
 - **Rolling back:**
   - *Fast, no rebuild:* each deployment keeps, as `:previous`, the image the healthy
     running container had before it started (a failed deployment therefore does not
-    overwrite it). On the NAS:
+    overwrite it). On the NAS, in the same two phases as a deployment, so the site is only
+    down while `web` restarts (restarting both at once keeps it down for ~7 s):
     ```bash
+    compose="docker compose -f docker-compose.prod.yml --env-file .env"
     docker image tag sextante-api:previous sextante-api:latest
     docker image tag sextante-web:previous sextante-web:latest
-    docker compose -f docker-compose.prod.yml --env-file .env up -d --no-build api web
+    $compose up -d --no-build api
+    until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($compose ps -q api)")" = healthy ]; do sleep 2; done
+    $compose up -d --no-build --no-deps web
     ```
     The `.env` is deleted after each deployment, so run this from a checkout with an
     `.env` you rebuild by hand, or prefer the next option.
