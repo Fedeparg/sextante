@@ -69,3 +69,28 @@ describe("MonteCarloCalculator: the chosen rate always has a table row", () => {
     expect(tableSuccess(rateLabel)).toBe(headlineSuccess(texts.successRate));
   });
 });
+
+describe("MonteCarloCalculator: the table never shows a misleading or repeated rate", () => {
+  it.each(["es", "en"] as const)("in %s, a zero rate adds no '0 %' row", (locale) => {
+    window.history.replaceState(null, "", "/calculadoras/simulador-montecarlo?withdrawalRate=0");
+    renderMonteCarlo(locale);
+
+    const table = screen.getByRole("table");
+    expect(within(table).queryByRole("rowheader", { name: getFormatters(locale).formatPercent(0) })).toBeNull();
+    expect(within(table).getAllByRole("rowheader")).toHaveLength(5);
+  });
+
+  it.each(["es", "en"] as const)(
+    "in %s, a rate that reads like a preset replaces it instead of adding a twin row",
+    (locale) => {
+      window.history.replaceState(null, "", "/calculadoras/simulador-montecarlo?withdrawalRate=4.001");
+      renderMonteCarlo(locale);
+
+      const texts = MESSAGES[locale].calc["simulador-montecarlo"];
+      const rateLabel = getFormatters(locale).formatPercent(4.001);
+      const table = screen.getByRole("table");
+      expect(within(table).getAllByRole("rowheader", { name: rateLabel })).toHaveLength(1);
+      expect(tableSuccess(rateLabel)).toBe(headlineSuccess(texts.successRate));
+    },
+  );
+});
