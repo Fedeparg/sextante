@@ -134,3 +134,154 @@ describe("resolveFundTransfers — fees", () => {
     expect(sale?.gain).toBeCloseTo(8_278, 6);
   });
 });
+
+/** Walks every security with the transfers resolved across all of them. */
+function walkAll(...securities: TradeLot[][]) {
+  const inherited = resolveFundTransfers(securities);
+  return securities.map((lots) => walkLots(lots, { inherited }));
+}
+
+const out = (id: string, transferId: string, quantity: number, tradedAt: string) =>
+  lot({ id, kind: "transfer_out", transferId, quantity, price: 0, tradedAt });
+const into = (id: string, transferId: string, quantity: number, tradedAt: string) =>
+  lot({ id, kind: "transfer_in", transferId, quantity, price: 0, tradedAt });
+
+describe("fund transfers — edge cases", () => {
+  it("a partial transfer splits a lot by FIFO and the source keeps the rest", () => {
+    // Source: a = 10 @ 10 (2020), b = 10 @ 20 (2021). 15 units leave for 30 units of the destination.
+    const [source, destination] = walkAll(
+      [
+        lot({ id: "a", quantity: 10, price: 10, tradedAt: "2020-01-01" }),
+        lot({ id: "b", quantity: 10, price: 20, tradedAt: "2021-01-01" }),
+        out("o", "t", 15, "2022-01-01"),
+      ],
+      [into("i", "t", 30, "2022-01-01")],
+    );
+
+    // Source keeps 5 units of b (10 − 5 taken).
+    expect(source?.open.map((o) => [o.lotId, o.quantity, o.price])).toEqual([["b", 5, 20]]);
+    // a: 10 units → 30 × 10/15 = 20 units, cost 10 × 10 = 100 → 5 per unit.
+    // b: 5 units  → 30 × 5/15  = 10 units, cost 5 × 20 = 100 → 10 per unit.
+    expect(destination?.open.map((o) => [o.lotId, o.tradedAt, o.quantity, o.price])).toEqual([
+      ["i:a", "2020-01-01", 20, 5],
+      ["i:b", "2021-01-01", 10, 10],
+    ]);
+  });
+
+  it("transferring every unit empties the source and the destination receives all the cost", () => {
+    const [source, destination] = walkAll(
+      [lot({ id: "a", quantity: 7, price: 30, tradedAt: "2020-01-01" }), out("o", "t", 7, "2021-01-01")],
+      [into("i", "t", 70, "2021-01-01")],
+    );
+
+    expect(source?.open).toEqual([]);
+    expect(source?.sales).toEqual([]);
+    // 7 × 30 = 210 over 70 units = 3 per unit.
+    expect(destination?.open.map((o) => [o.quantity, o.price])).toEqual([[70, 3]]);
+  });
+
+  it("a later partial sale of the source matches the units that did not leave", () => {
+    const [source] = walkAll(
+      [
+        lot({ id: "a", quantity: 10, price: 10, tradedAt: "2020-01-01" }),
+        lot({ id: "b", quantity: 10, price: 20, tradedAt: "2021-01-01" }),
+        out("o", "t", 10, "2022-01-01"),
+        lot({ id: "s", kind: "sell", quantity: 5, price: 30, tradedAt: "2023-01-01" }),
+      ],
+      [into("i", "t", 10, "2022-01-01")],
+    );
+
+    // The transfer took all of a; the sale matches b: 5 × 30 − 5 × 20 = 150 − 100 = 50.
+    expect(source?.sales.map((s) => [s.matched.map((m) => m.lotId), s.gain])).toEqual([[["b"], 50]]);
+  });
+
+  it("a destination sale before the transfer cannot use the inherited units, a later one uses them first", () => {
+    const [, destination] = walkAll(
+      [lot({ id: "a", quantity: 10, price: 10, tradedAt: "2020-01-01" }), out("o", "t", 10, "2025-01-01")],
+      [
+        lot({ id: "d", quantity: 10, price: 50, tradedAt: "2023-01-01" }),
+        lot({ id: "s1", kind: "sell", quantity: 5, price: 60, tradedAt: "2024-01-01" }),
+        into("i", "t", 10, "2025-01-01"),
+        lot({ id: "s2", kind: "sell", quantity: 10, price: 60, tradedAt: "2026-01-01" }),
+      ],
+    );
+
+    const [first, second] = destination?.sales ?? [];
+    // 2024: only d exists → 5 × 60 − 5 × 50 = 50.
+    expect(first?.matched.map((m) => m.lotId)).toEqual(["d"]);
+    expect(first?.gain).toBe(50);
+    // 2026: the inherited 2020 units are older than d → 10 × 60 − 10 × 10 = 500.
+    expect(second?.matched.map((m) => [m.lotId, m.tradedAt])).toEqual([["i:a", "2020-01-01"]]);
+    expect(second?.gain).toBe(500);
+  });
+
+  it("same-day source lots leave in createdAt order", () => {
+    const [, destination] = walkAll(
+      [
+        lot({ id: "y", quantity: 1, price: 20, tradedAt: "2020-01-01", createdAt: "2020-01-01T10:00:00.000Z" }),
+        lot({ id: "x", quantity: 1, price: 10, tradedAt: "2020-01-01", createdAt: "2020-01-01T09:00:00.000Z" }),
+        out("o", "t", 1, "2021-01-01"),
+      ],
+      [into("i", "t", 1, "2021-01-01")],
+    );
+
+    // x was created first: it is the one that leaves.
+    expect(destination?.open.map((o) => [o.lotId, o.price])).toEqual([["i:x", 10]]);
+  });
+
+  it("ignores legs with zero units", () => {
+    const [source, destination] = walkAll(
+      [lot({ id: "a", quantity: 10, price: 10, tradedAt: "2020-01-01" }), out("o", "t", 0, "2021-01-01")],
+      [into("i", "t", 0, "2021-01-01")],
+    );
+
+    expect(source?.transfers).toEqual([]);
+    expect(source?.open.map((o) => o.quantity)).toEqual([10]);
+    expect(destination?.open).toEqual([]);
+  });
+
+  it("follows a chain of transfers A → B → C", () => {
+    const [, , c] = walkAll(
+      [lot({ id: "a", quantity: 10, price: 10, tradedAt: "2020-01-01" }), out("oa", "t1", 10, "2021-01-01")],
+      [into("ib", "t1", 20, "2021-01-01"), out("ob", "t2", 20, "2022-01-01")],
+      [into("ic", "t2", 5, "2022-01-01")],
+    );
+
+    // 10 × 10 = 100 travels unchanged: 5 units of C at 100 / 5 = 20, still dated 2020.
+    expect(c?.open.map((o) => [o.lotId, o.tradedAt, o.quantity, o.price])).toEqual([["ic:ib:a", "2020-01-01", 5, 20]]);
+  });
+
+  it("follows a round trip A → B → A", () => {
+    const [a] = walkAll(
+      [
+        lot({ id: "a1", quantity: 10, price: 10, tradedAt: "2020-01-01" }),
+        out("oa", "t1", 10, "2021-01-01"),
+        lot({ id: "a2", quantity: 10, price: 30, tradedAt: "2021-06-01" }),
+        into("ia", "t2", 10, "2022-01-01"),
+        lot({ id: "s", kind: "sell", quantity: 10, price: 40, tradedAt: "2023-01-01" }),
+      ],
+      [into("ib", "t1", 10, "2021-01-01"), out("ob", "t2", 10, "2022-01-01")],
+    );
+
+    // The units back in A keep the 2020 date and cost, so the sale takes them before a2:
+    // 10 × 40 − 10 × 10 = 300.
+    expect(a?.sales.map((s) => [s.matched.map((m) => m.lotId), s.gain])).toEqual([[["ia:ib:a1"], 300]]);
+    expect(a?.open.map((o) => o.lotId)).toEqual(["a2"]);
+  });
+
+  it("shares the units received among the pieces without losing any to rounding", () => {
+    const [, destination] = walkAll(
+      [
+        lot({ id: "a", quantity: 1, price: 10, tradedAt: "2020-01-01" }),
+        lot({ id: "b", quantity: 1, price: 10, tradedAt: "2020-02-01" }),
+        lot({ id: "c", quantity: 1, price: 10, tradedAt: "2020-03-01" }),
+        out("o", "t", 3, "2021-01-01"),
+      ],
+      [into("i", "t", 100, "2021-01-01")],
+    );
+
+    // 100 / 3 = 33.333… each; the last piece takes the remainder.
+    const units = destination?.open.reduce((sum, o) => sum + o.quantity, 0);
+    expect(units).toBeCloseTo(100, 12);
+  });
+});
