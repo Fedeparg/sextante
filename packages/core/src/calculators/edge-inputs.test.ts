@@ -17,6 +17,7 @@ import { computeDeposit } from "./deposito.js";
 import { computeDividends } from "./dividendos.js";
 import { simulateFire } from "./fire-montecarlo.js";
 import { computeFire } from "./fire.js";
+import { computeEmergencyFund } from "./fondo-emergencia.js";
 import { computeAffordability } from "./hipoteca-asequible.js";
 import { computeBuyVsRent } from "./hipoteca-vs-alquiler.js";
 import { computeMortgage } from "./hipoteca.js";
@@ -128,6 +129,18 @@ const CASES: readonly Case[] = [
       savingsGrowth: 2,
     },
     // With an unreachable target the result is `null`, not a non-finite number.
+  },
+  {
+    name: "fondo-emergencia",
+    run: computeEmergencyFund,
+    baseline: {
+      monthlyExpenses: 1500,
+      employment: "self-employed",
+      incomeStability: "variable",
+      dependants: 2,
+      currentSavings: 4000,
+      monthlySaving: 300,
+    },
   },
   {
     name: "hipoteca-asequible",
