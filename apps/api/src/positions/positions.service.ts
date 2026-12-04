@@ -157,8 +157,10 @@ export class PositionsService {
       // A transfer moved cost in this currency and between funds: neither may change under it.
       const changesCurrency = dto.currency !== undefined && dto.currency !== current.currency;
       const changesClass = dto.assetClass !== undefined && dto.assetClass !== current.assetClass;
-      if ((changesCurrency || changesClass) && (await this.lots.transfersOf(tx, id)).length > 0) {
-        throw hasTransfers();
+      if (changesCurrency || changesClass) {
+        // The row lock first: a transfer in progress holds it, so its legs are seen once it commits.
+        await tx.select({ id: positions.id }).from(positions).where(ownedPosition(userId, id)).for('no key update');
+        if ((await this.lots.transfersOf(tx, id)).length > 0) throw hasTransfers();
       }
       const [updated] = await tx
         .update(positions)
@@ -208,6 +210,8 @@ export class PositionsService {
   async remove(userId: string, id: string): Promise<void> {
     await this.db.transaction(async (tx) => {
       await findOwnedPosition(tx, userId, id);
+      // The row lock first (FOR UPDATE: it is deleted): a transfer in progress is seen once it commits.
+      await tx.select({ id: positions.id }).from(positions).where(ownedPosition(userId, id)).for('update');
       if ((await this.lots.transfersOf(tx, id)).length > 0) throw hasTransfers();
       const deleted = await tx.delete(positions).where(ownedPosition(userId, id)).returning({ id: positions.id });
       if (deleted.length === 0) throw positionNotFound();

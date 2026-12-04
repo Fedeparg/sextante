@@ -66,6 +66,11 @@ export class FundTransfersService {
     const opened: { fund: { ticker: string; currency: string } | null } = { fund: null };
     const transfer = await retryOnDeadlock(() =>
       this.db.transaction(async (tx) => {
+        // Ownership first (404), then the row locks in id order, then the checks on the locked rows:
+        // a concurrent currency or class change commits before them or waits for this transfer.
+        await findOwnedPosition(tx, userId, sourceId);
+        if (dto.toPositionId !== undefined) await findOwnedPosition(tx, userId, dto.toPositionId);
+        await lockPositionsInOrder(tx, dto.toPositionId === undefined ? [sourceId] : [sourceId, dto.toPositionId]);
         const source = await findOwnedPosition(tx, userId, sourceId);
         if (source.assetClass !== 'fund') {
           throw new FundTransferError('NOT_A_FUND', 'Solo se puede traspasar entre posiciones de tipo fondo');
@@ -89,7 +94,6 @@ export class FundTransfersService {
         if (source.currency !== destination.currency) {
           throw new FundTransferError('CURRENCY_MISMATCH', 'Los dos fondos deben estar en la misma divisa');
         }
-        await lockPositionsInOrder(tx, [source.id, destination.id]);
 
         // The in-leg is created 1 ms after its out-leg: on the same day, the canonical order
         // `(tradedAt, createdAt, id)` must never put it first.
