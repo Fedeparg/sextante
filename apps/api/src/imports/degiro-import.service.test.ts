@@ -82,6 +82,11 @@ describe('DEGIRO import (Postgres integration)', () => {
       [ETF, 'create', 2, 0, 5],
       [STOCK, 'create', 1, 1, 5],
     ]);
+    // The average price is in each instrument's currency, so the preview must say which.
+    expect(plan.positions.map((p) => [p.isin, p.currency])).toEqual([
+      [ETF, 'EUR'],
+      [STOCK, 'USD'],
+    ]);
     expect(await positionsOf(userId)).toEqual([]);
   });
 
