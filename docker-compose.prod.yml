@@ -109,7 +109,7 @@ services:
     image: sextante-web:latest
     build:
       context: .
-      dockerfile: Dockerfile.web
+      dockerfile: docker/web.Dockerfile
       args:
         # Baked in at build time (the /api rewrite is frozen into the manifest). On the
         # Compose network the web service reaches the API by its service name.
@@ -208,7 +208,7 @@ services:
     image: sextante-backup:latest
     build:
       context: .
-      dockerfile: Dockerfile.backup
+      dockerfile: docker/backup.Dockerfile
     restart: unless-stopped
     environment:
       POSTGRES_HOST: postgres
