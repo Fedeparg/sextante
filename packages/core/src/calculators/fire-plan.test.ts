@@ -79,6 +79,13 @@ describe("retirementPlan — withdrawals", () => {
     expect(Number.isFinite(plan.steadyYear)).toBe(true);
   });
 
+  it("part-time work lasts until the default pension age unless told otherwise", () => {
+    // Barista FIRE bridges to the pension: with the default age 35, part-time is paid while younger than 67.
+    const plan = retirementPlan(SPENDING, { partTimeMonthly: 1000 });
+    expect(plan.withdrawalAt(67 - DEFAULT_CURRENT_AGE)).toBe(12000); // age 66
+    expect(plan.withdrawalAt(67 - DEFAULT_CURRENT_AGE + 1)).toBe(24000); // age 67
+  });
+
   it("defaults the current age", () => {
     // Pension at 67 with the default age: steady from the year lived at 67.
     const plan = retirementPlan(SPENDING, { statePensionMonthly: 1000, statePensionAge: 67 });
