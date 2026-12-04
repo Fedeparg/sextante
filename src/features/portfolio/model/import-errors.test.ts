@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@/shared/api/client";
-import { importErrorKey } from "./import-errors";
+import { importErrorKey, importErrorLine } from "./import-errors";
 
 describe("importErrorKey", () => {
   it("the API code takes precedence over the status", () => {
@@ -9,6 +9,12 @@ describe("importErrorKey", () => {
     expect(importErrorKey(new ApiError(400, "EMPTY_FILE"))).toBe("errorEmpty");
     expect(importErrorKey(new ApiError(400, "MALFORMED_CSV"))).toBe("errorMalformed");
     expect(importErrorKey(new ApiError(400, "TOO_MANY_ROWS"))).toBe("errorTooManyRows");
+  });
+
+  it("translates the DEGIRO codes", () => {
+    expect(importErrorKey(new ApiError(400, "NOT_DEGIRO"))).toBe("errorNotDegiro");
+    expect(importErrorKey(new ApiError(400, "INVALID_ROW"))).toBe("errorInvalidRow");
+    expect(importErrorKey(new ApiError(400, "MIXED_CURRENCY"))).toBe("errorMixedCurrency");
   });
 
   it("a 400 without a known code is generic", () => {
@@ -28,5 +34,18 @@ describe("importErrorKey", () => {
   it("any other failure is generic", () => {
     expect(importErrorKey(new ApiError(404))).toBe("errorGeneric");
     expect(importErrorKey(new Error("boom"))).toBe("errorGeneric");
+  });
+});
+
+describe("importErrorLine", () => {
+  it("reads the line of an unreadable row from the error body", () => {
+    expect(importErrorLine(new ApiError(400, "INVALID_ROW", { body: { code: "INVALID_ROW", line: 7 } }))).toBe(7);
+  });
+
+  it("is null without a numeric line", () => {
+    expect(importErrorLine(new ApiError(400, "INVALID_ROW", { body: { code: "INVALID_ROW" } }))).toBeNull();
+    expect(importErrorLine(new ApiError(400, "INVALID_ROW", { body: { line: "7" } }))).toBeNull();
+    expect(importErrorLine(new Error("boom"))).toBeNull();
+    expect(importErrorLine(null)).toBeNull();
   });
 });
