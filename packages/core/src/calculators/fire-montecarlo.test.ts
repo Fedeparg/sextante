@@ -372,6 +372,13 @@ describe("simulateFire — retirement plan (other income and tax)", () => {
     for (const point of fire.series) expect(itemAt(result.series, point.year).target).toBe(point.target);
   });
 
+  it("0 retirement years with a plan: every life that reaches FIRE succeeds", () => {
+    const plan = { currentAge: 45, statePensionMonthly: 1000, withdrawalGainShare: 50, guardrailCut: 10 };
+    const result = simulateFire({ ...base, ...plan, retirementYears: 0 }, fast);
+    expect(result.successRate).toBe(result.reachRate);
+    expect(result.series.every((p) => Number.isFinite(p.p50) && Number.isFinite(p.target))).toBe(true);
+  });
+
   it("the sensitivity table replays the same plan", () => {
     const plan = { ...base, currentAge: 45, statePensionMonthly: 1000, partTimeMonthly: 500, withdrawalGainShare: 40 };
     const row = firstItem(withdrawalSensitivity(plan, [3.5], fast));

@@ -42,10 +42,17 @@ export interface RetirementPlanInput {
 }
 
 export const DEFAULT_CURRENT_AGE = 35;
-/** Ordinary retirement age from 2027 with less than 38 years and 6 months contributed (art. 205 LGSS). */
+/**
+ * Ordinary retirement age from 2027 with less than 38 years and 6 months contributed (65 with at least
+ * that), art. 205.1.a LGSS. Source: Seguridad Social, "Jubilación ordinaria" (seg-social.es).
+ */
 export const DEFAULT_STATE_PENSION_AGE = 67;
 export const DEFAULT_PART_TIME_UNTIL_AGE = 60;
-/** Contributory pensions are paid in 14 instalments: 12 monthly plus the June and November extras. */
+/**
+ * Contributory retirement pensions are paid in 14 instalments: 12 monthly plus the June and November
+ * extras (RD 1647/1997; Revista de la Seguridad Social, 10/06/2022). Occupational-accident pensions,
+ * paid in 12 with the extras prorated, are not modelled.
+ */
 export const STATE_PENSION_PAYMENTS = 14;
 const MONTHS = 12;
 /** Cap for the ages: keeps the plan's timeline bounded whatever the input. */
