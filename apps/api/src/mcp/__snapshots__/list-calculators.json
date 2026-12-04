@@ -1643,6 +1643,63 @@
     }
   },
   {
+    "slug": "plan-pago-deudas",
+    "category": "deuda",
+    "title": "Debt payoff planner (avalanche vs snowball)",
+    "description": "Pays several debts from one monthly budget and compares the avalanche strategy (extra money to the highest rate first) with the snowball (smallest balance first): months to debt-free, total interest, total paid and payoff order for each, and the interest the avalanche saves. If the budget does not cover the minimum payments, feasible is false, shortfall says by how much and no plan is computed; if it never clears the debts, monthsToDebtFree and the totals are null. yearlySeries is the total balance under each strategy at the end of each year and of the last month. Amounts are in the user's currency (the tax calculators, in euros). Percentages are on a base of 100 (5 = 5%). Computation only, without reading user data; it is an indicative estimate, not advice.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "debts": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "balance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000000,
+                "description": "Outstanding balance today. A debt at 0 is ignored."
+              },
+              "annualRate": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Nominal annual interest rate (TIN), charged monthly at annualRate / 12. Not the TAE, which also includes fees."
+              },
+              "minPayment": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000000,
+                "description": "Minimum monthly payment the lender requires."
+              }
+            },
+            "required": [
+              "balance",
+              "annualRate",
+              "minPayment"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The debts to pay off (1 to 10); results refer to them by their position (0-based)."
+        },
+        "monthlyBudget": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Total paid towards all the debts every month. Must cover the minimum payments; the rest goes to the target debt."
+        }
+      },
+      "required": [
+        "debts",
+        "monthlyBudget"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "slug": "inflacion",
     "category": "herramientas",
     "title": "Inflation and purchasing power",

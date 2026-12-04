@@ -1730,6 +1730,68 @@
       }
     ]
   },
+  "plan-pago-deudas": {
+    "totalDebt": 12200,
+    "minimumsTotal": 300,
+    "feasible": true,
+    "shortfall": 0,
+    "avalanche": {
+      "monthsToDebtFree": 22,
+      "totalInterest": 931.4102566,
+      "totalPaid": 13131.41026,
+      "payoffOrder": [
+        {
+          "debt": 0,
+          "month": 9
+        },
+        {
+          "debt": 1,
+          "month": 22
+        },
+        {
+          "debt": 2,
+          "month": 22
+        }
+      ]
+    },
+    "snowball": {
+      "monthsToDebtFree": 23,
+      "totalInterest": 1110.697571,
+      "totalPaid": 13310.69757,
+      "payoffOrder": [
+        {
+          "debt": 2,
+          "month": 4
+        },
+        {
+          "debt": 0,
+          "month": 11
+        },
+        {
+          "debt": 1,
+          "month": 23
+        }
+      ]
+    },
+    "interestSaved": 179.2873142,
+    "yearlySeries": [
+      {
+        "month": 0,
+        "avalanche": 12200,
+        "snowball": 12200
+      },
+      {
+        "month": 12,
+        "avalanche": 5768.518589,
+        "snowball": 5915.74481
+      },
+      {
+        "month": 23,
+        "avalanche": 0,
+        "snowball": 0
+      }
+    ]
+  },
   "inflacion": {
     "nominalNeeded": 1343.916379,
     "realValue": 744.0939149,

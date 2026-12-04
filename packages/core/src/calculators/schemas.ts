@@ -39,6 +39,8 @@ import { selfEmployedSchema } from "./irpf-autonomos.schema.js";
 import { computePayrollWithholding } from "./irpf-nomina.js";
 import { computeBudget } from "./presupuesto.js";
 import { budgetSchema } from "./presupuesto.schema.js";
+import { computeDebtPayoff } from "./plan-pago-deudas.js";
+import { debtPayoffSchema } from "./plan-pago-deudas.schema.js";
 import { computeAveragePrice } from "./promediar-acciones.js";
 import { averagePriceSchema } from "./promediar-acciones.schema.js";
 import { computeRentalYield } from "./rentabilidad-alquiler.js";
@@ -100,7 +102,7 @@ function defineCalculator<S extends z.ZodType>(
   };
 }
 
-/** Step for the yearly sampling of the credit-card series (which is monthly and may span 100 years). */
+/** Step for the yearly sampling of the monthly debt series (credit card, debt payoff), which may span 100 years. */
 const MONTHS_PER_YEAR = 12;
 
 /** Fixed-term deposit and interest-bearing account share the computation (TAE, i.e. APY) and schema. */
@@ -416,6 +418,27 @@ export const CALCULATORS: Readonly<Record<string, CalculatorEntry>> = {
         (point, index) => point.month % MONTHS_PER_YEAR === 0 || index === series.length - 1,
       );
       return { ...result, yearlySeries: yearly };
+    },
+  ),
+  "plan-pago-deudas": defineCalculator(
+    "deuda",
+    {
+      title: "Debt payoff planner (avalanche vs snowball)",
+      description:
+        "Pays several debts from one monthly budget and compares the avalanche strategy (extra money to the " +
+        "highest rate first) with the snowball (smallest balance first): months to debt-free, total interest, " +
+        "total paid and payoff order for each, and the interest the avalanche saves. If the budget does not " +
+        "cover the minimum payments, feasible is false, shortfall says by how much and no plan is computed; " +
+        "if it never clears the debts, monthsToDebtFree and the totals are null. yearlySeries is the total " +
+        "balance under each strategy at the end of each year and of the last month.",
+      schema: debtPayoffSchema,
+    },
+    (args) => {
+      const { series, ...result } = computeDebtPayoff(args);
+      const yearlySeries = series.filter(
+        (point, index) => point.month % MONTHS_PER_YEAR === 0 || index === series.length - 1,
+      );
+      return { ...result, yearlySeries };
     },
   ),
   inflacion: defineCalculator(
