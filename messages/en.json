@@ -204,6 +204,10 @@
       "name": "Credit card interest",
       "description": "Cost of revolving debt."
     },
+    "plan-pago-deudas": {
+      "name": "Debt payoff plan",
+      "description": "Avalanche vs snowball method."
+    },
     "inflacion": {
       "name": "Inflation (CPI)",
       "description": "Purchasing power over time."
@@ -711,6 +715,38 @@
         "monthlyPayment": "How much you pay each month. If it is too low, almost all goes to interest.",
         "minPercent": "The percentage of the balance the card requires as a minimum payment each month. Usually around 2-5%.",
         "minFloor": "The minimum payment amount in euros (the card never charges less than this). It's what stops the debt from lasting forever."
+      }
+    },
+    "plan-pago-deudas": {
+      "title": "Debt payoff calculator: avalanche or snowball",
+      "intro": "Split a monthly budget across several debts and compare how long it takes and how much interest you pay by tackling the highest rate first (avalanche) or the smallest balance first (snowball).",
+      "groupBudget": "Budget",
+      "groupDebt": "Debt {n}",
+      "monthlyBudget": "What you put towards debts each month (€)",
+      "balance": "Debt {n} outstanding balance (€)",
+      "annualRate": "Debt {n} interest rate (nominal, %)",
+      "minPayment": "Debt {n} minimum payment (€)",
+      "strategy": {
+        "avalanche": "Avalanche (highest rate first)",
+        "snowball": "Snowball (smallest balance first)"
+      },
+      "monthsToDebtFree": "Months to debt-free",
+      "totalInterest": "Total interest",
+      "totalPaid": "Total paid",
+      "payoffOrder": "Order in which they are paid off",
+      "payoffItem": "Debt {n}: month {month}",
+      "interestSaved": "Interest the avalanche saves",
+      "totalDebt": "Total debt",
+      "minimumsTotal": "Sum of minimum payments",
+      "infeasible": "Your budget does not cover the minimum payments: they add up to {minimums} and you are {shortfall} a month short. No plan works with this budget; talk to your lenders before skipping any payment.",
+      "never": "With this budget the debts are never paid off: interest grows at least as fast as what you pay. Raise the monthly budget.",
+      "chartTitle": "Outstanding debt under each method",
+      "axisMonth": "Month",
+      "help": {
+        "monthlyBudget": "The total you pay each month across all debts. It must cover the minimum payments; whatever is left goes to each method's target debt, and when one is paid off its payment moves to the next.",
+        "balance": "What you owe today. Leave the balance at 0 if you do not have this debt.",
+        "annualRate": "The nominal annual rate (TIN in Spain): the one interest is computed with, charged monthly at one twelfth. The APR or TAE is a bit higher because it includes fees; if that is all you know, use it and the result will be slightly pessimistic.",
+        "minPayment": "The least the lender requires each month. For a loan it is the instalment; for a card, the minimum payment on the statement."
       }
     },
     "amortizacion-anticipada": {

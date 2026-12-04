@@ -33,6 +33,7 @@ export const CALCULATOR_COMPONENTS = {
   "intereses-tarjeta-credito": dynamic(() => import("./CreditCardCalculator")),
   "irpf-autonomos": dynamic(() => import("./SelfEmployedTaxCalculator")),
   "irpf-nomina": dynamic(() => import("./PayrollWithholdingCalculator")),
+  "plan-pago-deudas": dynamic(() => import("./DebtPayoffCalculator")),
   "presupuesto-mensual": dynamic(() => import("./BudgetCalculator")),
   "promediar-acciones": dynamic(() => import("./AveragePriceCalculator")),
   "que-hipoteca-me-puedo-permitir": dynamic(() => import("./AffordabilityCalculator")),

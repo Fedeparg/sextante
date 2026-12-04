@@ -82,6 +82,7 @@ const RELATED_ARTICLES: Partial<Record<CalculatorSlug, readonly string[]>> = {
 
   // Debt
   "intereses-tarjeta-credito": ["tarjetas-revolving"],
+  "plan-pago-deudas": ["tarjetas-revolving", "tae-vs-tin", "presupuesto-50-30-20"],
 
   // Tools
   inflacion: ["inflacion-y-poder-adquisitivo", "conceptos-basicos-inversion"],

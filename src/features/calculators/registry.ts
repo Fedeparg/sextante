@@ -164,6 +164,22 @@ export const CALCULATORS = [
     keywords: ["tarjeta", "credito", "credit card", "revolving"],
   },
   {
+    slug: "plan-pago-deudas",
+    category: "deuda",
+    keywords: [
+      "deudas",
+      "pagar",
+      "avalancha",
+      "bola de nieve",
+      "prestamos",
+      "tarjeta",
+      "debt",
+      "payoff",
+      "avalanche",
+      "snowball",
+    ],
+  },
+  {
     slug: "inflacion",
     category: "herramientas",
     keywords: ["inflacion", "ipc", "inflation", "cpi"],
