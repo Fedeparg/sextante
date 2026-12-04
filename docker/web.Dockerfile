@@ -72,8 +72,11 @@ ENV NEXT_PUBLIC_ANALYTICS_WEBSITE_ID=$NEXT_PUBLIC_ANALYTICS_WEBSITE_ID
 # produces .next/standalone (server.js + minimal node_modules) and .next/static separately.
 # Only what `next build` reads is copied, not the whole context: with `COPY . .` a change to
 # the API, the docs or CI invalidated this layer and re-ran the whole Next build on every
-# deploy. A new root-level file the build needs must be added here (the CI Docker job fails
-# if it is missing).
+# deploy. The list must be kept complete by hand, and a missing input does not always fail
+# the build: an optional one (a root `instrumentation.ts`, `mdx-components.tsx`, a new
+# content directory read through `fs`, which counts as empty when absent) just drops out of
+# the image. `src/web-dockerfile.test.ts` fails when a tracked root-level entry is neither
+# copied here nor listed there as not needed by the build.
 COPY packages/core ./packages/core
 COPY next.config.ts next-env.d.ts tsconfig.json postcss.config.mjs ./
 COPY messages ./messages
