@@ -6,6 +6,8 @@ import { retirementSchema } from "./ahorro-jubilacion.schema.js";
 import { computeEarlyRepayment } from "./amortizacion-anticipada.js";
 import { earlyRepaymentSchema } from "./amortizacion-anticipada.schema.js";
 import type { CalculatorCategory } from "./categories.js";
+import { computeFundCost } from "./comisiones-fondos.js";
+import { fundCostSchema } from "./comisiones-fondos.schema.js";
 import { computeDeposit } from "./deposito.js";
 import { depositSchema } from "./deposito.schema.js";
 import { computePensionRelief } from "./desgravacion-plan-pensiones.js";
@@ -170,6 +172,18 @@ export const CALCULATORS: Readonly<Record<string, CalculatorEntry>> = {
       schema: roiSchema,
     },
     computeRoi,
+  ),
+  "comisiones-fondos": defineCalculator(
+    "inversion",
+    {
+      title: "Fund cost (fees) calculator",
+      description:
+        "Compares the final value of the same contributions in a high-fee fund (e.g. a typical bank fund " +
+        "with a 1.5-2% TER) and a low-cost index fund or ETF (around 0.2%) over the horizon: euros lost " +
+        "to the extra fees, what each option's fees took against a no-fee benchmark, and a year-by-year series.",
+      schema: fundCostSchema,
+    },
+    computeFundCost,
   ),
   staking: defineCalculator(
     "inversion",

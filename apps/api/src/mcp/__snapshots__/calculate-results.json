@@ -251,6 +251,186 @@
     "netGain": 405,
     "netRoi": 40.5
   },
+  "comisiones-fondos": {
+    "totalContributed": 58000,
+    "highCostFinal": 97132.59917,
+    "lowCostFinal": 119566.8746,
+    "noFeesFinal": 122759.0812,
+    "feeCost": 22434.27543,
+    "feeCostShare": 0.1876295212,
+    "highCostFees": 25626.48206,
+    "lowCostFees": 3192.20664,
+    "series": [
+      {
+        "year": 0,
+        "contributed": 10000,
+        "highCost": 10000,
+        "lowCost": 10000,
+        "noFees": 10000,
+        "gap": 0
+      },
+      {
+        "year": 1,
+        "contributed": 12400,
+        "highCost": 12865.85682,
+        "lowCost": 13043.15056,
+        "noFees": 13065.30567,
+        "gap": 177.2937472
+      },
+      {
+        "year": 2,
+        "contributed": 14800,
+        "highCost": 15852.07962,
+        "lowCost": 16262.80386,
+        "noFees": 16314.52968,
+        "gap": 410.7242407
+      },
+      {
+        "year": 3,
+        "contributed": 17200,
+        "highCost": 18963.72378,
+        "lowCost": 19669.19705,
+        "noFees": 19758.70713,
+        "gap": 705.4732678
+      },
+      {
+        "year": 4,
+        "contributed": 19600,
+        "highCost": 22206.057,
+        "lowCost": 23273.16104,
+        "noFees": 23409.53522,
+        "gap": 1067.104045
+      },
+      {
+        "year": 5,
+        "contributed": 22000,
+        "highCost": 25584.56821,
+        "lowCost": 27086.15495,
+        "noFees": 27279.413,
+        "gap": 1501.586739
+      },
+      {
+        "year": 6,
+        "contributed": 24400,
+        "highCost": 29104.97689,
+        "lowCost": 31120.3025,
+        "noFees": 31381.48345,
+        "gap": 2015.325608
+      },
+      {
+        "year": 7,
+        "contributed": 26800,
+        "highCost": 32773.24274,
+        "lowCost": 35388.43061,
+        "noFees": 35729.67813,
+        "gap": 2615.187871
+      },
+      {
+        "year": 8,
+        "contributed": 29200,
+        "highCost": 36595.57575,
+        "lowCost": 39904.11015,
+        "noFees": 40338.76448,
+        "gap": 3308.534398
+      },
+      {
+        "year": 9,
+        "contributed": 31600,
+        "highCost": 40578.44675,
+        "lowCost": 44681.6991,
+        "noFees": 45224.39602,
+        "gap": 4103.252353
+      },
+      {
+        "year": 10,
+        "contributed": 34000,
+        "highCost": 44728.59833,
+        "lowCost": 49736.38822,
+        "noFees": 50403.16545,
+        "gap": 5007.789884
+      },
+      {
+        "year": 11,
+        "contributed": 36400,
+        "highCost": 49053.05628,
+        "lowCost": 55084.2493,
+        "noFees": 55892.66105,
+        "gap": 6031.193018
+      },
+      {
+        "year": 12,
+        "contributed": 38800,
+        "highCost": 53559.14146,
+        "lowCost": 60742.28632,
+        "noFees": 61711.52638,
+        "gap": 7183.144861
+      },
+      {
+        "year": 13,
+        "contributed": 41200,
+        "highCost": 58254.48222,
+        "lowCost": 66728.48949,
+        "noFees": 67879.52363,
+        "gap": 8474.007273
+      },
+      {
+        "year": 14,
+        "contributed": 43600,
+        "highCost": 63147.02729,
+        "lowCost": 73061.89245,
+        "noFees": 74417.60071,
+        "gap": 9914.865157
+      },
+      {
+        "year": 15,
+        "contributed": 46000,
+        "highCost": 68245.05925,
+        "lowCost": 79762.63277,
+        "noFees": 81347.96243,
+        "gap": 11517.57352
+      },
+      {
+        "year": 16,
+        "contributed": 48400,
+        "highCost": 73557.20856,
+        "lowCost": 86852.01604,
+        "noFees": 88694.14584,
+        "gap": 13294.80748
+      },
+      {
+        "year": 17,
+        "contributed": 50800,
+        "highCost": 79092.46814,
+        "lowCost": 94352.58353,
+        "noFees": 96481.10026,
+        "gap": 15260.1154
+      },
+      {
+        "year": 18,
+        "contributed": 53200,
+        "highCost": 84860.20861,
+        "lowCost": 102288.1839,
+        "noFees": 104735.2719,
+        "gap": 17427.97533
+      },
+      {
+        "year": 19,
+        "contributed": 55600,
+        "highCost": 90870.19419,
+        "lowCost": 110684.0492,
+        "noFees": 113484.6939,
+        "gap": 19813.85498
+      },
+      {
+        "year": 20,
+        "contributed": 58000,
+        "highCost": 97132.59917,
+        "lowCost": 119566.8746,
+        "noFees": 122759.0812,
+        "gap": 22434.27543
+      }
+    ]
+  },
   "staking": {
     "series": [
       {

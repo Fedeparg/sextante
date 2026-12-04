@@ -280,6 +280,68 @@
     }
   },
   {
+    "slug": "comisiones-fondos",
+    "category": "inversion",
+    "title": "Fund cost (fees) calculator",
+    "description": "Compares the final value of the same contributions in a high-fee fund (e.g. a typical bank fund with a 1.5-2% TER) and a low-cost index fund or ETF (around 0.2%) over the horizon: euros lost to the extra fees, what each option's fees took against a no-fee benchmark, and a year-by-year series. Amounts are in the user's currency (the tax calculators, in euros). Percentages are on a base of 100 (5 = 5%). Computation only, without reading user data; it is an indicative estimate, not advice.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "initial": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Lump sum invested on day one."
+        },
+        "monthlyContribution": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Amount added at the end of every month."
+        },
+        "grossReturn": {
+          "type": "number",
+          "minimum": -99,
+          "maximum": 100,
+          "description": "Expected annual market return before fees."
+        },
+        "years": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Horizon in years."
+        },
+        "highTer": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Total expense ratio (TER) of the high-fee fund, e.g. a typical bank fund (1.5-2)."
+        },
+        "lowTer": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "TER of the low-cost index fund or ETF (around 0.1-0.4)."
+        },
+        "custodyFee": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Annual custody or platform fee charged on the low-cost option only (some brokers charge it on ETFs); adds to lowTer."
+        }
+      },
+      "required": [
+        "initial",
+        "monthlyContribution",
+        "grossReturn",
+        "years",
+        "highTer",
+        "lowTer"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "slug": "staking",
     "category": "inversion",
     "title": "Staking calculator (crypto)",
