@@ -1,6 +1,8 @@
 // Fund cost: the same money invested in a high-fee fund and in a low-cost index fund or ETF.
 // Pure core; each side delegates to `project`.
 
+import { project, type ProjectionInput } from "../projection.js";
+
 export interface FundCostInput {
   /** Lump sum invested on day one. */
   initial: number;
@@ -49,16 +51,28 @@ export interface FundCostResult {
   series: FundCostPoint[];
 }
 
-export function computeFundCost(_input: FundCostInput): FundCostResult {
+export function computeFundCost(input: FundCostInput): FundCostResult {
+  const shared: Omit<ProjectionInput, "annualFee"> = {
+    initial: input.initial,
+    contribution: input.monthlyContribution,
+    frequency: "monthly",
+    annualRate: input.grossReturn,
+    years: input.years,
+  };
+  const high = project({ ...shared, annualFee: input.highTer });
+  const low = project({ ...shared, annualFee: (input.lowTer || 0) + Math.max(0, input.custodyFee || 0) });
+  const gross = project({ ...shared, annualFee: 0 });
+
+  const feeCost = low.finalValue - high.finalValue;
   return {
-    totalContributed: 0,
-    highCostFinal: 0,
-    lowCostFinal: 0,
-    noFeesFinal: 0,
-    feeCost: 0,
-    feeCostShare: 0,
-    highCostFees: 0,
-    lowCostFees: 0,
+    totalContributed: gross.totalContributed,
+    highCostFinal: high.finalValue,
+    lowCostFinal: low.finalValue,
+    noFeesFinal: gross.finalValue,
+    feeCost,
+    feeCostShare: low.finalValue > 0 ? feeCost / low.finalValue : 0,
+    highCostFees: gross.finalValue - high.finalValue,
+    lowCostFees: gross.finalValue - low.finalValue,
     series: [],
   };
 }
