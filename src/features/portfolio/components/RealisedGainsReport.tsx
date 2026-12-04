@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { lastItem } from "@sextante/core/arrays";
 
 import Notice from "@/shared/ui/Notice";
+import { hasFundTransfers } from "@/features/portfolio/model/fund-transfers";
 import SelectField from "@/shared/ui/SelectField";
 import type { ReferenceRates } from "@sextante/core/fiscal/fx-reference";
 import { buildIncomeReport, type IncomeEvent } from "@sextante/core/fiscal/income";
@@ -112,6 +113,7 @@ export default function RealisedGainsReport({
   const boxes = taxBoxesFor(selectedYear);
 
   const hasForeign = year?.sales.some((sale) => sale.currency !== TAX_CURRENCY) ?? false;
+  const transfers = hasFundTransfers(positions);
   const eurFormat = (value: number) => formatCurrency(value, TAX_CURRENCY);
 
   function handleDownload() {
@@ -192,6 +194,7 @@ export default function RealisedGainsReport({
         <Notice variant="warning">{t("fxIncomplete", { count: year.fxIncomplete })}</Notice>
       )}
       {hasForeign && <Notice variant="info">{t("fxCriterion")}</Notice>}
+      {transfers && <Notice variant="info">{t("transfersInterpretation")}</Notice>}
 
       <IncomeSection year={selectedYear} boxes={boxes} summary={incomeSummary} events={incomeEvents} editable={!demo} />
 

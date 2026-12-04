@@ -27,3 +27,8 @@ export function inheritedForSimulation(lots: readonly PositionLot[]): Map<string
   }
   return resolveFundTransfers([...byPosition.values()]);
 }
+
+/** Does any position have a fund transfer leg? The tax report then explains its interpretations. */
+export function hasFundTransfers(positions: readonly { lots: readonly Pick<PositionLot, "kind">[] }[]): boolean {
+  return positions.some((p) => p.lots.some((lot) => lot.kind === "transfer_in" || lot.kind === "transfer_out"));
+}
