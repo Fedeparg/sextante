@@ -70,7 +70,16 @@ ENV NEXT_PUBLIC_ANALYTICS_WEBSITE_ID=$NEXT_PUBLIC_ANALYTICS_WEBSITE_ID
 # Frontend code and build. `pnpm build` builds @sextante/core first (its `dist/`
 # is not in the context: .dockerignore excludes it). `output: "standalone"`
 # produces .next/standalone (server.js + minimal node_modules) and .next/static separately.
-COPY . .
+# Only what `next build` reads is copied, not the whole context: with `COPY . .` a change to
+# the API, the docs or CI invalidated this layer and re-ran the whole Next build on every
+# deploy. A new root-level file the build needs must be added here (the CI Docker job fails
+# if it is missing).
+COPY packages/core ./packages/core
+COPY next.config.ts next-env.d.ts tsconfig.json postcss.config.mjs ./
+COPY messages ./messages
+COPY content ./content
+COPY public ./public
+COPY src ./src
 RUN pnpm build
 
 # ---- Runtime ----
