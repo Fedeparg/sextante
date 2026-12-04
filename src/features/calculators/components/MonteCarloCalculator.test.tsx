@@ -1,4 +1,6 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { simulateFire, type MonteCarloInput } from "@sextante/core/calculators/fire-montecarlo";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getFormatters } from "@/shared/format/format";
@@ -10,12 +12,14 @@ import es from "../../../../messages/es.json";
 import CalculatorStateProvider from "./CalculatorState";
 import MonteCarloCalculator from "./MonteCarloCalculator";
 
-// Recharts needs layout measurements jsdom does not provide; the figures are what matter here.
+// Recharts needs layout measurements jsdom does not provide, and the scenario panel talks to the
+// API: the fields and figures are what matter here.
 vi.mock("@/shared/charts/TimeSeriesChart", () => ({ default: () => null }));
+vi.mock("./ScenarioPanel", () => ({ default: () => null }));
 
 const MESSAGES = { es, en } as const;
 
-function renderMonteCarlo(locale: "es" | "en") {
+function renderMonteCarlo(locale: "es" | "en" = "es") {
   return renderWithIntl(
     <CalculatorStateProvider slug="simulador-montecarlo">
       <MonteCarloCalculator />
@@ -93,4 +97,69 @@ describe("MonteCarloCalculator: the table never shows a misleading or repeated r
       expect(tableSuccess(rateLabel)).toBe(headlineSuccess(texts.successRate));
     },
   );
+});
+
+const DEFAULTS: MonteCarloInput = {
+  annualExpenses: 24000,
+  currentSavings: 20000,
+  monthlySavings: 800,
+  annualReturn: 5,
+  volatility: 15,
+  withdrawalRate: 4,
+  retirementYears: 40,
+  returnModel: { kind: "lognormal" },
+};
+
+const { formatPercent } = getFormatters("es");
+const texts = es.calc["simulador-montecarlo"];
+
+describe("MonteCarloCalculator — retirement plan and flexible spending", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/calculadoras/simulador-montecarlo");
+  });
+
+  it("starts with the plan off and fixed spending", () => {
+    renderMonteCarlo();
+    expect(screen.getByRole("spinbutton", { name: texts.statePensionMonthly })).toHaveValue("0");
+    expect(screen.getByRole("combobox", { name: texts.withdrawalTax })).toHaveValue("none");
+    expect(screen.getByRole("combobox", { name: texts.spendingRule })).toHaveValue("fixed");
+    expect(screen.queryByRole("spinbutton", { name: texts.guardrailCut })).toBeNull();
+    expect(headlineSuccess(texts.successRate)).toBe(formatPercent(simulateFire(DEFAULTS).successRate * 100));
+  });
+
+  it("applies a shared link with a pension, taxes and a guardrail", async () => {
+    const link = {
+      currentAge: 40,
+      statePensionMonthly: 1000,
+      withdrawalTax: "savings",
+      withdrawalGainShare: 40,
+      spendingRule: "guardrail",
+      guardrailCut: 15,
+      guardrailDrawdown: 25,
+    };
+    const query = new URLSearchParams(Object.entries(link).map(([k, v]) => [k, String(v)]));
+    window.history.replaceState(null, "", `/calculadoras/simulador-montecarlo?${query.toString()}`);
+    renderMonteCarlo();
+
+    const expected = simulateFire({
+      ...DEFAULTS,
+      currentAge: 40,
+      statePensionMonthly: 1000,
+      withdrawalGainShare: 40,
+      guardrailCut: 15,
+      guardrailDrawdown: 25,
+    }).successRate;
+    await waitFor(() => expect(headlineSuccess(texts.successRate)).toBe(formatPercent(expected * 100)));
+  });
+
+  it("shows the guardrail's cut and trigger once flexible spending is chosen", async () => {
+    const user = userEvent.setup();
+    renderMonteCarlo();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: texts.spendingRule }), "guardrail");
+
+    expect(screen.getByRole("spinbutton", { name: texts.guardrailCut })).toHaveValue("10");
+    expect(screen.getByRole("spinbutton", { name: texts.guardrailDrawdown })).toHaveValue("20");
+    await waitFor(() => expect(window.location.search).toBe("?spendingRule=guardrail"));
+  });
 });
