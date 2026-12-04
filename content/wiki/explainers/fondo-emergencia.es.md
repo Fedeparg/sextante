@@ -4,7 +4,7 @@ title: "Cómo funciona la calculadora del fondo de emergencia"
 
 Un **fondo de emergencia** es dinero apartado, líquido y sin riesgo, para pagar tus gastos esenciales si te quedas sin ingresos o te llega un gasto imprevisto (una avería, una reparación en casa). Es lo primero que conviene tener antes de invertir: sin él, cualquier imprevisto acaba en una tarjeta o en vender inversiones en mal momento.
 
-**Cuántos meses.** La calculadora aplica una regla sencilla y explícita, la habitual en finanzas personales:
+**Cuántos meses.** La recomendación habitual es tener de 3 a 6 meses de gastos. A partir de ella, la calculadora aplica una regla orientativa de Sextante, sencilla y explícita (no es una norma oficial):
 
 - **3 meses** de base si trabajas por cuenta ajena (si pierdes el empleo sueles tener paro y finiquito) o **6 meses** si eres autónomo (cobras de forma más irregular y la protección por cese de actividad es más limitada).
 - **+3 meses** si tus ingresos son variables (comisiones, temporadas, clientes).

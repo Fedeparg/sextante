@@ -11,9 +11,10 @@ export const INCOME_STABILITY = ["stable", "variable"] as const;
 export type IncomeStability = (typeof INCOME_STABILITY)[number];
 
 /**
- * Months of essential expenses by situation, the common guidance in Spanish personal finance: 3
- * for an employee and 6 for the self-employed (no unemployment benefit by default, irregular
- * collections), 3 more with a variable income, and one more per dependant up to 3. Range: 3 to 12.
+ * Months of essential expenses by situation. A Sextante rule of thumb, not a published table: it
+ * builds on the usual 3-to-6-month guidance with 3 for an employee and 6 for the self-employed
+ * (no unemployment benefit by default, irregular collections), then adds 3 with a variable income
+ * and one per dependant up to 3. Range: 3 to 12.
  */
 export const EMERGENCY_FUND_MONTHS = {
   base: { employee: 3, "self-employed": 6 },

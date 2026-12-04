@@ -4,7 +4,7 @@ title: "How the emergency fund calculator works"
 
 An **emergency fund** is money set aside, liquid and risk-free, to pay your essential expenses if your income stops or an unexpected bill arrives (a breakdown, a home repair). It is the first thing to have before investing: without it, any surprise ends up on a credit card or forces you to sell investments at a bad time.
 
-**How many months.** The calculator applies a simple, explicit rule, the usual one in personal finance:
+**How many months.** The usual guidance is 3 to 6 months of expenses. Building on it, the calculator applies a Sextante rule of thumb, simple and explicit (not an official standard):
 
 - **3 months** as a base for an employee (losing your job usually comes with unemployment benefit and severance) or **6 months** for the self-employed (income is more irregular and the protection when you stop working is more limited).
 - **+3 months** if your income is variable (commissions, seasons, clients).

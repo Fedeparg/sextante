@@ -335,8 +335,8 @@ export const CALCULATORS: Readonly<Record<string, CalculatorEntry>> = {
     {
       title: "Emergency fund calculator",
       description:
-        "Recommended months of essential expenses to keep as an emergency fund for the household's situation " +
-        "(3 for an employee or 6 for the self-employed, +3 with a variable income, +1 per dependant up to +3), " +
+        "Recommended months of essential expenses to keep as an emergency fund for the household's situation, " +
+        "by a Sextante rule of thumb built on the usual 3-6 month guidance (3 for an employee or 6 for the self-employed, +3 with a variable income, +1 per dependant up to +3), " +
         "the target amount, the gap from current savings, the months of expenses already covered and the whole " +
         "months of saving needed to reach the target (null if nothing is saved each month).",
       schema: emergencyFundSchema,

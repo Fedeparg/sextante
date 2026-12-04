@@ -5,7 +5,7 @@ title: "How the debt payoff calculator works"
 If you have several debts (a credit card, a car loan, a personal loan) and a fixed amount each month to pay them, the question is **which one gets what is left** after the minimum payments. There are two classic methods:
 
 - **Avalanche**: the extra goes to the debt with the **highest interest rate**. It is the one costing you the most each month, so mathematically you always pay the same or less interest.
-- **Snowball**: the extra goes to the debt with the **smallest balance**. You clear debts sooner, which keeps you going, although you usually pay a little more interest.
+- **Snowball**: the extra goes to the debt with the **smallest balance** (the starting balance: the order is fixed at the outset). You clear debts sooner, which keeps you going, although you usually pay a little more interest.
 
 **How it is calculated.** Each month: (1) every debt accrues interest at its nominal annual rate divided by 12; (2) you pay every minimum payment; (3) whatever is left of the budget goes to each method's target debt. When a debt is paid off, its minimum payment does not leave your budget: it moves to the next debt, which is why the payment grows like a snowball. If money is left over in the month a debt is cleared, it moves to the next one that same month.
 
@@ -18,4 +18,4 @@ Both finish in 9 months, but the avalanche saves about €23. With the default v
 
 **If the budget falls short.** If what you put in each month is less than the sum of the minimum payments, the calculator tells you how much is missing and computes no plan: skipping a minimum payment brings late fees and default interest that are not modelled here. And if the budget barely covers the interest, the debt never ends.
 
-**An important note.** Enter the **nominal rate** (TIN in Spain), not the APR or TAE: it is the rate the lender computes interest with. *Revolving* credit cards are usually the most expensive debt; read [how revolving cards work](/aprende/tarjetas-revolving) and [the difference between TAE and TIN](/aprende/tae-vs-tin).
+**An important note.** Enter the **nominal rate** (TIN in Spain), not the APR or TAE: it is the rate the lender computes interest with. The TAE is higher because it includes monthly compounding and fees. *Revolving* credit cards are usually the most expensive debt; read [how revolving cards work](/aprende/tarjetas-revolving) and [the difference between TAE and TIN](/aprende/tae-vs-tin).

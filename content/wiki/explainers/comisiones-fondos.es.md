@@ -4,9 +4,9 @@ title: "Cómo funciona la calculadora de comisiones de fondos"
 
 Un fondo cobra sus gastos (el **TER**, o gastos corrientes) restándolos cada día del valor del fondo. No ves nunca un cargo, pero cada año te quedas con la rentabilidad del mercado **menos** esa comisión. Esta calculadora invierte el mismo dinero, en el mismo mercado, en dos fondos que solo se diferencian en lo que cobran: uno caro (un 1,5-2 % anual, habitual en muchos fondos de gestión activa que venden los bancos) y uno de bajo coste (un fondo indexado o un ETF, en torno al 0,2 %).
 
-**Cómo se calcula.** Cada año el dinero crece a la rentabilidad bruta menos el TER: con un 5 % de mercado, el fondo al 2 % crece un 3 % y el indexado al 0,2 % crece un 4,8 %. Las aportaciones mensuales se suman al final de cada mes y crecen igual. Si indicas una **comisión de custodia**, se suma al TER del bajo coste (algunos brókeres la cobran por tener ETF).
+**Cómo se calcula.** Cada año el dinero crece a la rentabilidad bruta menos el TER: con un 5 % de mercado, el fondo al 2 % crece un 3 % y el indexado al 0,2 % crece un 4,8 %. Es una aproximación algo prudente: en la realidad el fondo cobra el TER a diario sobre su valor y el efecto es un poco mayor (con estos números, el fondo al 2 % se quedaría en unos 13.336 € en vez de 13.439 €). Las aportaciones mensuales se suman al final de cada mes y crecen igual. Si indicas una **comisión de custodia**, se suma al TER del bajo coste (algunos brókeres la cobran por tener ETF).
 
-**Cómo leer el resultado.** *Lo que te cuestan las comisiones extra* es la diferencia entre los dos valores finales. No son solo las comisiones cobradas: también incluye lo que ese dinero habría rentado si se hubiera quedado invertido. Por eso la diferencia crece mucho más deprisa que los años.
+**Cómo leer el resultado.** *Lo que te cuestan las comisiones extra* es la diferencia entre los dos valores finales. No son solo las comisiones cobradas: también incluye lo que ese dinero habría rentado si se hubiera quedado invertido. Por eso la diferencia crece mucho más deprisa que los años. Lo mismo vale para *lo que te quitan las comisiones* de cada fondo: es la diferencia con no pagar ninguna, rentabilidad perdida incluida, no solo lo cobrado.
 
 **Ejemplo trabajado.** 10.000 € de una vez, un 5 % anual de mercado y 10 años:
 

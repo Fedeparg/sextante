@@ -12,7 +12,7 @@ export const debtPayoffSchema = z.strictObject({
       z.strictObject({
         balance: amount("Outstanding balance today. A debt at 0 is ignored."),
         annualRate: percent(
-          "Nominal annual interest rate (TIN), charged monthly at annualRate / 12. Not the TAE, which also includes fees.",
+          "Nominal annual interest rate (TIN), charged monthly at annualRate / 12. Not the TAE, which is higher because it includes monthly compounding and fees.",
         ),
         minPayment: amount("Minimum monthly payment the lender requires."),
       }),

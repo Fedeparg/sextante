@@ -1031,7 +1031,7 @@
     "slug": "fondo-emergencia",
     "category": "ahorro",
     "title": "Emergency fund calculator",
-    "description": "Recommended months of essential expenses to keep as an emergency fund for the household's situation (3 for an employee or 6 for the self-employed, +3 with a variable income, +1 per dependant up to +3), the target amount, the gap from current savings, the months of expenses already covered and the whole months of saving needed to reach the target (null if nothing is saved each month). Amounts are in the user's currency (the tax calculators, in euros). Percentages are on a base of 100 (5 = 5%). Computation only, without reading user data; it is an indicative estimate, not advice.",
+    "description": "Recommended months of essential expenses to keep as an emergency fund for the household's situation, by a Sextante rule of thumb built on the usual 3-6 month guidance (3 for an employee or 6 for the self-employed, +3 with a variable income, +1 per dependant up to +3), the target amount, the gap from current savings, the months of expenses already covered and the whole months of saving needed to reach the target (null if nothing is saved each month). Amounts are in the user's currency (the tax calculators, in euros). Percentages are on a base of 100 (5 = 5%). Computation only, without reading user data; it is an indicative estimate, not advice.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1724,7 +1724,7 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 100,
-                "description": "Nominal annual interest rate (TIN), charged monthly at annualRate / 12. Not the TAE, which also includes fees."
+                "description": "Nominal annual interest rate (TIN), charged monthly at annualRate / 12. Not the TAE, which is higher because it includes monthly compounding and fees."
               },
               "minPayment": {
                 "type": "number",
