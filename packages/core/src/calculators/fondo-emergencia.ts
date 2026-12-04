@@ -77,15 +77,33 @@ function recommendedBreakdown(input: EmergencyFundInput): EmergencyFundMonths {
   };
 }
 
+/** Relative tolerance for whole months: 0.3 / 0.1 is 3.0000000000000004 in binary, still 3 months. */
+const MONTHS_EPSILON = 1e-9;
+
 export function computeEmergencyFund(input: EmergencyFundInput): EmergencyFundResult {
   const breakdown = recommendedBreakdown(input);
+  const recommendedMonths = breakdown.base + breakdown.variableIncome + breakdown.dependants;
+  const expenses = nonNegative(input.monthlyExpenses);
+  const saved = nonNegative(input.currentSavings);
+  const saving = nonNegative(input.monthlySaving);
+
+  const targetAmount = recommendedMonths * expenses;
+  const gap = Math.max(0, targetAmount - saved);
+  let monthsToTarget: number | null = null;
+  if (gap === 0) monthsToTarget = 0;
+  else if (saving > 0) {
+    // A tiny saving against a big gap can overflow to Infinity: that is "never" too.
+    const months = Math.ceil(gap / saving - MONTHS_EPSILON);
+    monthsToTarget = Number.isFinite(months) ? months : null;
+  }
+
   return {
-    recommendedMonths: breakdown.base + breakdown.variableIncome + breakdown.dependants,
+    recommendedMonths,
     breakdown,
-    targetAmount: 0,
-    gap: 0,
-    coveredMonths: null,
-    progress: 0,
-    monthsToTarget: null,
+    targetAmount,
+    gap,
+    coveredMonths: expenses > 0 ? saved / expenses : null,
+    progress: targetAmount > 0 ? Math.min(1, saved / targetAmount) : 1,
+    monthsToTarget,
   };
 }
