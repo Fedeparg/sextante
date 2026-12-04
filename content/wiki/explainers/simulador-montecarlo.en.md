@@ -6,8 +6,8 @@ The [FIRE calculator](/calculadoras/independencia-financiera) assumes the market
 
 **What a Monte Carlo is.** Instead of computing a single future, it simulates **5,000 financial lives**. Each one follows a random sequence of annual returns with the average and volatility you enter. Then it counts how many turn out well. Each life has two phases:
 
-1. **Accumulation.** Your wealth grows with that year's return plus your savings until it reaches the FIRE number (annual spending ÷ withdrawal rate).
-2. **Retirement.** From then on you stop contributing and withdraw your annual spending for the number of retirement years you chose. If at some point there isn't enough to cover a year, that life fails.
+1. **Accumulation.** Your wealth grows with that year's return plus your savings until it reaches the FIRE number (annual spending ÷ withdrawal rate, or that year's target if you add other income or taxes).
+2. **Retirement.** From then on you stop contributing and withdraw your annual spending (less that year's pension or part-time work, plus taxes if you turn them on) for the number of retirement years you chose. If at some point there isn't enough to cover a year, that life fails.
 
 **How to read the results.**
 
@@ -28,6 +28,10 @@ With the default values and a 60/40 portfolio, the probability of success rises 
 
 **Sensitivity table.** Below the fan chart you will see the probability of success at withdrawal rates from 3% to 5%, with everything else unchanged and **the same market scenarios**, so the differences between rows come only from the rate. A higher rate lowers the target (you get there sooner) but asks more of the portfolio during retirement. With the default values in the random model, going from 4% to 3% raises success from 70% to 86%.
 
+**Other income and taxes (optional).** They work as in the [FIRE calculator](/calculadoras/independencia-financiera), which explains how the target changes: a **state pension** from one age and **part-time work** until another reduce what you withdraw in those years, and the **tax** option makes the portfolio also pay the savings-base IRPF on the gain part of each withdrawal. With the default values, age 35 and a pension of €1,000 in 14 payments from 67, the median drops from 29 to **22 years**, and the probability of success stays at **70%** (71% without the pension). It does not rise because you retire seven years earlier, and the bridge years until the pension concentrate sequence risk. If you want more margin, lower the withdrawal rate: it also makes the bridge cheaper. With 50% of each withdrawal being gain, success barely falls (70%), but you get there a year later.
+
+**Flexible spending (optional).** You can choose to cut spending in bad years: in every retirement year that starts with the portfolio further below its peak since you retired than you set, you spend a percentage less that year (the pension and part-time work are not cut). It does not change when you retire, only how much you withdraw, so it never lowers the probability of success. With the default values, cutting 10% after 20% falls raises it from 71% to **77%**, and together with the pension above, to **83%**.
+
 **[The 4% rule](/aprende/regla-del-4).** It comes from the *Trinity study* (1998), which checked against US historical data that withdrawing 4% in the first year, adjusted for inflation, lasted 30 years in the vast majority of periods. For longer retirements, like FIRE ones, it is wise to lower the withdrawal rate or accept more risk. Try 50 years of retirement and 3.5% to see it.
 
 **Model limitations.**
@@ -35,8 +39,8 @@ With the default values and a 60/40 portfolio, the probability of success rises 
 - In the random model, each year's return is **independent** of the others and follows a lognormal distribution. Real markets have streaks and specific crises that this model does not reproduce; that is what the historical model is for.
 - The historical model uses **the US only**, one of the best-performing markets of the last century and a half (*survivorship bias*: others, like Japan since 1990, fared much worse). And history does not repeat exactly.
 - Everything is in **today's euros** (real terms), so the return you enter should be net of inflation.
-- It includes **no taxes or fees**. When you sell to withdraw money, capital gains are taxed. If you want a margin, lower the return.
-- Spending is fixed. In real life you can cut back in bad years, which greatly improves the odds of success.
+- It includes **no fees**: to account for them, lower the return. **Taxes** are only included if you turn the option on, with the assumptions the FIRE calculator explains (constant gain share, no other savings income and brackets in today's euros).
+- Without the flexible spending option, spending is fixed. With it, the rule is simple: a single cut, always the same size, in the years that start after a fall.
 - Scenarios use a fixed seed, so the same inputs always give the same result.
 
 It is a tool to understand risk, not a prediction or investment advice.

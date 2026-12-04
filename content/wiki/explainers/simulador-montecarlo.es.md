@@ -6,8 +6,8 @@ La [calculadora FIRE](/calculadoras/independencia-financiera) supone que el merc
 
 **Qué es un Monte Carlo.** En lugar de calcular un único futuro, se simulan **5.000 vidas financieras**. Cada una sigue una secuencia aleatoria de rentabilidades anuales con la media y la volatilidad que indiques. Después se cuenta cuántas salen bien. Cada vida pasa por dos fases:
 
-1. **Acumulación.** Tu patrimonio crece con la rentabilidad del año y tu ahorro hasta alcanzar el número FIRE (gasto anual ÷ tasa de retiro).
-2. **Retiro.** A partir de ahí dejas de aportar y retiras tu gasto anual durante los años de retiro que hayas elegido. Si en algún momento no llega para cubrir un año, esa vida fracasa.
+1. **Acumulación.** Tu patrimonio crece con la rentabilidad del año y tu ahorro hasta alcanzar el número FIRE (gasto anual ÷ tasa de retiro, o el objetivo de ese año si añades otros ingresos o impuestos).
+2. **Retiro.** A partir de ahí dejas de aportar y retiras tu gasto anual (menos la pensión o el trabajo parcial de ese año, más los impuestos si los activas) durante los años de retiro que hayas elegido. Si en algún momento no llega para cubrir un año, esa vida fracasa.
 
 **Cómo leer los resultados.**
 
@@ -28,6 +28,10 @@ Con los valores por defecto y una cartera 60/40, la probabilidad de éxito sube 
 
 **Tabla de sensibilidad.** Debajo del abanico verás la probabilidad de éxito con tasas de retiro del 3 % al 5 %, con el resto de datos iguales y **los mismos escenarios de mercado**, así que las diferencias entre filas se deben solo a la tasa. Una tasa más alta baja el objetivo (llegas antes) pero exige más a la cartera durante el retiro. Con los valores por defecto en el modelo aleatorio, pasar del 4 % al 3 % sube el éxito de un 70 % a un 86 %.
 
+**Otros ingresos e impuestos (opcional).** Funcionan igual que en la [calculadora FIRE](/calculadoras/independencia-financiera), que explica cómo cambia el objetivo: una **pensión pública** desde una edad y un **trabajo parcial** hasta otra reducen lo que retiras esos años, y la opción de **impuestos** hace que la cartera pague también el IRPF del ahorro sobre la parte de plusvalía de cada retirada. Con los valores por defecto, 35 años y una pensión de 1.000 € en 14 pagas desde los 67, la mediana baja de 29 a **22 años**, y la probabilidad de éxito queda en un **70 %** (un 71 % sin pensión). No sube porque te retiras siete años antes y los años de puente hasta la pensión concentran el riesgo de secuencia. Si quieres más margen, baja la tasa de retiro: también abarata el puente. Con un 50 % de plusvalía en cada retirada, el éxito apenas baja (un 70 %), pero llegas un año más tarde.
+
+**Gasto flexible (opcional).** Puedes elegir recortar el gasto en los años malos: en cada año de retiro que empieza con la cartera por debajo de su máximo desde que te retiraste más de lo que indiques, gastas un porcentaje menos ese año (la pensión y el trabajo parcial no se recortan). No cambia cuándo te retiras, solo cuánto retiras, así que nunca empeora la probabilidad de éxito. Con los valores por defecto, recortar un 10 % tras caídas del 20 % la sube de un 71 % a un **77 %**, y junto a la pensión anterior, a un **83 %**.
+
 **[La regla del 4 %](/aprende/regla-del-4).** Viene del *estudio Trinity* (1998), que comprobó con datos históricos de EE. UU. que retirar un 4 % el primer año, ajustado por inflación, aguantaba 30 años en la gran mayoría de los periodos. Para jubilaciones más largas, como las de FIRE, conviene bajar la tasa de retiro o aceptar más riesgo. Prueba con 50 años de retiro y un 3,5 % para verlo.
 
 **Limitaciones del modelo.**
@@ -35,8 +39,8 @@ Con los valores por defecto y una cartera 60/40, la probabilidad de éxito sube 
 - En el modelo aleatorio, las rentabilidades de cada año son **independientes** entre sí y siguen una distribución lognormal. Los mercados reales tienen rachas y crisis concretas que ese modelo no reproduce; para eso está el modelo histórico.
 - El modelo histórico usa **solo EE. UU.**, uno de los mercados que mejor se han comportado del último siglo y medio (*sesgo de supervivencia*: otros, como Japón desde 1990, lo pasaron mucho peor). Y la historia no se repite exacta.
 - Todo está en **euros de hoy** (términos reales), así que la rentabilidad que introduzcas debe estar descontada la inflación.
-- No incluye **impuestos ni comisiones**. Al vender para retirar dinero, la plusvalía tributa en la base del ahorro. Si quieres un margen, baja la rentabilidad.
-- El gasto es fijo. En la vida real puedes ajustarlo en los años malos, y eso mejora mucho la probabilidad de éxito.
+- No incluye **comisiones**: si quieres tenerlas en cuenta, baja la rentabilidad. Los **impuestos** solo se incluyen si activas la opción, con los supuestos que explica la calculadora FIRE (parte de plusvalía constante, sin otras rentas del ahorro y tramos en euros de hoy).
+- Sin la opción de gasto flexible, el gasto es fijo. Con ella, la regla es sencilla: un único recorte, siempre del mismo tamaño, en los años que empiezan tras una caída.
 - Los escenarios usan una semilla fija, así que los mismos datos dan siempre el mismo resultado.
 
 Es una herramienta para entender el riesgo, no una predicción ni un consejo de inversión.
