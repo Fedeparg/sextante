@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildRealisedGainsReport } from "@sextante/core/fiscal/realised-gains";
@@ -162,5 +162,19 @@ describe("DemoPortfolio", () => {
     const taxReport = screen.getByRole("region", { name: "Declaración de la Renta" });
     expect(within(taxReport).getByRole("combobox", { name: "Ejercicio" })).toHaveValue("2025");
     expect(within(taxReport).queryByRole("option", { name: /2031/ })).toBeNull();
+  });
+
+  it("does not count as tax report usage in the analytics", () => {
+    const track = vi.fn();
+    vi.stubGlobal("umami", { track });
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    renderWithIntl(<DemoPortfolio />);
+
+    const taxReport = screen.getByRole("region", { name: "Declaración de la Renta" });
+    fireEvent.change(within(taxReport).getByRole("combobox", { name: "Ejercicio" }), { target: { value: "2026" } });
+    fireEvent.click(within(taxReport).getByRole("button", { name: "Imprimir o guardar en PDF" }));
+
+    expect(track).not.toHaveBeenCalled();
+    print.mockRestore();
   });
 });
