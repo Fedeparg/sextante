@@ -26,13 +26,22 @@ import { useInputs } from "./use-inputs";
 const MODELS = ["lognormal", "historical"] as const;
 type ModelKind = (typeof MODELS)[number];
 
+/** A rate as the table prints it (`formatPercent` shows up to two decimals). */
+const shownRate = (rate: number) => Math.round(rate * 100) / 100;
+
 /**
- * The preset rates plus the chosen one, ascending: the table then always holds a row with the
- * headline's own figure, whatever rate the user types.
+ * Whether the chosen rate gets its own table row. A rate of 0 or below is not a withdrawal rate
+ * (the FIRE number falls back to 4 %), so it would label a row "0 %" with another rate's figures.
  */
-function sensitivityRates(chosen: number): readonly number[] {
-  if (!Number.isFinite(chosen) || SENSITIVITY_RATES.includes(chosen)) return SENSITIVITY_RATES;
-  return [...SENSITIVITY_RATES, chosen].sort((a, b) => a - b);
+const hasOwnRow = (chosen: number) => Number.isFinite(chosen) && chosen > 0;
+
+/**
+ * The presets the table simulates: all of them except the one that prints like the chosen rate,
+ * whose row is the headline itself. `?withdrawalRate=4.001` then shows one "4 %" row, not two.
+ */
+function presetsBesides(chosen: number): readonly number[] {
+  if (!hasOwnRow(chosen)) return SENSITIVITY_RATES;
+  return SENSITIVITY_RATES.filter((rate) => shownRate(rate) !== shownRate(chosen));
 }
 
 const FIRST_YEAR = firstItem(HISTORICAL_RETURNS).year;
@@ -53,8 +62,8 @@ export default function MonteCarloCalculator() {
   const model = useBoundOptionField<ModelKind>("model", "lognormal", MODELS);
   const stockShare = useBoundNumberField("stockShare", 60);
 
-  // 5,000 paths × ~120 years take about 60 ms on a laptop (more on a modest phone), and it
-  // recomputes on every keystroke. `useDeferredValue` tells React the simulation may lag
+  // The headline (5,000 paths × ~120 years) takes about 50 ms on an M1 Pro and the table about
+  // 30 ms more (several times that on a modest phone), and both recompute on every keystroke. `useDeferredValue` tells React the simulation may lag
   // "behind": the field updates instantly and the result is recomputed at low priority,
   // discarding intermediate computations while typing continues. A single object is deferred
   // so all values change together. The seed is fixed, so the result is identical on server
@@ -84,9 +93,15 @@ export default function MonteCarloCalculator() {
   // previous input: it is flagged and dimmed so nobody reads a stale result as the new one.
   const recalculating = inputs !== latestInputs;
   const result = useMemo(() => simulateFire(inputs), [inputs]);
-  // Same input at other withdrawal rates, with the same lives as the headline (same seed and path
-  // count): a row at the chosen rate then shows exactly the headline's probability.
-  const sensitivity = useMemo(() => withdrawalSensitivity(inputs, sensitivityRates(inputs.withdrawalRate)), [inputs]);
+  // Same input at the preset withdrawal rates, with the same lives as the headline (same seed and
+  // path count). The chosen rate's row is the headline result itself: same figure by construction
+  // and one simulation fewer.
+  const sensitivity = useMemo(() => {
+    const presets = withdrawalSensitivity(inputs, presetsBesides(inputs.withdrawalRate));
+    if (!hasOwnRow(inputs.withdrawalRate)) return presets;
+    const chosen = { rate: inputs.withdrawalRate, fireNumber: result.fireNumber, successRate: result.successRate };
+    return [...presets, chosen].sort((a, b) => a.rate - b.rate);
+  }, [inputs, result]);
 
   const { p10, p50, p90 } = result.yearsToFire;
   const medianLabel = p50 === null ? t("notReached") : p50 === 0 ? t("alreadyFree") : t("years", { years: p50 });
