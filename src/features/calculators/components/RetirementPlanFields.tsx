@@ -19,6 +19,11 @@ import { useInputs } from "./use-inputs";
 // (so a link carries over between them) and labels from each calculator's own namespace (`NumField`).
 // Every field starts "off" (zero income, no tax, fixed spending), so links and scenarios saved
 // before these fields existed give the same result as before.
+//
+// The number fields gated by a select (gain share, spending cut and its trigger) use URL keys that
+// differ from the MCP field names on purpose: saved scenarios store every field, defaults included,
+// and `list_saved_scenarios` tells MCP clients to reuse them with `calculate`. Under the MCP names, a
+// scenario saved with the tax off would still carry `withdrawalGainShare: 50` and switch it on.
 
 const TAX_MODES = ["none", "savings"] as const;
 type TaxMode = (typeof TAX_MODES)[number];
@@ -51,7 +56,7 @@ export function useRetirementPlanFields(): { fields: PlanFields; plan: Retiremen
   const partTimeMonthly = useBoundNumberField("partTimeMonthly", 0);
   const partTimeUntilAge = useBoundNumberField("partTimeUntilAge", DEFAULT_PART_TIME_UNTIL_AGE);
   const withdrawalTax = useBoundOptionField<TaxMode>("withdrawalTax", "none", TAX_MODES);
-  const withdrawalGainShare = useBoundNumberField("withdrawalGainShare", DEFAULT_GAIN_SHARE);
+  const withdrawalGainShare = useBoundNumberField("gainShare", DEFAULT_GAIN_SHARE);
 
   const fields: PlanFields = {
     currentAge,
@@ -119,8 +124,8 @@ type GuardrailInput = Pick<MonteCarloInput, "guardrailCut" | "guardrailDrawdown"
 /** Bound fields for the Monte Carlo's flexible spending and the core input they produce. */
 export function useGuardrailFields(): { fields: GuardrailFields; guardrail: GuardrailInput } {
   const spendingRule = useBoundOptionField<SpendingRule>("spendingRule", "fixed", SPENDING_RULES);
-  const guardrailCut = useBoundNumberField("guardrailCut", DEFAULT_GUARDRAIL_CUT);
-  const guardrailDrawdown = useBoundNumberField("guardrailDrawdown", DEFAULT_GUARDRAIL_DRAWDOWN);
+  const guardrailCut = useBoundNumberField("spendingCut", DEFAULT_GUARDRAIL_CUT);
+  const guardrailDrawdown = useBoundNumberField("cutDrawdown", DEFAULT_GUARDRAIL_DRAWDOWN);
 
   const fields: GuardrailFields = { spendingRule, guardrailCut, guardrailDrawdown };
   const values = useInputs(fields);

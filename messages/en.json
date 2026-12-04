@@ -365,7 +365,7 @@
         "partTimeMonthly": "Net monthly income from part-time work once retired (so-called Barista FIRE), in today's euros. It reduces what you withdraw from the portfolio until the age you set. Leave it at 0 if you don't plan to work.",
         "partTimeUntilAge": "The age at which you stop that work: from that year the portfolio covers that spending again.",
         "withdrawalTax": "When you sell to withdraw money, the gain is taxed in the savings base: 19% up to €6,000, 21% up to €50,000, 23% up to €200,000, 27% up to €300,000 and 30% above. With this option the portfolio pays your spending plus that tax, so the target rises.",
-        "withdrawalGainShare": "How much of each euro you sell is gain; the rest is what you put in and is not taxed. One estimate is (current value − amount contributed) ÷ current value of your portfolio. It tends to rise over the years."
+        "gainShare": "How much of each euro you sell is gain; the rest is what you put in and is not taxed. One estimate is (current value − amount contributed) ÷ current value of your portfolio. It tends to rise over the years."
       },
       "savingsGrowth": "Annual savings growth (%)",
       "monteCarloLink": "What if the market doesn't return the same every year? Try the Monte Carlo simulator.",
@@ -380,7 +380,7 @@
         "none": "No tax",
         "savings": "Savings-base IRPF (19-30%)"
       },
-      "withdrawalGainShare": "Share of each withdrawal that is gain (%)",
+      "gainShare": "Share of each withdrawal that is gain (%)",
       "planTargetNote": "With other income or taxes, the target depends on the year you retire (the chart's line): the FIRE number is the one for the year you reach it."
     },
     "simulador-montecarlo": {
@@ -427,10 +427,10 @@
         "partTimeMonthly": "Net monthly income from part-time work once retired (so-called Barista FIRE), in today's euros. It reduces what you withdraw from the portfolio until the age you set. Leave it at 0 if you don't plan to work.",
         "partTimeUntilAge": "The age at which you stop that work: from that year the portfolio covers that spending again.",
         "withdrawalTax": "When you sell to withdraw money, the gain is taxed in the savings base: 19% up to €6,000, 21% up to €50,000, 23% up to €200,000, 27% up to €300,000 and 30% above. With this option the portfolio pays your spending plus that tax, so the target rises.",
-        "withdrawalGainShare": "How much of each euro you sell is gain; the rest is what you put in and is not taxed. One estimate is (current value − amount contributed) ÷ current value of your portfolio. It tends to rise over the years.",
+        "gainShare": "How much of each euro you sell is gain; the rest is what you put in and is not taxed. One estimate is (current value − amount contributed) ÷ current value of your portfolio. It tends to rise over the years.",
         "spendingRule": "With flexible spending, in every retirement year that starts with the portfolio further below its peak since you retired than you set, you spend less. Many people would do this in a crisis, and it improves the probability of success. It does not change when you retire.",
-        "guardrailCut": "How much you lower spending in those years. The pension and part-time work are not cut.",
-        "guardrailDrawdown": "How far the portfolio must have fallen from its peak (since you retired) for you to cut. With 20, you cut in the years that start 20% or more below it."
+        "spendingCut": "How much you lower spending in those years. The pension and part-time work are not cut.",
+        "cutDrawdown": "How far the portfolio must have fallen from its peak (since you retired) for you to cut. With 20, you cut in the years that start 20% or more below it."
       },
       "model": "Return model",
       "models": {
@@ -454,14 +454,14 @@
         "none": "No tax",
         "savings": "Savings-base IRPF (19-30%)"
       },
-      "withdrawalGainShare": "Share of each withdrawal that is gain (%)",
+      "gainShare": "Share of each withdrawal that is gain (%)",
       "spendingRule": "Spending in retirement",
       "spendingRules": {
         "fixed": "Fixed",
         "guardrail": "Flexible: cut after a fall"
       },
-      "guardrailCut": "Spending cut (%)",
-      "guardrailDrawdown": "After a fall from the peak of (%)"
+      "spendingCut": "Spending cut (%)",
+      "cutDrawdown": "After a fall from the peak of (%)"
     },
     "hipoteca-fija": {
       "title": "Fixed-rate mortgage calculator",

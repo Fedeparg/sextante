@@ -365,7 +365,7 @@
         "partTimeMonthly": "Ingresos netos al mes de un trabajo parcial una vez retirado (el llamado Barista FIRE), en euros de hoy. Reducen lo que retiras de la cartera hasta la edad que indiques. Déjalo en 0 si no piensas trabajar.",
         "partTimeUntilAge": "Edad a la que dejas ese trabajo: desde ese año la cartera vuelve a cubrir ese gasto.",
         "withdrawalTax": "Al vender para retirar dinero, la plusvalía tributa en la base del ahorro: 19 % hasta 6.000 €, 21 % hasta 50.000 €, 23 % hasta 200.000 €, 27 % hasta 300.000 € y 30 % por encima. Con esta opción la cartera paga tu gasto más ese impuesto, así que el objetivo sube.",
-        "withdrawalGainShare": "Qué parte de cada euro que vendes es ganancia; el resto es lo que aportaste y no tributa. Una aproximación es (valor actual − lo aportado) ÷ valor actual de tu cartera. Suele subir con los años."
+        "gainShare": "Qué parte de cada euro que vendes es ganancia; el resto es lo que aportaste y no tributa. Una aproximación es (valor actual − lo aportado) ÷ valor actual de tu cartera. Suele subir con los años."
       },
       "savingsGrowth": "Crecimiento anual del ahorro (%)",
       "monteCarloLink": "¿Y si el mercado no da la misma rentabilidad cada año? Pruébalo en el simulador Monte Carlo.",
@@ -380,7 +380,7 @@
         "none": "Sin impuestos",
         "savings": "IRPF del ahorro (19-30 %)"
       },
-      "withdrawalGainShare": "Parte de cada retirada que es plusvalía (%)",
+      "gainShare": "Parte de cada retirada que es plusvalía (%)",
       "planTargetNote": "Con otros ingresos o impuestos, el objetivo depende del año en que te retires (la línea del gráfico): el número FIRE es el del año en que lo alcanzas."
     },
     "simulador-montecarlo": {
@@ -427,10 +427,10 @@
         "partTimeMonthly": "Ingresos netos al mes de un trabajo parcial una vez retirado (el llamado Barista FIRE), en euros de hoy. Reducen lo que retiras de la cartera hasta la edad que indiques. Déjalo en 0 si no piensas trabajar.",
         "partTimeUntilAge": "Edad a la que dejas ese trabajo: desde ese año la cartera vuelve a cubrir ese gasto.",
         "withdrawalTax": "Al vender para retirar dinero, la plusvalía tributa en la base del ahorro: 19 % hasta 6.000 €, 21 % hasta 50.000 €, 23 % hasta 200.000 €, 27 % hasta 300.000 € y 30 % por encima. Con esta opción la cartera paga tu gasto más ese impuesto, así que el objetivo sube.",
-        "withdrawalGainShare": "Qué parte de cada euro que vendes es ganancia; el resto es lo que aportaste y no tributa. Una aproximación es (valor actual − lo aportado) ÷ valor actual de tu cartera. Suele subir con los años.",
+        "gainShare": "Qué parte de cada euro que vendes es ganancia; el resto es lo que aportaste y no tributa. Una aproximación es (valor actual − lo aportado) ÷ valor actual de tu cartera. Suele subir con los años.",
         "spendingRule": "Con gasto flexible, en cada año de retiro que empieza con la cartera por debajo de su máximo desde que te retiraste más de lo que indiques, gastas menos. Es lo que haría mucha gente en una crisis y mejora la probabilidad de éxito. No cambia cuándo te retiras.",
-        "guardrailCut": "Cuánto bajas el gasto en esos años. La pensión y el trabajo parcial no se recortan.",
-        "guardrailDrawdown": "Cuánto tiene que haber caído la cartera desde su máximo (desde que te retiraste) para que recortes. Con 20, recortas en los años que empiezan un 20 % o más por debajo."
+        "spendingCut": "Cuánto bajas el gasto en esos años. La pensión y el trabajo parcial no se recortan.",
+        "cutDrawdown": "Cuánto tiene que haber caído la cartera desde su máximo (desde que te retiraste) para que recortes. Con 20, recortas en los años que empiezan un 20 % o más por debajo."
       },
       "model": "Modelo de rentabilidades",
       "models": {
@@ -454,14 +454,14 @@
         "none": "Sin impuestos",
         "savings": "IRPF del ahorro (19-30 %)"
       },
-      "withdrawalGainShare": "Parte de cada retirada que es plusvalía (%)",
+      "gainShare": "Parte de cada retirada que es plusvalía (%)",
       "spendingRule": "Gasto en el retiro",
       "spendingRules": {
         "fixed": "Fijo",
         "guardrail": "Flexible: recorta tras una caída"
       },
-      "guardrailCut": "Recorte del gasto (%)",
-      "guardrailDrawdown": "Tras una caída desde el máximo de (%)"
+      "spendingCut": "Recorte del gasto (%)",
+      "cutDrawdown": "Tras una caída desde el máximo de (%)"
     },
     "hipoteca-fija": {
       "title": "Calculadora de hipoteca a tipo fijo",
