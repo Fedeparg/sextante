@@ -21,7 +21,8 @@
       "tagline": "Toma el rumbo de tu dinero",
       "subcopy": "Calculadoras claras para cada decisión y toda tu inversión en un mismo sitio: reúne lo que tienes en distintos bancos, síguelo con cotizaciones al día y, si quieres, conéctalo a tu propio asistente de IA. La visión completa de tu dinero, para que las decisiones las tomes tú.",
       "ctaCalculators": "Explorar calculadoras",
-      "ctaPortfolio": "Crea tu cartera"
+      "ctaPortfolio": "Crea tu cartera",
+      "ctaDemo": "Ver una cartera de ejemplo"
     },
     "pillars": {
       "heading": "Tu instrumento para orientarte",
@@ -1291,7 +1292,9 @@
       "submit": "Enviar enlace de acceso",
       "sending": "Enviando…",
       "sent": "Si ese correo es válido, te hemos enviado un enlace de acceso. Revisa tu bandeja de entrada.",
-      "error": "No hemos podido enviar el enlace. Inténtalo de nuevo en un momento."
+      "error": "No hemos podido enviar el enlace. Inténtalo de nuevo en un momento.",
+      "demoPrompt": "¿Quieres ver la cartera antes de crear una cuenta?",
+      "demoLink": "Prueba la cartera de ejemplo"
     },
     "verify": {
       "verifying": "Comprobando tu enlace…",

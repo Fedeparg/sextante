@@ -21,7 +21,8 @@
       "tagline": "Take the helm of your money",
       "subcopy": "Clear calculators for every decision and all your investments in one place: bring together what you hold across different banks, track it with up-to-date prices and, if you like, connect it to your own AI assistant. The full picture of your money, so the decisions are yours.",
       "ctaCalculators": "Explore calculators",
-      "ctaPortfolio": "Create your portfolio"
+      "ctaPortfolio": "Create your portfolio",
+      "ctaDemo": "See a sample portfolio"
     },
     "pillars": {
       "heading": "Your instrument to find your bearings",
@@ -1291,7 +1292,9 @@
       "submit": "Send sign-in link",
       "sending": "Sending…",
       "sent": "If that email is valid, we've sent you a sign-in link. Check your inbox.",
-      "error": "We couldn't send the link. Please try again in a moment."
+      "error": "We couldn't send the link. Please try again in a moment.",
+      "demoPrompt": "Want to see the portfolio before creating an account?",
+      "demoLink": "Try the sample portfolio"
     },
     "verify": {
       "verifying": "Checking your link…",
