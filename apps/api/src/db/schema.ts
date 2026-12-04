@@ -269,7 +269,7 @@ export const savingsPendingBalances = pgTable(
   ],
 );
 
-export type PositionLotKind = 'buy' | 'sell';
+export type PositionLotKind = 'buy' | 'sell' | 'transfer_out' | 'transfer_in';
 
 export type PositionLot = typeof positionLots.$inferSelect;
 
