@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useRef } from "react";
 import { useTranslations } from "next-intl";
 
 /** Titled group of fields, for calculators with many inputs of different kinds. */
@@ -49,14 +49,14 @@ const GROUP_COLUMNS: Record<NonNullable<FieldGroup["columns"]>, string> = {
 
 export default function CalculatorLayout(props: Props) {
   const { results, notice, summary } = props;
-  const resultsId = useId();
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   // The summary shares a wrapper with the fields only: `sticky` holds it in view while the
   // fields scroll past and releases it where they end, so it never covers the full result.
   const withSummary = (fields: React.ReactNode) =>
     summary ? (
       <div className="grid gap-3 content-start">
-        <ResultSummary resultsId={resultsId}>{summary}</ResultSummary>
+        <ResultSummary onJump={() => resultsRef.current?.focus()}>{summary}</ResultSummary>
         {fields}
       </div>
     ) : (
@@ -79,7 +79,7 @@ export default function CalculatorLayout(props: Props) {
               ))}
             </div>,
           )}
-          <div id={resultsId} className="grid gap-6 scroll-mt-4">
+          <div ref={resultsRef} tabIndex={summary ? -1 : undefined} className="grid gap-6 scroll-mt-4 outline-hidden">
             {results}
           </div>
         </>
@@ -90,7 +90,7 @@ export default function CalculatorLayout(props: Props) {
               {props.inputs}
             </div>,
           )}
-          <div id={resultsId} className="grid gap-6 scroll-mt-4">
+          <div ref={resultsRef} tabIndex={summary ? -1 : undefined} className="grid gap-6 scroll-mt-4 outline-hidden">
             {results}
           </div>
         </>
@@ -101,7 +101,11 @@ export default function CalculatorLayout(props: Props) {
               {props.inputs}
             </div>,
           )}
-          <div id={resultsId} className="grid gap-6 content-start scroll-mt-4">
+          <div
+            ref={resultsRef}
+            tabIndex={summary ? -1 : undefined}
+            className="grid gap-6 content-start scroll-mt-4 outline-hidden"
+          >
             {results}
           </div>
         </div>
@@ -110,8 +114,12 @@ export default function CalculatorLayout(props: Props) {
   );
 }
 
-/** Mobile-only result sentence with a link to the full result (see `CommonProps.summary`). */
-function ResultSummary({ resultsId, children }: { resultsId: string; children: React.ReactNode }) {
+/**
+ * Mobile-only result sentence with a jump to the full result (see `CommonProps.summary`). A button
+ * that moves focus (focusing also scrolls) instead of an `#id` link: a fragment would stay in the
+ * address bar and in the "Copy link" URL.
+ */
+function ResultSummary({ onJump, children }: { onJump: () => void; children: React.ReactNode }) {
   const t = useTranslations("calculator.summary");
   return (
     <aside
@@ -119,9 +127,9 @@ function ResultSummary({ resultsId, children }: { resultsId: string; children: R
       className="sticky top-2 z-10 rounded-xl border border-brand bg-brand-soft p-3 text-sm text-brand shadow-sm md:hidden"
     >
       <p className="font-semibold">{children}</p>
-      <a href={`#${resultsId}`} className="mt-1 inline-block underline underline-offset-2">
+      <button type="button" onClick={onJump} className="mt-1 underline underline-offset-2">
         {t("jump")}
-      </a>
+      </button>
     </aside>
   );
 }
