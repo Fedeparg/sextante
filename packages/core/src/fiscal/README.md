@@ -146,8 +146,59 @@ report (`realised-gains.ts`), with the same rules.
   sales of the same tax year.)
 - The rest of the savings base (dividends, interest, other sales), which can push the gain into
   a higher bracket.
-- Withholding, reduction coefficients (coeficientes de abatimiento, DT 9ª), non-residents,
-  tax-deferred fund switches (traspasos, art. 94) and foral specifics.
+- Withholding, reduction coefficients (coeficientes de abatimiento, DT 9ª), non-residents and
+  foral specifics. (Fund transfers, art. 94, are in `fund-transfers.ts`.)
+
+## `fund-transfers.ts`
+
+Fund transfers (traspasos) between investment funds: art. 94.1.a Ley 35/2006. When the amount
+of a reimbursement is reinvested in another fund through the regulated procedure, «no procederá
+computar la ganancia o pérdida patrimonial, y las nuevas acciones o participaciones suscritas
+conservarán el valor y la fecha de adquisición de las acciones o participaciones transmitidas o
+reembolsadas» (no gain or loss is computed, and the new units keep the acquisition value and
+date of the units transferred). Source: https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#a94
+
+**Models**
+
+- A transfer is two lots sharing a `transferId`: `transfer_out` in the source fund and
+  `transfer_in` in the destination. `walkLots` consumes the out-leg by FIFO (art. 94.1.a, first
+  paragraph: the units reimbursed are the oldest) and records the pieces in `transfers`, never as a
+  sale. `resolveFundTransfers` turns them into destination pieces: the in-leg's units are shared
+  in proportion to the units of each piece (the last one takes the remainder), each piece keeps its
+  total acquisition value and its date, and `walkLots(lots, { inherited })` places them in the
+  destination's FIFO queue by that date, not at the end (a later sale consumes them before any
+  purchase dated after them, and a sale before the transfer cannot touch them).
+- Transfers are resolved in the chronological order of their out-legs, so chains (A → B → C) and
+  round trips (A → B → A) work: each source is walked with the transfers into it already resolved.
+- Verified against the worked example of the AEAT Manual práctico de Renta 2025, chapter 11,
+  "Régimen especial de diferimiento de la tributación" (10 units of fund "Z", acquisition value
+  €53,110, transferred on 10/07/2025 at €6,000: the €6,890 gain is not computed and the new units
+  keep the 1998, 2000 and 2004 dates and the €53,110 value). See `fund-transfers.test.ts`.
+- **Fees (interpretation, pending review by the tax adviser):** the fees of the transfer go on the
+  in-leg and are added to the acquisition value of the units received, spread per unit, under the
+  general rule of art. 35.1.b LIRPF (the acquisition value includes «los gastos y tributos
+  inherentes a la adquisición»). No DGT ruling specific to transfer fees was found; the CNMV
+  notes that a transfer may carry the source fund's reimbursement fee and the destination's
+  subscription fee (https://www.cnmv.es/DocPortal/Publicaciones/Fichas/TraspasosEntreFondosDeInversion.pdf).
+- **Two-month rule:** units received are not an acquisition for art. 33.5.f (they keep the date of
+  the source units), so an in-leg never defers a loss in the destination. A transfer out of units
+  that block an earlier deferred loss is not followed to the destination (limitation).
+- **Report and rates:** `buildRealisedGainsReport` resolves every transfer across securities
+  before matching sales; `referenceRatesNeeded` asks for rates from the inherited purchase dates
+  (the FX difference of a foreign-currency fund uses the rate of the original purchase).
+- **Per-position views:** without the source history, an in-leg counts as a purchase at its own
+  price on its date. The API stores on both legs the carried moving-average cost per unit, so the
+  portfolio snapshot and the history chart keep the invested amount across the transfer; the sale
+  simulation receives the inherited pieces when the web app has the whole history.
+
+**Does not model**
+
+- Who may use the regime: listed funds (ETFs) are excluded since 1 January 2022 (art. 94.1.a, last
+  paragraph, as amended by Ley 11/2021), as are transfers where the money reaches the taxpayer, and
+  foreign SICAVs need the conditions of art. 94.2. The API only checks that both positions are funds
+  (`assetClass: "fund"`, which also covers ETFs): the UI warns that ETFs are excluded.
+- Transfers between currencies (the API rejects them) and partial transfers of a lot's fees in a
+  different currency.
 
 ## `fx-reference.ts`
 
