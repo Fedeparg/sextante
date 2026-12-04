@@ -1636,6 +1636,7 @@
       "priceFrom": "Prefilled with the {date} quote.",
       "priceNotConvertible": "There is no {from}→{to} exchange rate, so nothing was prefilled: enter the price in {to}.",
       "noPrice": "There is no quote for this symbol yet: enter the price by hand.",
+      "inheritedUnavailable": "The full history could not be loaded: units received by transfer are computed at the carried cost and on the transfer date, not with their original dates and costs.",
       "fees": "Sale fees ({currency})",
       "incomplete": "Enter how many units you would sell and at what price.",
       "insufficient": "You cannot sell more than you hold: {available} units are available.",

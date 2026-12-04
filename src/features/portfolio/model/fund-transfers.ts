@@ -32,3 +32,11 @@ export function inheritedForSimulation(lots: readonly PositionLot[]): Map<string
 export function hasFundTransfers(positions: readonly { lots: readonly Pick<PositionLot, "kind">[] }[]): boolean {
   return positions.some((p) => p.lots.some((lot) => lot.kind === "transfer_in" || lot.kind === "transfer_out"));
 }
+
+/**
+ * The simulation of a position that received a transfer falls back to the carried cost on the
+ * transfer date when the whole history could not be loaded: the user must be told.
+ */
+export function inheritedUnavailable(receivesTransfers: boolean, status: "loading" | "ready" | "error"): boolean {
+  return receivesTransfers && status === "error";
+}

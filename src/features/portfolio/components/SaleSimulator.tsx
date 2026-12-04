@@ -15,7 +15,7 @@ import { signedTone } from "@/shared/format/signed-tone";
 import { useFormat } from "@/shared/format/use-format";
 import type { PositionLot, PriceInfo, Position } from "@sextante/core/portfolio/types";
 import { ALL_LOTS_PATH } from "@/features/portfolio/api";
-import { inheritedForSimulation } from "@/features/portfolio/model/fund-transfers";
+import { inheritedForSimulation, inheritedUnavailable } from "@/features/portfolio/model/fund-transfers";
 import { NO_STORE } from "@/shared/api/client";
 import { useApiQuery } from "@/shared/api/use-api-query";
 import SaleMatchesTable from "./SaleMatchesTable";
@@ -114,6 +114,9 @@ export default function SaleSimulator({ position, lots, price, rates }: Props) {
 
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4">
+      {inheritedUnavailable(receivesTransfers, history.status) && (
+        <Notice variant="warning">{t("inheritedUnavailable")}</Notice>
+      )}
       <div className="flex flex-col gap-1">
         <h4 className="text-sm font-semibold text-foreground">{t("title")}</h4>
         <p className="text-xs text-muted">{t("intro")}</p>

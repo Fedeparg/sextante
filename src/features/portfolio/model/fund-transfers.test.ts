@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Position, PositionLot } from "@sextante/core/portfolio/types";
-import {
-  hasFundTransfers,
-  inheritedForSimulation,
-  inheritedUnavailable,
-  transferDestinations,
-} from "./fund-transfers";
+import { hasFundTransfers, inheritedForSimulation, inheritedUnavailable, transferDestinations } from "./fund-transfers";
 
 const position = (overrides: Partial<Position> & Pick<Position, "id">): Position => ({
   ticker: overrides.id.toUpperCase(),

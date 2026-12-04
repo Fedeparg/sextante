@@ -1636,6 +1636,7 @@
       "priceFrom": "Prellenado con la cotización del {date}.",
       "priceNotConvertible": "No hay tipo de cambio {from}→{to}, así que no se ha prellenado: escribe el precio en {to}.",
       "noPrice": "Todavía no hay cotización de este símbolo: escribe el precio a mano.",
+      "inheritedUnavailable": "No se ha podido cargar el historial completo: las participaciones recibidas por traspaso se calculan con el coste trasladado y la fecha del traspaso, no con las fechas y costes de origen.",
       "fees": "Comisiones de la venta ({currency})",
       "incomplete": "Indica cuántas participaciones venderías y a qué precio.",
       "insufficient": "No puedes vender más de lo que tienes: hay {available} participaciones disponibles.",
