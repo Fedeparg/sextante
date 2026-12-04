@@ -107,6 +107,7 @@ describe("DemoPortfolio", () => {
       .getAllByRole("row")
       .filter((row) => row.textContent?.includes("Iberdrola"));
     expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) expect(row.textContent).toContain("1.428,00");
+    // es-ES does not group four-digit amounts: "+1428,00 €".
+    for (const row of rows) expect(row.textContent).toContain(es.formatSignedCurrency(1428, "EUR"));
   });
 });

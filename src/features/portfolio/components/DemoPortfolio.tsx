@@ -3,14 +3,20 @@
 import { useId } from "react";
 import { useTranslations } from "next-intl";
 
+import type { IncomeEvent } from "@sextante/core/fiscal/income";
+import type { PendingNegative } from "@sextante/core/fiscal/savings-base";
 import { buildDemoPortfolio } from "@/features/portfolio/demo/build";
 import { PortfolioDemoProvider } from "@/features/portfolio/portfolio-demo";
 import DisplayCurrencySelect from "./DisplayCurrencySelect";
 import { StaticPortfolioDataProvider } from "./PortfolioDataProvider";
 import PortfolioSummaryTab from "./PortfolioSummaryTab";
+import RealisedGainsReport from "./RealisedGainsReport";
 
 /** Built once per page load: the sample is static and deterministic. */
 const DEMO = buildDemoPortfolio();
+/** The sample has no dividends or interest, and no losses carried from earlier years. */
+const NO_INCOME: IncomeEvent[] = [];
+const NO_PENDING_BALANCES: PendingNegative[] = [];
 
 /**
  * The public, read-only portfolio demo: the real portfolio components fed with the static sample
@@ -19,7 +25,9 @@ const DEMO = buildDemoPortfolio();
  */
 export default function DemoPortfolio() {
   const t = useTranslations("portfolio.demo");
+  const tTax = useTranslations("portfolio.taxReturn");
   const summaryId = useId();
+  const taxId = useId();
 
   return (
     <PortfolioDemoProvider demo={DEMO}>
@@ -38,6 +46,23 @@ export default function DemoPortfolio() {
               <DisplayCurrencySelect />
             </div>
             <PortfolioSummaryTab />
+          </section>
+
+          <section aria-labelledby={taxId} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 id={taxId} className="text-xl font-semibold text-foreground">
+                {tTax("title")}
+              </h2>
+              <p className="text-sm text-muted">{tTax("subtitle")}</p>
+            </div>
+            <RealisedGainsReport
+              positions={DEMO.realisedGains.positions}
+              income={NO_INCOME}
+              pendingBalances={NO_PENDING_BALANCES}
+              assetClasses={DEMO.realisedGains.assetClasses}
+              rates={DEMO.realisedGains.rates}
+              ratesLoaded
+            />
           </section>
         </div>
       </StaticPortfolioDataProvider>
