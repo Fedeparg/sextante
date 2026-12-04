@@ -154,6 +154,12 @@ export class PositionsService {
       (dto.avgPrice !== undefined && !sameAmount(dto.avgPrice.toString(), current.avgPrice));
 
     const row = await this.db.transaction(async (tx) => {
+      // A transfer moved cost in this currency and between funds: neither may change under it.
+      const changesCurrency = dto.currency !== undefined && dto.currency !== current.currency;
+      const changesClass = dto.assetClass !== undefined && dto.assetClass !== current.assetClass;
+      if ((changesCurrency || changesClass) && (await this.lots.transfersOf(tx, id)).length > 0) {
+        throw hasTransfers();
+      }
       const [updated] = await tx
         .update(positions)
         .set({
@@ -195,23 +201,17 @@ export class PositionsService {
   }
 
   /**
-   * Deletes one of the user's positions: 404 if it does not exist or belongs to another user. Its
-   * fund transfers go too, so the other fund gets its units back (or loses the ones it received).
+   * Deletes one of the user's positions: 404 if it does not exist or belongs to another user. A
+   * fund with transfers answers 409 `HAS_TRANSFERS`: deleting it would silently give the other fund
+   * its units back (or take the ones it received); the transfers are deleted first, from the lots.
    */
   async remove(userId: string, id: string): Promise<void> {
-    const others = await this.db.transaction(async (tx) => {
+    await this.db.transaction(async (tx) => {
       await findOwnedPosition(tx, userId, id);
-      const outIds = await this.lots.transfersOf(tx, id);
-      const touched = await this.lots.deleteTransfers(tx, userId, outIds);
+      if ((await this.lots.transfersOf(tx, id)).length > 0) throw hasTransfers();
       const deleted = await tx.delete(positions).where(ownedPosition(userId, id)).returning({ id: positions.id });
       if (deleted.length === 0) throw positionNotFound();
-      const remaining = [...touched].filter((other) => other !== id);
-      for (const other of remaining) await this.lots.recompute(tx, other);
-      return remaining;
     });
-    for (const positionId of others) {
-      this.events.emit(LOT_CHANGED_EVENT, { userId, positionId } satisfies LotChangedEvent);
-    }
   }
 
   /**
@@ -315,4 +315,12 @@ function sameSymbol(userId: string, ticker: string, excludeId?: string): SQL[] {
   const conditions = [eq(positions.userId, userId), eq(positions.ticker, ticker)];
   if (excludeId) conditions.push(ne(positions.id, excludeId));
   return conditions;
+}
+
+/** 409 for a change that would break a fund transfer's other leg. */
+function hasTransfers(): ConflictException {
+  return new ConflictException({
+    code: 'HAS_TRANSFERS',
+    message: 'Esta posición tiene traspasos registrados: elimínalos antes de borrarla o de cambiar su divisa o tipo',
+  });
 }
