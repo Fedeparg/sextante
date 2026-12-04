@@ -50,3 +50,8 @@ export function estimateSavingsTax(gain: number): SavingsTaxEstimate {
     marginal: marginalRate(base, IRPF_SAVINGS_SCALE),
   };
 }
+
+export function grossUpForSavingsTax(net: number, gainSharePct: number): number {
+  void gainSharePct;
+  return net;
+}

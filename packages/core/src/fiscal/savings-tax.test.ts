@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { estimateSavingsTax, savingsTax } from "./savings-tax.js";
+import { estimateSavingsTax, grossUpForSavingsTax, savingsTax } from "./savings-tax.js";
 
 describe("savingsTax", () => {
   it("base 0: tax 0 and null average rate", () => {
@@ -62,5 +62,41 @@ describe("estimateSavingsTax", () => {
     const est = estimateSavingsTax(Number.POSITIVE_INFINITY);
     expect(Number.isNaN(est.tax)).toBe(true);
     expect(est.effectiveRate).toBeNull();
+  });
+});
+
+describe("grossUpForSavingsTax", () => {
+  it("without gains in the withdrawal there is no tax: gross = net, bit for bit", () => {
+    expect(grossUpForSavingsTax(24000, 0)).toBe(24000);
+    expect(grossUpForSavingsTax(0.1 + 0.2, 0)).toBe(0.1 + 0.2);
+  });
+
+  it("a zero or negative need withdraws nothing", () => {
+    expect(grossUpForSavingsTax(0, 50)).toBe(0);
+    expect(grossUpForSavingsTax(-100, 50)).toBe(0);
+  });
+
+  it("all-gain withdrawal at the first bracket edge: €6,000 gross pays €1,140 and nets €4,860", () => {
+    // 6,000 × 19% = 1,140 → net 4,860, so a net need of 4,860 is a gross 6,000.
+    expect(grossUpForSavingsTax(4860, 100)).toBeCloseTo(6000, 9);
+  });
+
+  it("half-gain withdrawal at the same edge: €12,000 gross realises €6,000 of gain", () => {
+    // Gain 12,000 × 50% = 6,000 → tax 1,140 → net 10,860.
+    expect(grossUpForSavingsTax(10860, 50)).toBeCloseTo(12000, 9);
+  });
+
+  it("crosses into the 21% bracket", () => {
+    // All gain. Up to 6,000 of gain the net is 4,860; each extra gross euro nets 0.79.
+    // Gross = 6,000 + (20,000 − 4,860) / 0.79 = 25,164.556962…
+    const gross = grossUpForSavingsTax(20000, 100);
+    expect(gross).toBeCloseTo(6000 + 15140 / 0.79, 6);
+    expect(gross - estimateSavingsTax(gross).tax).toBeCloseTo(20000, 6);
+  });
+
+  it("reaches the top 30% bracket", () => {
+    // Net at the 300,000 edge: 300,000 − 71,880 = 228,120; above it each gross euro nets 0.70.
+    const gross = grossUpForSavingsTax(228120 + 7000, 100);
+    expect(gross).toBeCloseTo(310000, 6);
   });
 });
