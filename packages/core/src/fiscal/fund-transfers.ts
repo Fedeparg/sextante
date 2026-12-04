@@ -2,6 +2,7 @@
 // computes no gain, and the new units keep the acquisition value and date of the units transferred.
 // Pure core module. Scope, fee rule and sources: see ./README.md.
 
+import { QUANTITY_EPSILON } from "../inputs.js";
 import { compareTradeLots, transferIdOf, walkLots, type OpenLot, type TradeLot } from "./plusvalias.js";
 
 /** Sanitised fee: non-finite or negative counts as 0. */
@@ -20,7 +21,9 @@ const feeOf = (lot: TradeLot) => (Number.isFinite(lot.fees) && lot.fees > 0 ? lo
  */
 function toDestinationPieces(source: readonly OpenLot[], outLot: TradeLot, inLot: TradeLot): OpenLot[] {
   const matched = source.reduce((sum, piece) => sum + piece.quantity, 0);
-  const share = outLot.quantity > 0 ? Math.min(1, matched / outLot.quantity) : 0;
+  // Within the quantity tolerance it matched everything: float leftovers must not become a piece.
+  const share =
+    outLot.quantity <= 0 ? 0 : matched + QUANTITY_EPSILON >= outLot.quantity ? 1 : matched / outLot.quantity;
   const units = inLot.quantity * share;
   const feesPerUnit = (feeOf(inLot) + feeOf(outLot)) / inLot.quantity;
 
