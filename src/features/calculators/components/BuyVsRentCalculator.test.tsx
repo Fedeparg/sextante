@@ -47,7 +47,8 @@ describe("BuyVsRentCalculator result summary (mobile)", () => {
       const messages = MESSAGES[locale];
       const texts = messages.calc["hipoteca-vs-alquiler"];
       const result = computeBuyVsRent(DEFAULTS);
-      const amount = getFormatters(locale).formatEUR(Math.abs(result.difference));
+      // `toHaveTextContent` collapses whitespace, including the no-break space `Intl` puts before "€".
+      const amount = getFormatters(locale).formatEUR(Math.abs(result.difference)).replace(/\s/gu, " ");
 
       const summary = screen.getByRole("complementary", { name: messages.calculator.summary.label });
       expect(summary).toHaveTextContent(amount);
