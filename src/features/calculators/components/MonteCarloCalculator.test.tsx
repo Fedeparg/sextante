@@ -123,7 +123,7 @@ describe("MonteCarloCalculator — retirement plan and flexible spending", () =>
     expect(screen.getByRole("spinbutton", { name: texts.statePensionMonthly })).toHaveValue("0");
     expect(screen.getByRole("combobox", { name: texts.withdrawalTax })).toHaveValue("none");
     expect(screen.getByRole("combobox", { name: texts.spendingRule })).toHaveValue("fixed");
-    expect(screen.queryByRole("spinbutton", { name: texts.guardrailCut })).toBeNull();
+    expect(screen.queryByRole("spinbutton", { name: texts.spendingCut })).toBeNull();
     expect(headlineSuccess(texts.successRate)).toBe(formatPercent(simulateFire(DEFAULTS).successRate * 100));
   });
 
@@ -132,10 +132,10 @@ describe("MonteCarloCalculator — retirement plan and flexible spending", () =>
       currentAge: 40,
       statePensionMonthly: 1000,
       withdrawalTax: "savings",
-      withdrawalGainShare: 40,
+      gainShare: 40,
       spendingRule: "guardrail",
-      guardrailCut: 15,
-      guardrailDrawdown: 25,
+      spendingCut: 15,
+      cutDrawdown: 25,
     };
     const query = new URLSearchParams(Object.entries(link).map(([k, v]) => [k, String(v)]));
     window.history.replaceState(null, "", `/calculadoras/simulador-montecarlo?${query.toString()}`);
@@ -158,8 +158,8 @@ describe("MonteCarloCalculator — retirement plan and flexible spending", () =>
 
     await user.selectOptions(screen.getByRole("combobox", { name: texts.spendingRule }), "guardrail");
 
-    expect(screen.getByRole("spinbutton", { name: texts.guardrailCut })).toHaveValue("10");
-    expect(screen.getByRole("spinbutton", { name: texts.guardrailDrawdown })).toHaveValue("20");
+    expect(screen.getByRole("spinbutton", { name: texts.spendingCut })).toHaveValue("10");
+    expect(screen.getByRole("spinbutton", { name: texts.cutDrawdown })).toHaveValue("20");
     await waitFor(() => expect(window.location.search).toBe("?spendingRule=guardrail"));
   });
 });

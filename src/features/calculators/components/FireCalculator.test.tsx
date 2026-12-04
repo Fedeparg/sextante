@@ -55,7 +55,7 @@ describe("FireCalculator — retirement plan", () => {
     expect(screen.getByRole("spinbutton", { name: texts.partTimeMonthly })).toHaveValue("0");
     expect(screen.getByRole("combobox", { name: texts.withdrawalTax })).toHaveValue("none");
     // The gain share only matters with the tax on.
-    expect(screen.queryByRole("spinbutton", { name: texts.withdrawalGainShare })).toBeNull();
+    expect(screen.queryByRole("spinbutton", { name: texts.gainShare })).toBeNull();
     await waitFor(() => expect(window.location.search).toBe(""));
   });
 
@@ -81,12 +81,12 @@ describe("FireCalculator — retirement plan", () => {
     renderFire();
 
     await user.selectOptions(screen.getByRole("combobox", { name: texts.withdrawalTax }), "savings");
-    const share = screen.getByRole("spinbutton", { name: texts.withdrawalGainShare });
+    const share = screen.getByRole("spinbutton", { name: texts.gainShare });
     await user.clear(share);
     await user.type(share, "60");
 
     const expected = computeFire({ ...DEFAULTS, withdrawalGainShare: 60 }).fireNumber;
     expect(statValue(texts.fireNumber)).toBe(formatEUR(expected));
-    await waitFor(() => expect(window.location.search).toBe("?withdrawalTax=savings&withdrawalGainShare=60"));
+    await waitFor(() => expect(window.location.search).toBe("?withdrawalTax=savings&gainShare=60"));
   });
 });
