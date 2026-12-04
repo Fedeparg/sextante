@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { resolveFundTransfers } from "./fund-transfers.js";
 import { walkLots, type TradeLot } from "./plusvalias.js";
 
 /** Short lot builder: tests only set what they care about. */
@@ -52,5 +53,63 @@ describe("walkLots — fund transfer out (traspaso)", () => {
         ],
       },
     ]);
+  });
+});
+
+/**
+ * The AEAT transfer, with fund "X" priced at €120 per unit: the €60,000 transferred buys
+ * 60,000 / 120 = 500 units of X.
+ */
+const AEAT_OUT = lot({
+  id: "out",
+  kind: "transfer_out",
+  transferId: "t1",
+  quantity: 10,
+  price: 0,
+  tradedAt: "2025-07-10",
+});
+const AEAT_IN = lot({
+  id: "in",
+  kind: "transfer_in",
+  transferId: "t1",
+  quantity: 500,
+  price: 0,
+  tradedAt: "2025-07-10",
+});
+
+describe("resolveFundTransfers", () => {
+  it("gives the destination units the acquisition value and dates of the source units (AEAT Manual 2025)", () => {
+    const inherited = resolveFundTransfers([[...FUND_Z_PURCHASES, AEAT_OUT], [AEAT_IN]]);
+
+    // Each source piece becomes 500 × its share of the 10 units, at the same total cost:
+    //   z1: 500 × 3/10 = 150 units, 12,810 / 150 = €85.40 per unit
+    //   z2: 500 × 3/10 = 150 units, 14,700 / 150 = €98.00 per unit
+    //   z3: 500 × 4/10 = 200 units, 25,600 / 200 = €128.00 per unit
+    // Total: 150 × 85.40 + 150 × 98 + 200 × 128 = 12,810 + 14,700 + 25,600 = €53,110.
+    expect(inherited.get("t1")).toEqual([
+      { lotId: "in:z1", tradedAt: "1998-04-02", quantity: 150, price: 85.4, feesPerUnit: 0 },
+      { lotId: "in:z2", tradedAt: "2000-02-03", quantity: 150, price: 98, feesPerUnit: 0 },
+      { lotId: "in:z3", tradedAt: "2004-06-05", quantity: 200, price: 128, feesPerUnit: 0 },
+    ]);
+  });
+
+  it("a later sale of the destination fund computes its gain against the inherited cost", () => {
+    const fundX = [AEAT_IN, lot({ id: "sell", kind: "sell", quantity: 200, price: 130, tradedAt: "2026-03-01" })];
+    const inherited = resolveFundTransfers([[...FUND_Z_PURCHASES, AEAT_OUT], fundX]);
+
+    const { sales } = walkLots(fundX, { inherited });
+
+    // FIFO by the inherited dates: 150 units of the 1998 piece + 50 of the 2000 piece.
+    //   acquisition = 150 × 85.40 + 50 × 98 = 12,810 + 4,900 = €17,710
+    //   transfer    = 200 × 130 = €26,000
+    //   gain        = 26,000 − 17,710 = €8,290
+    const sale = sales[0];
+    expect(sale?.matched.map((m) => [m.lotId, m.tradedAt, m.quantity])).toEqual([
+      ["in:z1", "1998-04-02", 150],
+      ["in:z2", "2000-02-03", 50],
+    ]);
+    expect(sale?.acquisitionValue).toBeCloseTo(17_710, 6);
+    expect(sale?.transferValue).toBeCloseTo(26_000, 6);
+    expect(sale?.gain).toBeCloseTo(8_290, 6);
   });
 });
