@@ -200,6 +200,7 @@ describe('REST authorization (HTTP)', () => {
     'POST /positions/:positionId/lots',
     'PATCH /positions/:positionId/lots/:lotId',
     'DELETE /positions/:positionId/lots/:lotId',
+    'POST /positions/:positionId/transfers',
     'GET /income',
     'POST /income',
     'POST /income/resolve-dividends',
@@ -271,6 +272,11 @@ describe('REST authorization (HTTP)', () => {
     ],
     ['PATCH', (b: SeededB) => `/positions/${b.positionId}/lots/${b.lotId}`, { quantity: 9 }],
     ['DELETE', (b: SeededB) => `/positions/${b.positionId}/lots/${b.lotId}`, undefined],
+    [
+      'POST',
+      (b: SeededB) => `/positions/${b.positionId}/transfers`,
+      { toPositionId: UNKNOWN_ID, quantity: 1, receivedQuantity: 1, tradedAt: '2026-01-05' },
+    ],
     ['PATCH', (b: SeededB) => `/income/${b.incomeId}`, { gross: 999 }],
     ['DELETE', (b: SeededB) => `/income/${b.incomeId}`, undefined],
     ['PATCH', (b: SeededB) => `/scenarios/${b.scenarioId}`, { name: 'hijacked' }],
@@ -318,6 +324,29 @@ describe('REST authorization (HTTP)', () => {
 
     // Positive control: B does see that data on the same route, so its absence for A means something.
     expect(await (await call('GET', path, { cookie: cookieB })).text()).toContain(probe);
+  });
+
+  it("a fund transfer into another user's position answers 404 and moves nothing", async () => {
+    const seeded = await seedUserB();
+    const before = await stateOfB();
+    const mine = firstItem(
+      await db
+        .insert(positions)
+        .values({ userId: idA, ticker: 'FUNDA', quantity: '2', avgPrice: '10', assetClass: 'fund' })
+        .returning({ id: positions.id }),
+    );
+    await db
+      .insert(positionLots)
+      .values({ userId: idA, positionId: mine.id, kind: 'buy', quantity: '2', price: '10', tradedAt: '2025-01-02' });
+
+    const res = await call('POST', `/positions/${mine.id}/transfers`, {
+      cookie: cookieA,
+      body: { toPositionId: seeded.positionId, quantity: 1, receivedQuantity: 1, tradedAt: '2026-01-05' },
+    });
+
+    expect(res.status).toBe(404);
+    expect(await stateOfB()).toEqual(before);
+    expect(await db.select().from(positionLots).where(eq(positionLots.positionId, mine.id))).toHaveLength(1);
   });
 
   it('a forged userId in the body neither creates nor moves data for another user', async () => {
