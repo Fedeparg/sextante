@@ -181,6 +181,13 @@ describe('FundTransfersService (Postgres integration)', () => {
       },
     );
 
+    it('a chain of transfers past the cap is a client error with a code, not a 500', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const z = await fund(userId, { ticker: 'FUNDZ', quantity: 1 });
+
+      await expect(lots.recompute(db, z.id, new Set(), 65)).rejects.toMatchObject({ code: 'TRANSFER_CHAIN_TOO_LONG' });
+    });
+
     it('a leg cannot be edited: 409 TRANSFER_LEG', async () => {
       const userId = await insertUser(db, 'a@example.com');
       const { inLeg, outLeg } = await transferred(userId);
