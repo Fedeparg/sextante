@@ -10,11 +10,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { computeEarlyRepayment } from "./amortizacion-anticipada.js";
 import { computeRetirement } from "./ahorro-jubilacion.js";
+import { computeDebtPayoff } from "./plan-pago-deudas.js";
+import { computeFundCost } from "./comisiones-fondos.js";
 import { computePensionRelief } from "./desgravacion-plan-pensiones.js";
 import { computeDeposit } from "./deposito.js";
 import { computeDividends } from "./dividendos.js";
 import { simulateFire } from "./fire-montecarlo.js";
 import { computeFire } from "./fire.js";
+import { computeEmergencyFund } from "./fondo-emergencia.js";
 import { computeAffordability } from "./hipoteca-asequible.js";
 import { computeBuyVsRent } from "./hipoteca-vs-alquiler.js";
 import { computeMortgage } from "./hipoteca.js";
@@ -71,6 +74,19 @@ const CASES: readonly Case[] = [
     },
   },
   {
+    name: "comisiones-fondos",
+    run: computeFundCost,
+    baseline: {
+      initial: 10000,
+      monthlyContribution: 200,
+      grossReturn: 6,
+      years: 20,
+      highTer: 1.8,
+      lowTer: 0.2,
+      custodyFee: 0.1,
+    },
+  },
+  {
     name: "deposito",
     run: computeDeposit,
     baseline: { principal: 10000, apr: 3, years: 2, withholdingRate: 19, inflationRate: 2 },
@@ -113,6 +129,18 @@ const CASES: readonly Case[] = [
       savingsGrowth: 2,
     },
     // With an unreachable target the result is `null`, not a non-finite number.
+  },
+  {
+    name: "fondo-emergencia",
+    run: computeEmergencyFund,
+    baseline: {
+      monthlyExpenses: 1500,
+      employment: "self-employed",
+      incomeStability: "variable",
+      dependants: 2,
+      currentSavings: 4000,
+      monthlySaving: 300,
+    },
   },
   {
     name: "hipoteca-asequible",
@@ -193,6 +221,17 @@ const CASES: readonly Case[] = [
     name: "irpf-nomina",
     run: computePayrollWithholding,
     baseline: { grossAnnual: 40000, payments: 14, pensionContribution: 500, age: 40, children: 1 },
+  },
+  {
+    name: "plan-pago-deudas",
+    run: computeDebtPayoff,
+    baseline: {
+      debts: [
+        { balance: 3000, annualRate: 22, minPayment: 90 },
+        { balance: 8000, annualRate: 7, minPayment: 160 },
+      ],
+      monthlyBudget: 500,
+    },
   },
   {
     name: "presupuesto",

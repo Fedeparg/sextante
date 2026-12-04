@@ -124,6 +124,10 @@
       "name": "Promediar acciones (DCA)",
       "description": "Precio medio ponderado de tus compras."
     },
+    "comisiones-fondos": {
+      "name": "Comisiones de fondos",
+      "description": "Lo que te cuesta un fondo caro frente a uno indexado."
+    },
     "dividendos": {
       "name": "Dividendos de acciones",
       "description": "Ingresos por dividendos y retención."
@@ -172,6 +176,10 @@
       "name": "Cuenta remunerada",
       "description": "Rentabilidad de una cuenta remunerada."
     },
+    "fondo-emergencia": {
+      "name": "Fondo de emergencia",
+      "description": "Cuánto guardar para imprevistos y cuándo lo tendrás."
+    },
     "impuesto-donaciones": {
       "name": "Impuesto de donaciones",
       "description": "Estimación por CCAA y parentesco."
@@ -199,6 +207,10 @@
     "intereses-tarjeta-credito": {
       "name": "Intereses de tarjeta de crédito",
       "description": "Coste de la deuda revolving."
+    },
+    "plan-pago-deudas": {
+      "name": "Plan para pagar deudas",
+      "description": "Método avalancha frente a bola de nieve."
     },
     "inflacion": {
       "name": "Inflación (IPC)",
@@ -542,6 +554,50 @@
         "inflationRate": "Inflación media anual estimada. Sirve para ver si la cuenta conserva tu poder adquisitivo. En España suele rondar el 2-3%."
       }
     },
+    "fondo-emergencia": {
+      "title": "Calculadora del fondo de emergencia",
+      "intro": "Calcula cuántos meses de gastos esenciales te conviene tener apartados según tu situación, cuánto te falta y cuántos meses tardarás en reunirlo.",
+      "monthlyExpenses": "Gastos esenciales al mes (€)",
+      "employment": "Situación laboral",
+      "employmentOptions": {
+        "employee": "Por cuenta ajena",
+        "self-employed": "Autónomo"
+      },
+      "incomeStability": "Estabilidad de los ingresos",
+      "incomeStabilityOptions": {
+        "stable": "Estables",
+        "variable": "Variables"
+      },
+      "dependants": "Personas a tu cargo",
+      "currentSavings": "Ahorro para emergencias que ya tienes (€)",
+      "monthlySaving": "Lo que apartas cada mes (€)",
+      "targetAmount": "Tu fondo de emergencia objetivo",
+      "recommendedMonths": "Meses de gastos recomendados",
+      "gap": "Lo que te falta",
+      "monthsToTarget": "Meses para conseguirlo",
+      "reached": "Ya lo tienes",
+      "coveredMonths": "Meses que ya cubres",
+      "monthsValue": "{months, plural, one {# mes} other {# meses}}",
+      "progress": "Progreso",
+      "noSaving": "Si no apartas nada cada mes, no llegarás al objetivo. Aunque sea poco, automatiza una transferencia el día que cobras.",
+      "breakdownTitle": "De dónde salen los meses (regla orientativa de Sextante)",
+      "breakdown": {
+        "base": {
+          "employee": "{months} meses de base por trabajar por cuenta ajena.",
+          "self-employed": "{months} meses de base por ser autónomo."
+        },
+        "variableIncome": "+{months} meses porque tus ingresos varían de un mes a otro.",
+        "dependants": "+{months, plural, one {# mes} other {# meses}} por las personas a tu cargo."
+      },
+      "help": {
+        "monthlyExpenses": "Solo lo imprescindible si mañana te quedas sin ingresos: vivienda, comida, suministros, seguros, transporte y cuotas de deudas. Deja fuera el ocio y los caprichos.",
+        "employment": "Por cuenta ajena, si pierdes el empleo sueles tener paro y finiquito, por eso bastan menos meses. Como autónomo cobras de forma más irregular y la protección por cese de actividad es más limitada. Los meses salen de una regla orientativa de Sextante basada en la recomendación habitual de 3 a 6 meses, no de una norma oficial.",
+        "incomeStability": "Variables si dependen de comisiones, temporadas o clientes: un mes malo debe salir del fondo, no de una tarjeta.",
+        "dependants": "Hijos u otros familiares que dependen de tus ingresos. Cada uno suma un mes, hasta un máximo de tres.",
+        "currentSavings": "Dinero líquido y sin riesgo que ya tienes reservado para imprevistos, por ejemplo en una cuenta remunerada. No cuentes inversiones en bolsa: pueden estar en pérdidas justo cuando las necesites.",
+        "monthlySaving": "Lo que añades al fondo cada mes hasta completarlo."
+      }
+    },
     "dividendos": {
       "title": "Calculadora de dividendos",
       "intro": "Calcula el ingreso anual por dividendos y su rentabilidad, ya descontada la retención fiscal española, y proyecta el flujo con crecimiento anual.",
@@ -614,6 +670,38 @@
         "currentPrice": "Precio actual de la acción. Sirve para valorar la posición y calcular la plusvalía o minusvalía latente."
       }
     },
+    "comisiones-fondos": {
+      "title": "Calculadora de comisiones de fondos",
+      "intro": "Compara cuánto tendrías invirtiendo lo mismo en un fondo con comisiones altas (un 1,5-2 % anual, típico de muchos fondos de banco) y en un fondo indexado o ETF de bajo coste (en torno al 0,2 %).",
+      "initial": "Capital inicial (€)",
+      "monthlyContribution": "Aportación mensual (€)",
+      "grossReturn": "Rentabilidad anual antes de comisiones (%)",
+      "years": "Años",
+      "highTer": "Comisión anual del fondo caro (TER) (%)",
+      "lowTer": "Comisión anual del fondo de bajo coste (TER) (%)",
+      "custodyFee": "Comisión de custodia del bajo coste (%)",
+      "feeCost": "Lo que te cuestan las comisiones extra",
+      "feeCostShare": "Parte del patrimonio final que pierdes",
+      "lowCostFinal": "Valor final con bajo coste",
+      "highCostFinal": "Valor final con el fondo caro",
+      "totalContributed": "Total aportado",
+      "highCostFees": "Lo que te quitan las comisiones del fondo caro (incl. rentabilidad perdida)",
+      "lowCostFees": "Lo que te quitan las comisiones del bajo coste (incl. rentabilidad perdida)",
+      "summary": "Con las mismas aportaciones y el mismo mercado, {direction, select, more {el fondo caro te deja {amount} más} other {el fondo caro te deja {amount} menos}} al cabo de {years, plural, one {# año} other {# años}}.",
+      "chartTitle": "Evolución de la inversión en cada fondo",
+      "seriesLow": "Fondo de bajo coste",
+      "seriesHigh": "Fondo caro",
+      "seriesContributed": "Total aportado",
+      "help": {
+        "initial": "El dinero que inviertes hoy de una vez.",
+        "monthlyContribution": "Lo que añades cada mes. Déjalo en 0 si solo inviertes el capital inicial.",
+        "grossReturn": "Lo que rinde el mercado antes de restar comisiones. Es el mismo para los dos fondos: lo único que cambia es lo que se queda cada gestora. La bolsa mundial ha rondado históricamente el 6-7 % nominal, pero no está garantizado.",
+        "years": "Cuánto tiempo mantienes la inversión. Cuanto más largo el plazo, más pesa la diferencia de comisiones, porque también deja de capitalizarse.",
+        "highTer": "Gastos corrientes anuales (TER) del fondo caro. Muchos fondos de gestión activa comercializados por bancos cobran un 1,5-2 % al año. La calculadora lo resta de la rentabilidad cada año (6 % − 1,8 % = 4,2 %), una aproximación algo prudente: en la realidad el fondo lo cobra a diario sobre su valor y el efecto es un poco mayor.",
+        "lowTer": "TER del fondo indexado o ETF. Los que replican índices amplios suelen cobrar entre un 0,1 % y un 0,4 % al año.",
+        "custodyFee": "Opcional. Algunos brókeres cobran una comisión anual de custodia por tener ETF; se suma al TER del bajo coste. Déjalo en 0 si no la hay."
+      }
+    },
     "ahorro-jubilacion": {
       "title": "Calculadora de ahorro para la jubilación",
       "intro": "Estima el patrimonio que tendrás al jubilarte y la renta mensual que podría darte (regla del 4%).",
@@ -675,6 +763,38 @@
         "monthlyPayment": "Cuánto pagas cada mes. Si es muy bajo, casi todo se va en intereses.",
         "minPercent": "Porcentaje del saldo que exige la tarjeta como cuota mínima cada mes. Suele rondar el 2-5%.",
         "minFloor": "Importe mínimo de la cuota en euros (la tarjeta nunca cobra menos de esto). Es lo que evita que la deuda dure para siempre."
+      }
+    },
+    "plan-pago-deudas": {
+      "title": "Calculadora para pagar deudas: avalancha o bola de nieve",
+      "intro": "Reparte un presupuesto mensual entre varias deudas y compara cuánto tardas y cuántos intereses pagas atacando primero la de tipo más alto (avalancha) o la de saldo más pequeño (bola de nieve).",
+      "groupBudget": "Presupuesto",
+      "groupDebt": "Deuda {n}",
+      "monthlyBudget": "Lo que dedicas cada mes a las deudas (€)",
+      "balance": "Saldo pendiente de la deuda {n} (€)",
+      "annualRate": "Tipo de interés (TIN) de la deuda {n} (%)",
+      "minPayment": "Cuota mínima de la deuda {n} (€)",
+      "strategy": {
+        "avalanche": "Avalancha (tipo más alto primero)",
+        "snowball": "Bola de nieve (saldo más pequeño primero)"
+      },
+      "monthsToDebtFree": "Meses hasta quedar sin deudas",
+      "totalInterest": "Intereses totales",
+      "totalPaid": "Total pagado",
+      "payoffOrder": "Orden en que se liquidan",
+      "payoffItem": "Deuda {n}: mes {month}",
+      "interestSaved": "Intereses que ahorra la avalancha",
+      "totalDebt": "Deuda total",
+      "minimumsTotal": "Suma de cuotas mínimas",
+      "infeasible": "Tu presupuesto no llega a las cuotas mínimas: suman {minimums} y te faltan {shortfall} al mes. Con un presupuesto así no hay plan posible; habla con tus acreedores antes de dejar de pagar ninguna cuota.",
+      "never": "Con este presupuesto las deudas no se terminan de pagar en 100 años con al menos uno de los métodos. Normalmente es porque lo que pagas apenas cubre los intereses: aumenta el presupuesto mensual.",
+      "chartTitle": "Deuda pendiente con cada método",
+      "axisMonth": "Mes",
+      "help": {
+        "monthlyBudget": "El total que pagas cada mes entre todas las deudas. Tiene que cubrir las cuotas mínimas; lo que sobra va a la deuda objetivo de cada método, y cuando una se liquida, su cuota pasa a la siguiente.",
+        "balance": "Lo que debes hoy. Deja el saldo en 0 si no tienes esta deuda.",
+        "annualRate": "El TIN anual: es el tipo con el que se calculan los intereses, que se cobran cada mes a un doceavo. La TAE es algo mayor porque incluye la capitalización mensual y las comisiones (un 22 % TIN es ya un 24,4 % TAE sin comisiones); si solo conoces la TAE, úsala y el cálculo será un poco pesimista.",
+        "minPayment": "Lo mínimo que te exige pagar cada mes. En un préstamo es la cuota; en una tarjeta, la cuota mínima del extracto."
       }
     },
     "amortizacion-anticipada": {

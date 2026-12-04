@@ -53,6 +53,22 @@ export const CALCULATORS = [
     keywords: ["promediar", "acciones", "dca", "average"],
   },
   {
+    slug: "comisiones-fondos",
+    category: "inversion",
+    keywords: [
+      "comisiones",
+      "fondos",
+      "ter",
+      "gastos",
+      "indexados",
+      "banco",
+      "etf",
+      "fees",
+      "expense ratio",
+      "index fund",
+    ],
+  },
+  {
     slug: "dividendos",
     category: "inversion",
     keywords: ["dividendos", "dividends", "rentas"],
@@ -103,6 +119,11 @@ export const CALCULATORS = [
     keywords: ["alquiler", "vacacional", "holiday", "turistico"],
   },
   {
+    slug: "fondo-emergencia",
+    category: "ahorro",
+    keywords: ["fondo", "emergencia", "colchon", "imprevistos", "ahorro", "emergency", "fund", "rainy day", "savings"],
+  },
+  {
     slug: "deposito-plazo-fijo",
     category: "ahorro",
     keywords: ["deposito", "plazo fijo", "deposit", "tae"],
@@ -146,6 +167,22 @@ export const CALCULATORS = [
     slug: "intereses-tarjeta-credito",
     category: "deuda",
     keywords: ["tarjeta", "credito", "credit card", "revolving"],
+  },
+  {
+    slug: "plan-pago-deudas",
+    category: "deuda",
+    keywords: [
+      "deudas",
+      "pagar",
+      "avalancha",
+      "bola de nieve",
+      "prestamos",
+      "tarjeta",
+      "debt",
+      "payoff",
+      "avalanche",
+      "snowball",
+    ],
   },
   {
     slug: "inflacion",

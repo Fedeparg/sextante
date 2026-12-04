@@ -6,6 +6,8 @@ import { retirementSchema } from "./ahorro-jubilacion.schema.js";
 import { computeEarlyRepayment } from "./amortizacion-anticipada.js";
 import { earlyRepaymentSchema } from "./amortizacion-anticipada.schema.js";
 import type { CalculatorCategory } from "./categories.js";
+import { computeFundCost } from "./comisiones-fondos.js";
+import { fundCostSchema } from "./comisiones-fondos.schema.js";
 import { computeDeposit } from "./deposito.js";
 import { depositSchema } from "./deposito.schema.js";
 import { computePensionRelief } from "./desgravacion-plan-pensiones.js";
@@ -16,6 +18,8 @@ import { computeFire } from "./fire.js";
 import { simulateFire, withdrawalSensitivity } from "./fire-montecarlo.js";
 import { monteCarloSchema } from "./fire-montecarlo.schema.js";
 import { fireSchema } from "./fire.schema.js";
+import { computeEmergencyFund } from "./fondo-emergencia.js";
+import { emergencyFundSchema } from "./fondo-emergencia.schema.js";
 import { computeMortgage } from "./hipoteca.js";
 import { computeAffordability } from "./hipoteca-asequible.js";
 import { affordabilitySchema } from "./hipoteca-asequible.schema.js";
@@ -37,6 +41,8 @@ import { selfEmployedSchema } from "./irpf-autonomos.schema.js";
 import { computePayrollWithholding } from "./irpf-nomina.js";
 import { computeBudget } from "./presupuesto.js";
 import { budgetSchema } from "./presupuesto.schema.js";
+import { computeDebtPayoff } from "./plan-pago-deudas.js";
+import { debtPayoffSchema } from "./plan-pago-deudas.schema.js";
 import { computeAveragePrice } from "./promediar-acciones.js";
 import { averagePriceSchema } from "./promediar-acciones.schema.js";
 import { computeRentalYield } from "./rentabilidad-alquiler.js";
@@ -98,7 +104,7 @@ function defineCalculator<S extends z.ZodType>(
   };
 }
 
-/** Step for the yearly sampling of the credit-card series (which is monthly and may span 100 years). */
+/** Step for the yearly sampling of the monthly debt series (credit card, debt payoff), which may span 100 years. */
 const MONTHS_PER_YEAR = 12;
 
 /** Fixed-term deposit and interest-bearing account share the computation (TAE, i.e. APY) and schema. */
@@ -170,6 +176,18 @@ export const CALCULATORS: Readonly<Record<string, CalculatorEntry>> = {
       schema: roiSchema,
     },
     computeRoi,
+  ),
+  "comisiones-fondos": defineCalculator(
+    "inversion",
+    {
+      title: "Fund cost (fees) calculator",
+      description:
+        "Compares the final value of the same contributions in a high-fee fund (e.g. a typical bank fund " +
+        "with a 1.5-2% TER) and a low-cost index fund or ETF (around 0.2%) over the horizon: euros lost " +
+        "to the extra fees, what each option's fees took against a no-fee benchmark, and a year-by-year series.",
+      schema: fundCostSchema,
+    },
+    computeFundCost,
   ),
   staking: defineCalculator(
     "inversion",
@@ -312,6 +330,19 @@ export const CALCULATORS: Readonly<Record<string, CalculatorEntry>> = {
   ),
 
   // --- Savings --------------------------------------------------------------------------------
+  "fondo-emergencia": defineCalculator(
+    "ahorro",
+    {
+      title: "Emergency fund calculator",
+      description:
+        "Recommended months of essential expenses to keep as an emergency fund for the household's situation, " +
+        "by a Sextante rule of thumb built on the usual 3-6 month guidance (3 for an employee or 6 for the self-employed, +3 with a variable income, +1 per dependant up to +3), " +
+        "the target amount, the gap from current savings, the months of expenses already covered and the whole " +
+        "months of saving needed to reach the target (null if nothing is saved each month).",
+      schema: emergencyFundSchema,
+    },
+    computeEmergencyFund,
+  ),
   "deposito-plazo-fijo": DEPOSIT,
   "cuenta-remunerada": DEPOSIT,
 
@@ -402,6 +433,27 @@ export const CALCULATORS: Readonly<Record<string, CalculatorEntry>> = {
         (point, index) => point.month % MONTHS_PER_YEAR === 0 || index === series.length - 1,
       );
       return { ...result, yearlySeries: yearly };
+    },
+  ),
+  "plan-pago-deudas": defineCalculator(
+    "deuda",
+    {
+      title: "Debt payoff planner (avalanche vs snowball)",
+      description:
+        "Pays several debts from one monthly budget and compares the avalanche strategy (extra money to the " +
+        "highest rate first) with the snowball (smallest balance first): months to debt-free, total interest, " +
+        "total paid and payoff order for each, and the interest the avalanche saves. If the budget does not " +
+        "cover the minimum payments, feasible is false, shortfall says by how much and no plan is computed; " +
+        "if it never clears the debts, monthsToDebtFree and the totals are null. yearlySeries is the total " +
+        "balance under each strategy at the end of each year and of the last month.",
+      schema: debtPayoffSchema,
+    },
+    (args) => {
+      const { series, ...result } = computeDebtPayoff(args);
+      const yearlySeries = series.filter(
+        (point, index) => point.month % MONTHS_PER_YEAR === 0 || index === series.length - 1,
+      );
+      return { ...result, yearlySeries };
     },
   ),
   inflacion: defineCalculator(

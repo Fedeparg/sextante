@@ -280,6 +280,68 @@
     }
   },
   {
+    "slug": "comisiones-fondos",
+    "category": "inversion",
+    "title": "Fund cost (fees) calculator",
+    "description": "Compares the final value of the same contributions in a high-fee fund (e.g. a typical bank fund with a 1.5-2% TER) and a low-cost index fund or ETF (around 0.2%) over the horizon: euros lost to the extra fees, what each option's fees took against a no-fee benchmark, and a year-by-year series. Amounts are in the user's currency (the tax calculators, in euros). Percentages are on a base of 100 (5 = 5%). Computation only, without reading user data; it is an indicative estimate, not advice.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "initial": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Lump sum invested on day one."
+        },
+        "monthlyContribution": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Amount added at the end of every month."
+        },
+        "grossReturn": {
+          "type": "number",
+          "minimum": -99,
+          "maximum": 100,
+          "description": "Expected annual market return before fees."
+        },
+        "years": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Horizon in years."
+        },
+        "highTer": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Total expense ratio (TER) of the high-fee fund, e.g. a typical bank fund (1.5-2)."
+        },
+        "lowTer": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "TER of the low-cost index fund or ETF (around 0.1-0.4)."
+        },
+        "custodyFee": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Annual custody or platform fee charged on the low-cost option only (some brokers charge it on ETFs); adds to lowTer."
+        }
+      },
+      "required": [
+        "initial",
+        "monthlyContribution",
+        "grossReturn",
+        "years",
+        "highTer",
+        "lowTer"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "slug": "staking",
     "category": "inversion",
     "title": "Staking calculator (crypto)",
@@ -966,6 +1028,63 @@
     }
   },
   {
+    "slug": "fondo-emergencia",
+    "category": "ahorro",
+    "title": "Emergency fund calculator",
+    "description": "Recommended months of essential expenses to keep as an emergency fund for the household's situation, by a Sextante rule of thumb built on the usual 3-6 month guidance (3 for an employee or 6 for the self-employed, +3 with a variable income, +1 per dependant up to +3), the target amount, the gap from current savings, the months of expenses already covered and the whole months of saving needed to reach the target (null if nothing is saved each month). Amounts are in the user's currency (the tax calculators, in euros). Percentages are on a base of 100 (5 = 5%). Computation only, without reading user data; it is an indicative estimate, not advice.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "monthlyExpenses": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Essential monthly expenses: housing, food, utilities, insurance, debt payments."
+        },
+        "employment": {
+          "description": "employee (3 months base, default) or self-employed (6 months base).",
+          "type": "string",
+          "enum": [
+            "employee",
+            "self-employed"
+          ]
+        },
+        "incomeStability": {
+          "description": "stable (default) or variable (adds 3 months: commissions, seasonal or irregular income).",
+          "type": "string",
+          "enum": [
+            "stable",
+            "variable"
+          ]
+        },
+        "dependants": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "People who depend on the household's income; each adds 1 month, up to 3."
+        },
+        "currentSavings": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "What is already set aside for emergencies."
+        },
+        "monthlySaving": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "What is added to the fund every month."
+        }
+      },
+      "required": [
+        "monthlyExpenses",
+        "currentSavings",
+        "monthlySaving"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "slug": "deposito-plazo-fijo",
     "category": "ahorro",
     "title": "Fixed-term deposit or interest-bearing account",
@@ -1576,6 +1695,63 @@
         "balance",
         "annualRate",
         "monthlyPayment"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "slug": "plan-pago-deudas",
+    "category": "deuda",
+    "title": "Debt payoff planner (avalanche vs snowball)",
+    "description": "Pays several debts from one monthly budget and compares the avalanche strategy (extra money to the highest rate first) with the snowball (smallest balance first): months to debt-free, total interest, total paid and payoff order for each, and the interest the avalanche saves. If the budget does not cover the minimum payments, feasible is false, shortfall says by how much and no plan is computed; if it never clears the debts, monthsToDebtFree and the totals are null. yearlySeries is the total balance under each strategy at the end of each year and of the last month. Amounts are in the user's currency (the tax calculators, in euros). Percentages are on a base of 100 (5 = 5%). Computation only, without reading user data; it is an indicative estimate, not advice.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "debts": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "balance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000000,
+                "description": "Outstanding balance today. A debt at 0 is ignored."
+              },
+              "annualRate": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Nominal annual interest rate (TIN), charged monthly at annualRate / 12. Not the TAE, which is higher because it includes monthly compounding and fees."
+              },
+              "minPayment": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000000,
+                "description": "Minimum monthly payment the lender requires."
+              }
+            },
+            "required": [
+              "balance",
+              "annualRate",
+              "minPayment"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The debts to pay off (1 to 10); results refer to them by their position (0-based)."
+        },
+        "monthlyBudget": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Total paid towards all the debts every month. Must cover the minimum payments; the rest goes to the target debt."
+        }
+      },
+      "required": [
+        "debts",
+        "monthlyBudget"
       ],
       "additionalProperties": false
     }

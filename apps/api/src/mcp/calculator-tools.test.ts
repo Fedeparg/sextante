@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { computeFundCost } from '@sextante/core/calculators/comisiones-fondos';
+import { computeEmergencyFund, type EmergencyFundInput } from '@sextante/core/calculators/fondo-emergencia';
 import { computeMortgage } from '@sextante/core/calculators/hipoteca';
+import { computeDebtPayoff, type DebtPayoffInput } from '@sextante/core/calculators/plan-pago-deudas';
 import { simulateFire, type MonteCarloInput } from '@sextante/core/calculators/fire-montecarlo';
 import { estimateNetSalary } from '@sextante/core/fiscal/irpf';
 
@@ -32,6 +35,25 @@ describe('CALCULATORS', () => {
 
     const salary = { grossAnnual: 35_000, region: 'madrid' as const };
     expect(runCalculator('salario-bruto-neto', salary)).toEqual(estimateNetSalary(salary));
+  });
+
+  it('the emergency fund is the web one and only accepts the known situations', () => {
+    const input: EmergencyFundInput = {
+      monthlyExpenses: 1500,
+      employment: 'self-employed',
+      incomeStability: 'variable',
+      dependants: 1,
+      currentSavings: 4000,
+      monthlySaving: 400,
+    };
+    expect(runCalculator('fondo-emergencia', input)).toEqual(computeEmergencyFund(input));
+    expect(() => runCalculator('fondo-emergencia', { ...input, employment: 'retired' })).toThrow(/employment/);
+  });
+
+  it('the fund cost comparison is the web one', () => {
+    const input = { initial: 10_000, monthlyContribution: 200, grossReturn: 6, years: 20, highTer: 1.8, lowTer: 0.2 };
+    expect(runCalculator('comisiones-fondos', input)).toEqual(computeFundCost(input));
+    expect(() => runCalculator('comisiones-fondos', { ...input, highTer: 101 })).toThrow(/highTer/);
   });
 
   it('the Monte Carlo is the web one: same seed, same result', () => {
@@ -94,6 +116,27 @@ describe('CALCULATORS', () => {
     expect(months[0]).toBe(0);
     expect(months.at(-1)).toBe(result.monthsToPayoff);
     expect(months.slice(0, -1).every((m) => m % 12 === 0)).toBe(true);
+  });
+
+  it('the debt payoff plan is the web one, with the monthly series summarised by year', () => {
+    const input: DebtPayoffInput = {
+      debts: [
+        { balance: 3000, annualRate: 22, minPayment: 90 },
+        { balance: 8000, annualRate: 7, minPayment: 160 },
+      ],
+      monthlyBudget: 600,
+    };
+    const { series, ...web } = computeDebtPayoff(input);
+    const result = runCalculator('plan-pago-deudas', input) as typeof web & { yearlySeries: { month: number }[] };
+
+    expect(result).toMatchObject(web);
+    expect(result).not.toHaveProperty('series');
+    const months = result.yearlySeries.map((point) => point.month);
+    expect(months.at(-1)).toBe(series.at(-1)?.month);
+    expect(months.slice(0, -1).every((month) => month % 12 === 0)).toBe(true);
+    expect(() =>
+      runCalculator('plan-pago-deudas', { ...input, debts: Array.from({ length: 11 }, () => input.debts[0]) }),
+    ).toThrow(/debts/);
   });
 
   it('a debt that is never paid off returns monthsToPayoff null', () => {

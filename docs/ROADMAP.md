@@ -10,11 +10,11 @@ Where Sextante is today, what's next, and what it deliberately won't do.
 
 | Area | Status |
 |---|---|
-| **27 calculators**: investing, FIRE, mortgages, savings, Spanish tax, debt | ✅ All live |
+| **30 calculators**: investing, FIRE, mortgages, savings, Spanish tax, debt | ✅ All live |
 | **Spanish tax engine**: IRPF (dual-scale AEAT approximation) with **per-region scales for the 15 common-regime communities**, Social Security, wealth tax, gift tax, self-employed | ✅ Live, unit-tested |
 | **Monte Carlo FIRE simulator**: thousands of market paths, success probability and percentile fan chart, seeded so results are reproducible; a **historical model** that block-bootstraps Shiller's real US stock and bond returns since 1871, and a success-by-withdrawal-rate table | ✅ Live |
-| **Bilingual UI**: Spanish (default) + English via `next-intl`, 1,572 keys per locale, parity enforced by test | ✅ Live |
-| **Wiki**: 35 articles (including a portfolio guide) + 27 calculator explainers, Markdown-driven, both locales, internal links kept in the reader's language | ✅ Live |
+| **Bilingual UI**: Spanish (default) + English via `next-intl`, 1,679 keys per locale, parity enforced by test | ✅ Live |
+| **Wiki**: 35 articles (including a portfolio guide) + 30 calculator explainers, Markdown-driven, both locales, internal links kept in the reader's language | ✅ Live |
 | **Passwordless auth**: magic link, SHA-256 hashed single-use tokens, JWT in an HttpOnly cookie | ✅ Live |
 | **Portfolio**: aggregated positions across brokers, **hourly price refresh on weekdays** plus the nightly close, FX conversion, P&L, "updated N minutes ago" | ✅ Live |
 | **Portfolio history**: purchase lots per position, one year of prices fetched on first sight, nightly valuation snapshots, evolution chart and breakdown by asset / broker / currency | ✅ Live |

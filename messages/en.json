@@ -124,6 +124,10 @@
       "name": "Average down (DCA)",
       "description": "Weighted average price of your purchases."
     },
+    "comisiones-fondos": {
+      "name": "Fund fees",
+      "description": "What a high-fee fund costs you against an index fund."
+    },
     "dividendos": {
       "name": "Stock dividends",
       "description": "Dividend income and withholding."
@@ -172,6 +176,10 @@
       "name": "High-yield account",
       "description": "Return of a high-yield savings account."
     },
+    "fondo-emergencia": {
+      "name": "Emergency fund",
+      "description": "How much to set aside and when you will have it."
+    },
     "impuesto-donaciones": {
       "name": "Gift tax",
       "description": "Estimate by region and kinship."
@@ -199,6 +207,10 @@
     "intereses-tarjeta-credito": {
       "name": "Credit card interest",
       "description": "Cost of revolving debt."
+    },
+    "plan-pago-deudas": {
+      "name": "Debt payoff plan",
+      "description": "Avalanche vs snowball method."
     },
     "inflacion": {
       "name": "Inflation (CPI)",
@@ -542,6 +554,50 @@
         "inflationRate": "Estimated average annual inflation. Shows whether the account keeps your purchasing power. In Spain it is usually around 2-3%."
       }
     },
+    "fondo-emergencia": {
+      "title": "Emergency fund calculator",
+      "intro": "Work out how many months of essential expenses you should keep aside for your situation, how much you are missing and how many months it will take to build it.",
+      "monthlyExpenses": "Essential monthly expenses (€)",
+      "employment": "Work situation",
+      "employmentOptions": {
+        "employee": "Employee",
+        "self-employed": "Self-employed"
+      },
+      "incomeStability": "Income stability",
+      "incomeStabilityOptions": {
+        "stable": "Stable",
+        "variable": "Variable"
+      },
+      "dependants": "People who depend on you",
+      "currentSavings": "Emergency savings you already have (€)",
+      "monthlySaving": "What you set aside each month (€)",
+      "targetAmount": "Your target emergency fund",
+      "recommendedMonths": "Recommended months of expenses",
+      "gap": "What you are missing",
+      "monthsToTarget": "Months to get there",
+      "reached": "Already there",
+      "coveredMonths": "Months already covered",
+      "monthsValue": "{months, plural, one {# month} other {# months}}",
+      "progress": "Progress",
+      "noSaving": "If you set nothing aside each month, you will not reach the target. Even a small amount helps: automate a transfer on payday.",
+      "breakdownTitle": "Where the months come from (a Sextante rule of thumb)",
+      "breakdown": {
+        "base": {
+          "employee": "{months} months as a base for an employee.",
+          "self-employed": "{months} months as a base for the self-employed."
+        },
+        "variableIncome": "+{months} months because your income varies from month to month.",
+        "dependants": "+{months, plural, one {# month} other {# months}} for the people who depend on you."
+      },
+      "help": {
+        "monthlyExpenses": "Only what you could not do without if your income stopped tomorrow: housing, food, utilities, insurance, transport and debt payments. Leave out leisure and treats.",
+        "employment": "As an employee, losing your job usually comes with unemployment benefit and severance, so fewer months are enough. Self-employed income is more irregular and the protection when you stop working is more limited. The months come from a Sextante rule of thumb built on the usual 3-to-6-month guidance, not from any official standard.",
+        "incomeStability": "Variable if it depends on commissions, seasons or clients: a bad month should come out of the fund, not a credit card.",
+        "dependants": "Children or other relatives who depend on your income. Each adds one month, up to three.",
+        "currentSavings": "Liquid, risk-free money you already keep for emergencies, for example in an interest-bearing account. Do not count stock-market investments: they may be down just when you need them.",
+        "monthlySaving": "What you add to the fund each month until it is complete."
+      }
+    },
     "dividendos": {
       "title": "Dividends calculator",
       "intro": "Work out your annual dividend income and yield, after the Spanish withholding tax, and project the stream with annual growth.",
@@ -614,6 +670,38 @@
         "currentPrice": "Current share price. Used to value the position and compute the unrealized gain or loss."
       }
     },
+    "comisiones-fondos": {
+      "title": "Fund fees calculator",
+      "intro": "Compare what you would end up with by investing the same money in a high-fee fund (1.5-2% a year, typical of many bank funds) and in a low-cost index fund or ETF (around 0.2%).",
+      "initial": "Initial capital (€)",
+      "monthlyContribution": "Monthly contribution (€)",
+      "grossReturn": "Annual return before fees (%)",
+      "years": "Years",
+      "highTer": "High-fee fund annual fee (TER) (%)",
+      "lowTer": "Low-cost fund annual fee (TER) (%)",
+      "custodyFee": "Low-cost custody fee (%)",
+      "feeCost": "What the extra fees cost you",
+      "feeCostShare": "Share of your final wealth lost",
+      "lowCostFinal": "Final value, low-cost",
+      "highCostFinal": "Final value, high-fee fund",
+      "totalContributed": "Total contributed",
+      "highCostFees": "What the high-fee fund's fees take (incl. lost growth)",
+      "lowCostFees": "What the low-cost fees take (incl. lost growth)",
+      "summary": "With the same contributions and the same market, {direction, select, more {the high-fee fund leaves you {amount} better off} other {the high-fee fund leaves you {amount} short}} after {years, plural, one {# year} other {# years}}.",
+      "chartTitle": "Investment growth in each fund",
+      "seriesLow": "Low-cost fund",
+      "seriesHigh": "High-fee fund",
+      "seriesContributed": "Total contributed",
+      "help": {
+        "initial": "The money you invest today in one go.",
+        "monthlyContribution": "What you add every month. Leave it at 0 if you only invest the initial capital.",
+        "grossReturn": "What the market returns before fees. It is the same for both funds: the only difference is what each manager keeps. The global stock market has historically returned around 6-7% nominal, but that is not guaranteed.",
+        "years": "How long you stay invested. The longer the horizon, the more the fee gap weighs, because the money lost also stops compounding.",
+        "highTer": "Annual ongoing charges (TER) of the high-fee fund. Many actively managed funds sold by banks charge 1.5-2% a year. The calculator subtracts it from the return each year (6% − 1.8% = 4.2%), a slightly conservative approximation: in reality the fund charges it daily on its value and the effect is a little larger.",
+        "lowTer": "TER of the index fund or ETF. Those tracking broad indices usually charge between 0.1% and 0.4% a year.",
+        "custodyFee": "Optional. Some brokers charge a yearly custody fee for holding ETFs; it adds to the low-cost TER. Leave it at 0 if there is none."
+      }
+    },
     "ahorro-jubilacion": {
       "title": "Retirement savings calculator",
       "intro": "Estimate the wealth you will have at retirement and the monthly income it could provide (4% rule).",
@@ -675,6 +763,38 @@
         "monthlyPayment": "How much you pay each month. If it is too low, almost all goes to interest.",
         "minPercent": "The percentage of the balance the card requires as a minimum payment each month. Usually around 2-5%.",
         "minFloor": "The minimum payment amount in euros (the card never charges less than this). It's what stops the debt from lasting forever."
+      }
+    },
+    "plan-pago-deudas": {
+      "title": "Debt payoff calculator: avalanche or snowball",
+      "intro": "Split a monthly budget across several debts and compare how long it takes and how much interest you pay by tackling the highest rate first (avalanche) or the smallest balance first (snowball).",
+      "groupBudget": "Budget",
+      "groupDebt": "Debt {n}",
+      "monthlyBudget": "What you put towards debts each month (€)",
+      "balance": "Debt {n} outstanding balance (€)",
+      "annualRate": "Debt {n} interest rate (nominal, %)",
+      "minPayment": "Debt {n} minimum payment (€)",
+      "strategy": {
+        "avalanche": "Avalanche (highest rate first)",
+        "snowball": "Snowball (smallest balance first)"
+      },
+      "monthsToDebtFree": "Months to debt-free",
+      "totalInterest": "Total interest",
+      "totalPaid": "Total paid",
+      "payoffOrder": "Order in which they are paid off",
+      "payoffItem": "Debt {n}: month {month}",
+      "interestSaved": "Interest the avalanche saves",
+      "totalDebt": "Total debt",
+      "minimumsTotal": "Sum of minimum payments",
+      "infeasible": "Your budget does not cover the minimum payments: they add up to {minimums} and you are {shortfall} a month short. No plan works with this budget; talk to your lenders before skipping any payment.",
+      "never": "With this budget the debts are not paid off within 100 years under at least one of the methods. Usually that is because what you pay barely covers the interest: raise the monthly budget.",
+      "chartTitle": "Outstanding debt under each method",
+      "axisMonth": "Month",
+      "help": {
+        "monthlyBudget": "The total you pay each month across all debts. It must cover the minimum payments; whatever is left goes to each method's target debt, and when one is paid off its payment moves to the next.",
+        "balance": "What you owe today. Leave the balance at 0 if you do not have this debt.",
+        "annualRate": "The nominal annual rate (TIN in Spain): the one interest is computed with, charged monthly at one twelfth. The APR or TAE is higher because it includes monthly compounding and fees (22% TIN is already 24.4% TAE with no fees); if that is all you know, use it and the result will be slightly pessimistic.",
+        "minPayment": "The least the lender requires each month. For a loan it is the instalment; for a card, the minimum payment on the statement."
       }
     },
     "amortizacion-anticipada": {
