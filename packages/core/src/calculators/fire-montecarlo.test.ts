@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeFire } from "./fire.js";
 import {
+  classicTargetSuccessRate,
   HISTORICAL_BLOCK_YEARS,
   simulateFire,
   withdrawalSensitivity,
@@ -441,5 +442,40 @@ describe("simulateFire — flexible spending (guardrail)", () => {
     const flexible = { ...base, guardrailCut: 20, guardrailDrawdown: 25 };
     const row = firstItem(withdrawalSensitivity(flexible, [3.5], fast));
     expect(row.successRate).toBe(simulateFire({ ...flexible, withdrawalRate: 3.5 }, fast).successRate);
+  });
+});
+
+describe("classicTargetSuccessRate", () => {
+  it("without other income or tax it is the headline success rate, bit for bit", () => {
+    expect(classicTargetSuccessRate(base, fast)).toBe(simulateFire(base, fast).successRate);
+  });
+
+  it("retires at spending / rate but withdraws what the plan needs", () => {
+    // 0% return, no volatility, 10% rate: classic target 100,000 = wealth → retired in year 0.
+    // Age 60, pension 14,000 ≥ spending from 65: withdraw 10,000 in years 1-5, then nothing → 50,000
+    // left after 15 years: success. Withdrawing the full 10,000 every year lasts only 10 years.
+    const draining: MonteCarloInput = {
+      ...base,
+      annualExpenses: 10000,
+      currentSavings: 100000,
+      monthlySavings: 0,
+      annualReturn: 0,
+      volatility: 0,
+      withdrawalRate: 10,
+      retirementYears: 15,
+    };
+    const plan = { currentAge: 60, statePensionMonthly: 1000, statePensionAge: 65 };
+    expect(classicTargetSuccessRate({ ...draining, ...plan }, fast)).toBe(1);
+    expect(classicTargetSuccessRate(draining, fast)).toBe(0);
+  });
+
+  it("shows the trade-off of retiring as soon as the plan's target is met", () => {
+    // Default inputs and a pension covering most of the spending: the plan retires much earlier and
+    // its success falls, while waiting for the classic target with the same pension is far safer.
+    const plan = { ...base, currentAge: 35, statePensionMonthly: 2000 };
+    const planSuccess = simulateFire(plan, fast).successRate;
+    const classic = classicTargetSuccessRate(plan, fast);
+    expect(classic).toBeGreaterThan(0.95);
+    expect(planSuccess).toBeLessThan(classic);
   });
 });

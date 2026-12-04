@@ -436,3 +436,7 @@ export function withdrawalSensitivity(
 
   return scenarios.map(({ rate, fireNumber, successes }) => ({ rate, fireNumber, successRate: successes / paths }));
 }
+
+export function classicTargetSuccessRate(input: MonteCarloInput, options: MonteCarloOptions = {}): number {
+  return simulateFire(input, options).successRate;
+}
