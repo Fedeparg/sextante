@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+
+import { computeDebtPayoff, type Debt } from "./plan-pago-deudas.js";
+
+// Debt A has the highest rate, debt B the smallest balance, so the two strategies pick different
+// targets. Rates are nominal (TIN): 24 % → 2 % a month, 12 % → 1 % a month.
+const A: Debt = { balance: 1_000, annualRate: 24, minPayment: 50 };
+const B: Debt = { balance: 500, annualRate: 12, minPayment: 25 };
+
+describe("computeDebtPayoff", () => {
+  it("follows a hand-worked avalanche and snowball schedule month by month", () => {
+    // Each month: accrue interest, pay every minimum, send the rest of the budget (200 − 75 = 125)
+    // to the target. Avalanche targets A (24 %), snowball targets B (smallest balance).
+    //
+    // Avalanche                                  | Snowball
+    // m1  A 1000×1.02 − 50 − 125 = 845.00        | A 1000×1.02 − 50 = 970.00
+    //     B  500×1.01 − 25       = 480.00        | B  500×1.01 − 25 − 125 = 355.00
+    //     total 1,325.00                         | total 1,325.00
+    // m2  A  845×1.02 − 175      = 686.90        | A  970×1.02 − 50 = 939.40
+    //     B  480×1.01 − 25       = 459.80        | B  355×1.01 − 150 = 208.55
+    //     total 1,146.70                         | total 1,147.95
+    // m3  A 686.90×1.02 − 175    = 525.638       | A 939.40×1.02 − 50 = 908.188
+    //     B 459.80×1.01 − 25     = 439.398       | B 208.55×1.01 − 150 = 60.6355
+    //     total 965.036                          | total 968.8235
+    // m4  A 525.638×1.02 − 175   = 361.15076     | B 60.6355×1.01 = 61.241855 < 25 + 125: B is paid off
+    //     B 439.398×1.01 − 25    = 418.79198     |   and the 88.758145 left over rolls to A the same month:
+    //     total 779.94274                        | A 908.188×1.02 − 50 − 88.758145 = 787.593615
+    const r = computeDebtPayoff({ debts: [A, B], monthlyBudget: 200 });
+
+    expect(r.totalDebt).toBe(1_500);
+    expect(r.minimumsTotal).toBe(75);
+    expect(r.feasible).toBe(true);
+    expect(r.shortfall).toBe(0);
+
+    const firstMonths = r.series.slice(0, 5);
+    expect(firstMonths.map((p) => p.month)).toEqual([0, 1, 2, 3, 4]);
+    const expectedAvalanche = [1_500, 1_325, 1_146.7, 965.036, 779.94274];
+    const expectedSnowball = [1_500, 1_325, 1_147.95, 968.8235, 787.593615];
+    firstMonths.forEach((point, i) => {
+      expect(point.avalanche).toBeCloseTo(expectedAvalanche[i] ?? Number.NaN, 6);
+      expect(point.snowball).toBeCloseTo(expectedSnowball[i] ?? Number.NaN, 6);
+    });
+
+    expect(r.snowball.payoffOrder).toEqual([
+      { debt: 1, month: 4 },
+      { debt: 0, month: expect.any(Number) },
+    ]);
+    expect(r.avalanche.payoffOrder.map((e) => e.debt)).toEqual([0, 1]);
+  });
+
+  it("totals what each strategy paid and how much interest the avalanche saves", () => {
+    const r = computeDebtPayoff({ debts: [A, B], monthlyBudget: 200 });
+
+    for (const strategy of [r.avalanche, r.snowball]) {
+      expect(strategy.monthsToDebtFree).toBeGreaterThan(0);
+      // Everything paid is the balances plus the interest.
+      expect(strategy.totalPaid).toBeCloseTo(1_500 + (strategy.totalInterest ?? Number.NaN), 6);
+      expect(strategy.payoffOrder.at(-1)?.month).toBe(strategy.monthsToDebtFree);
+    }
+    expect(r.interestSaved).toBeCloseTo((r.snowball.totalInterest ?? 0) - (r.avalanche.totalInterest ?? 0), 9);
+    expect(r.interestSaved).toBeGreaterThan(0);
+    // The series runs until the later strategy is debt-free and ends at zero for both.
+    expect(r.series).toHaveLength(Math.max(r.avalanche.monthsToDebtFree ?? 0, r.snowball.monthsToDebtFree ?? 0) + 1);
+    expect(r.series.at(-1)).toMatchObject({ avalanche: 0, snowball: 0 });
+  });
+
+  it("at zero rates both strategies take the total over the budget, paying no interest", () => {
+    // 1,500 / 150 = 10 months. Snowball: B gets 25 + 75 = 100 a month → paid in month 5; then A
+    // (1,000 − 5 × 50 = 750) gets the whole 150 → 5 more months, month 10.
+    const r = computeDebtPayoff({
+      debts: [
+        { balance: 1_000, annualRate: 0, minPayment: 50 },
+        { balance: 500, annualRate: 0, minPayment: 25 },
+      ],
+      monthlyBudget: 150,
+    });
+
+    expect(r.snowball.monthsToDebtFree).toBe(10);
+    expect(r.avalanche.monthsToDebtFree).toBe(10);
+    expect(r.snowball.totalInterest).toBe(0);
+    expect(r.snowball.payoffOrder).toEqual([
+      { debt: 1, month: 5 },
+      { debt: 0, month: 10 },
+    ]);
+    expect(r.interestSaved).toBe(0);
+  });
+});

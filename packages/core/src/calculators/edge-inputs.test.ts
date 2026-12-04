@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { computeEarlyRepayment } from "./amortizacion-anticipada.js";
 import { computeRetirement } from "./ahorro-jubilacion.js";
+import { computeDebtPayoff } from "./plan-pago-deudas.js";
 import { computeFundCost } from "./comisiones-fondos.js";
 import { computePensionRelief } from "./desgravacion-plan-pensiones.js";
 import { computeDeposit } from "./deposito.js";
@@ -207,6 +208,17 @@ const CASES: readonly Case[] = [
     name: "irpf-nomina",
     run: computePayrollWithholding,
     baseline: { grossAnnual: 40000, payments: 14, pensionContribution: 500, age: 40, children: 1 },
+  },
+  {
+    name: "plan-pago-deudas",
+    run: computeDebtPayoff,
+    baseline: {
+      debts: [
+        { balance: 3000, annualRate: 22, minPayment: 90 },
+        { balance: 8000, annualRate: 7, minPayment: 160 },
+      ],
+      monthlyBudget: 500,
+    },
   },
   {
     name: "presupuesto",
