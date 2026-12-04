@@ -50,13 +50,25 @@ const GROUP_COLUMNS: Record<NonNullable<FieldGroup["columns"]>, string> = {
 export default function CalculatorLayout(props: Props) {
   const { results, notice, summary } = props;
   const resultsRef = useRef<HTMLDivElement>(null);
+  const t = useTranslations("calculator.summary");
+  // With a summary, the results are the jump's target: focusable and named, so a screen reader
+  // says where focus landed. Without one, the container stays a plain div.
+  const resultsTarget = summary ? ({ role: "region", "aria-label": t("results"), tabIndex: -1 } as const) : {};
+  // `preventScroll` + `scrollIntoView`: each engine scrolls differently on `focus()` (Chromium
+  // centres); this lands the result at the top everywhere, honouring `scroll-mt-*`.
+  const jumpToResults = () => {
+    const target = resultsRef.current;
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
 
   // The summary shares a wrapper with the fields only: `sticky` holds it in view while the
   // fields scroll past and releases it where they end, so it never covers the full result.
   const withSummary = (fields: React.ReactNode) =>
     summary ? (
       <div className="grid gap-3 content-start">
-        <ResultSummary onJump={() => resultsRef.current?.focus()}>{summary}</ResultSummary>
+        <ResultSummary onJump={jumpToResults}>{summary}</ResultSummary>
         {fields}
       </div>
     ) : (
@@ -79,7 +91,7 @@ export default function CalculatorLayout(props: Props) {
               ))}
             </div>,
           )}
-          <div ref={resultsRef} tabIndex={summary ? -1 : undefined} className="grid gap-6 scroll-mt-4 outline-hidden">
+          <div ref={resultsRef} {...resultsTarget} className="grid gap-6 scroll-mt-4 outline-hidden">
             {results}
           </div>
         </>
@@ -90,7 +102,7 @@ export default function CalculatorLayout(props: Props) {
               {props.inputs}
             </div>,
           )}
-          <div ref={resultsRef} tabIndex={summary ? -1 : undefined} className="grid gap-6 scroll-mt-4 outline-hidden">
+          <div ref={resultsRef} {...resultsTarget} className="grid gap-6 scroll-mt-4 outline-hidden">
             {results}
           </div>
         </>
@@ -101,11 +113,7 @@ export default function CalculatorLayout(props: Props) {
               {props.inputs}
             </div>,
           )}
-          <div
-            ref={resultsRef}
-            tabIndex={summary ? -1 : undefined}
-            className="grid gap-6 content-start scroll-mt-4 outline-hidden"
-          >
+          <div ref={resultsRef} {...resultsTarget} className="grid gap-6 content-start scroll-mt-4 outline-hidden">
             {results}
           </div>
         </div>

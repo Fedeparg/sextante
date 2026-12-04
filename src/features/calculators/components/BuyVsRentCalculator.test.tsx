@@ -37,7 +37,9 @@ describe("BuyVsRentCalculator result summary (mobile)", () => {
 
       // The summary repeats the full result's verdict, whatever the page's defaults are.
       const summary = screen.getByRole("complementary", { name: texts.label });
-      const verdict = within(summary).getByRole("paragraph").textContent ?? "";
+      // Testing Library collapses the page's whitespace (the no-break space before "€" included)
+      // but not the query's, so the query is collapsed the same way.
+      const verdict = (within(summary).getByRole("paragraph").textContent ?? "").replace(/\s+/gu, " ").trim();
       const results = screen.getByRole("region", { name: texts.results });
       expect(verdict).not.toBe("");
       expect(within(results).getByText(verdict)).toBeInTheDocument();
