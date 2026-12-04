@@ -4,8 +4,9 @@
 
 import { firstItem } from "../arrays.js";
 import { compareStrings } from "../compare.js";
+import { resolveFundTransfers } from "./fund-transfers.js";
 import { referenceRateOn, TAX_CURRENCY, toEur, type AppliedRate, type ReferenceRates } from "./fx-reference.js";
-import { walkLots, type RealisedSale, type TradeLot } from "./plusvalias.js";
+import { transferIdOf, walkLots, type OpenLot, type RealisedSale, type TradeLot } from "./plusvalias.js";
 import { estimateSavingsTax, type SavingsTaxEstimate } from "./savings-tax.js";
 import { computeWashSales, type WashSaleIntegration } from "./wash-sale.js";
 
@@ -149,6 +150,23 @@ function securityKey(position: RealisedGainsPosition): string {
   return `${position.ticker.trim().toUpperCase()}\u0000${position.currency}\u0000${position.isDerivative ? "d" : ""}`;
 }
 
+/** Positions grouped by homogeneous security (`securityKey`), in first-seen order. */
+function groupBySecurity(positions: readonly RealisedGainsPosition[]): RealisedGainsPosition[][] {
+  const bySecurity = new Map<string, RealisedGainsPosition[]>();
+  for (const position of positions) {
+    const key = securityKey(position);
+    const existing = bySecurity.get(key);
+    if (existing) existing.push(position);
+    else bySecurity.set(key, [position]);
+  }
+  return [...bySecurity.values()];
+}
+
+/** Fund transfers resolved across every security (a transfer links two different ones). */
+function resolveTransfers(groups: readonly RealisedGainsPosition[][]): Map<string, OpenLot[]> {
+  return resolveFundTransfers(groups.map((group) => group.flatMap((p) => p.lots)));
+}
+
 /** Reference rates the report needs: currencies and the date to request them from. */
 export interface ReferenceRatesRequest {
   currencies: string[];
@@ -163,22 +181,23 @@ export interface ReferenceRatesRequest {
  * `null` if none is needed.
  */
 export function referenceRatesNeeded(positions: readonly RealisedGainsPosition[]): ReferenceRatesRequest | null {
-  const bySecurity = new Map<string, RealisedGainsPosition[]>();
-  for (const position of positions) {
-    if (position.currency === TAX_CURRENCY) continue;
-    const key = securityKey(position);
-    const existing = bySecurity.get(key);
-    if (existing) existing.push(position);
-    else bySecurity.set(key, [position]);
-  }
+  const groups = groupBySecurity(positions.filter((position) => position.currency !== TAX_CURRENCY));
+  const inherited = resolveTransfers(groups);
 
   const currencies = new Set<string>();
   let from: string | null = null;
-  for (const group of bySecurity.values()) {
+  for (const group of groups) {
     const lots = group.flatMap((p) => p.lots);
     if (!lots.some((lot) => lot.kind === "sell")) continue;
     currencies.add(firstItem(group).currency);
-    for (const lot of lots) if (from === null || lot.tradedAt < from) from = lot.tradedAt;
+    // Units received in a fund transfer keep the purchase dates of the source (art. 94.1.a LIRPF):
+    // the FX difference of a sale that matches them needs the rate on those dates.
+    const dates = lots.flatMap((lot) =>
+      lot.kind === "transfer_in"
+        ? [lot.tradedAt, ...(inherited.get(transferIdOf(lot)) ?? []).map((piece) => piece.tradedAt)]
+        : [lot.tradedAt],
+    );
+    for (const date of dates) if (from === null || date < from) from = date;
   }
   return from === null ? null : { currencies: [...currencies].sort(), from };
 }
@@ -224,23 +243,19 @@ export function buildRealisedGainsReport(
   positions: readonly RealisedGainsPosition[],
   rates: ReferenceRates,
 ): RealisedGainsReport {
-  const bySecurity = new Map<string, RealisedGainsPosition[]>();
-  for (const position of positions) {
-    const key = securityKey(position);
-    const existing = bySecurity.get(key);
-    if (existing) existing.push(position);
-    else bySecurity.set(key, [position]);
-  }
+  const groups = groupBySecurity(positions);
+  // Fund transfers first: the units a fund receives keep the cost and dates of the source's units.
+  const inherited = resolveTransfers(groups);
 
   const byYear = new Map<number, RealisedGainsSale[]>();
 
-  for (const group of bySecurity.values()) {
+  for (const group of groups) {
     // FIFO over all of the security's transactions together.
     const owner = new Map<string, RealisedGainsPosition>();
     for (const position of group) for (const lot of position.lots) owner.set(lot.id, position);
 
     const groupLots = group.flatMap((p) => p.lots);
-    const walk = walkLots(groupLots, { trackOpenLots: true });
+    const walk = walkLots(groupLots, { trackOpenLots: true, inherited });
     // Two-month rule (art. 33.5.f), also for warrants and certificates (see `isDerivative`).
     const wash = computeWashSales(groupLots, walk);
 
