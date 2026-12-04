@@ -144,6 +144,8 @@ describe('DEGIRO import (Postgres integration)', () => {
     const plan = await service.preview(userId, file, DEGIRO_IMPORT);
     expect(plan.positions.find((p) => p.isin === 'ZZ0000000005')).toMatchObject({
       name: 'EXAMPLE AB',
+      currency: 'SEK',
+      action: 'create',
       blockedBy: 'UNSUPPORTED_CURRENCY',
       resultingQuantity: null,
     });
@@ -156,6 +158,24 @@ describe('DEGIRO import (Postgres integration)', () => {
     });
     expect(result.totals).toEqual({ lotsCreated: 4, duplicates: 0, failedPositions: 1 });
     expect((await positionsOf(userId)).map((p) => p.ticker)).not.toContain('ZZ0000000005');
+  });
+
+  it('shows a blocked instrument the user already holds at DEGIRO as an extension, with its quantity', async () => {
+    const userId = await insertUser(db, 'a@example.com');
+    await db
+      .insert(positions)
+      .values({ userId, ticker: 'ZZ0000000005', quantity: '3', avgPrice: '1', broker: 'DEGIRO', currency: 'SEK' });
+    const sek =
+      '02-01-2024,09:00,EXAMPLE AB,ZZ0000000005,OMX,XSTO,10,"100,0000",SEK,"-1000,00",SEK,"-90,00","11,1111","-0,23","-1,00","-91,23",o-sek,';
+
+    const plan = await service.preview(userId, `${FIXTURE.trimEnd()}\n${sek}\n`, DEGIRO_IMPORT);
+
+    expect(plan.positions.find((p) => p.isin === 'ZZ0000000005')).toMatchObject({
+      action: 'extend',
+      currentQuantity: 3,
+      currency: 'SEK',
+      blockedBy: 'UNSUPPORTED_CURRENCY',
+    });
   });
 
   it('refuses a Trade Republic export, and a DEGIRO one sent as Trade Republic', async () => {
