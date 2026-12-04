@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   aggregateLots,
+  aggregateLotsWithTransfers,
+  carriedUnitPrice,
   formatDecimal,
   parseDecimal,
   type AggregatableLot,
@@ -11,7 +13,7 @@ import {
 /** Builds a minimal lot; `tradedAt` sets the order (and `createdAt` breaks ties). */
 let seq = 0;
 function lot(partial: {
-  kind?: 'buy' | 'sell';
+  kind?: AggregatableLot['kind'];
   quantity: string;
   price?: string;
   tradedAt?: string;
@@ -237,5 +239,48 @@ describe('aggregateLots', () => {
     ]);
 
     expect(result.avgPrice).toBe('50.000000');
+  });
+});
+
+describe('fund transfer legs (traspasos)', () => {
+  it('an in-leg adds its units at the carried price, like a buy', () => {
+    // 20 units received carrying 100 of cost (5 per unit), then 10 bought at 8:
+    // quantity 30, cost 20 × 5 + 10 × 8 = 180, average 180 / 30 = 6.
+    expect(
+      aggregateLots([
+        lot({ kind: 'transfer_in', quantity: '20', price: '5', tradedAt: '2026-01-01' }),
+        lot({ quantity: '10', price: '8', tradedAt: '2026-01-02' }),
+      ]),
+    ).toEqual({ quantity: '30.000000', avgPrice: '6.000000', cost: '180.000000' });
+  });
+
+  it('an out-leg removes units at the average cost and reports the cost it carries away', () => {
+    const out = lot({ id: 'out', kind: 'transfer_out', quantity: '5', price: '0', tradedAt: '2026-01-03' });
+    const { aggregate, transferredCost } = aggregateLotsWithTransfers([
+      lot({ quantity: '10', price: '10', tradedAt: '2026-01-01' }),
+      lot({ quantity: '10', price: '20', tradedAt: '2026-01-02' }),
+      out,
+    ]);
+
+    // Average (10 × 10 + 10 × 20) / 20 = 15; 5 units leave carrying 5 × 15 = 75; 15 stay at 15 (cost 225).
+    expect(aggregate).toEqual({ quantity: '15.000000', avgPrice: '15.000000', cost: '225.000000' });
+    expect(transferredCost.get('out')).toBe('75.000000000000');
+  });
+
+  it('cannot move more units than are held', () => {
+    expect(() =>
+      aggregateLots([
+        lot({ quantity: '1', tradedAt: '2026-01-01' }),
+        lot({ kind: 'transfer_out', quantity: '2', tradedAt: '2026-01-02' }),
+      ]),
+    ).toThrow(LotAggregateError);
+  });
+
+  it('turns the carried cost into a unit price with half-up rounding', () => {
+    // 100 / 3 = 33.3333333… → 33.333333; 75 / 5 = 15.
+    expect(carriedUnitPrice('100.000000000000', '3')).toBe('33.333333');
+    expect(carriedUnitPrice('75.000000000000', '5.000000')).toBe('15.000000');
+    // 200 / 3 = 66.6666666… → 66.666667.
+    expect(carriedUnitPrice('200', '3')).toBe('66.666667');
   });
 });

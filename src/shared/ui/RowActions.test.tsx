@@ -38,6 +38,22 @@ function Rows({ onEdit = vi.fn(), onConfirm = vi.fn() }) {
 }
 
 describe("RowActions", () => {
+  it("shows only delete for a row that cannot be edited", () => {
+    render(
+      <RowActions
+        labels={labels("Traspaso · 01/03/2025")}
+        confirming={false}
+        busy={false}
+        onAskDelete={vi.fn()}
+        onCancelDelete={vi.fn()}
+        onConfirmDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+    expect(screen.getByRole("button", { name: "Eliminar Traspaso · 01/03/2025" })).toBeDefined();
+  });
+
   it("names each button after its row", async () => {
     const onEdit = vi.fn();
     render(<Rows onEdit={onEdit} />);

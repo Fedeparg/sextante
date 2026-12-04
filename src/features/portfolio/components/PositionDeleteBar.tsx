@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { ApiError } from "@/shared/api/client";
+
 import { deletePosition } from "@/features/portfolio/api";
 import { useApiMutation } from "@/shared/api/use-api-mutation";
 import Button from "@/shared/ui/Button";
@@ -15,6 +17,11 @@ type Props = {
    * failed): we warn anyway, which is the safe choice.
    */
   hasSales: boolean | null;
+  /**
+   * It has fund transfers: the API refuses the delete until they are deleted. `null` while unknown
+   * (lots loading or failed): we warn anyway, like `hasSales`.
+   */
+  hasTransfers?: boolean | null;
   /** Opens the position's edit form. */
   onEdit: () => void;
   /** The position has been deleted. */
@@ -22,7 +29,7 @@ type Props = {
 };
 
 /** Detail footer: edit the position or delete it (with confirmation). */
-export default function PositionDeleteBar({ positionId, hasSales, onEdit, onDeleted }: Props) {
+export default function PositionDeleteBar({ positionId, hasSales, hasTransfers = false, onEdit, onDeleted }: Props) {
   const tDetail = useTranslations("portfolio.detail");
   const tList = useTranslations("portfolio.list");
   const [confirming, setConfirming] = useState(false);
@@ -41,6 +48,7 @@ export default function PositionDeleteBar({ positionId, hasSales, onEdit, onDele
   }, [confirming]);
   const deletion = useApiMutation();
   const deleting = deletion.status === "pending";
+  const refusedForTransfers = deletion.error instanceof ApiError && deletion.error.code === "HAS_TRANSFERS";
 
   async function handleDelete() {
     const result = await deletion.run(() => deletePosition(positionId));
@@ -56,9 +64,14 @@ export default function PositionDeleteBar({ positionId, hasSales, onEdit, onDele
               {tList("confirmDeleteWithSales")}
             </p>
           )}
+          {hasTransfers !== false && (
+            <p role="alert" className="text-xs text-warning">
+              {tList("confirmDeleteWithTransfers")}
+            </p>
+          )}
           {deletion.status === "error" && (
             <p role="alert" className="text-xs text-warning">
-              {tDetail("deleteError")}
+              {refusedForTransfers ? tDetail("deleteErrorHasTransfers") : tDetail("deleteError")}
             </p>
           )}
           <div className="flex gap-2">

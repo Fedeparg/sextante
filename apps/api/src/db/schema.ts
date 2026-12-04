@@ -29,7 +29,7 @@ import type { AssetClass } from '@sextante/core/portfolio/types';
  * package; `schema-checks.test.ts` checks that they match the core constants.
  */
 export const DB_ENUM_VALUES = {
-  lotKind: ['buy', 'sell'] satisfies PositionLotKind[],
+  lotKind: ['buy', 'sell', 'transfer_out', 'transfer_in'] satisfies PositionLotKind[],
   assetClass: ['stock', 'fund', 'derivative', 'other'] satisfies AssetClass[],
   incomeKind: ['dividend', 'interest', 'benefit'] satisfies IncomeKind[],
   incomeSource: ['manual', 'trade_republic'] satisfies IncomeSource[],
@@ -148,7 +148,7 @@ export const positionLots = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    kind: varchar('kind', { length: 4 }).$type<PositionLotKind>().notNull(),
+    kind: varchar('kind', { length: 12 }).$type<PositionLotKind>().notNull(),
     quantity: numeric('quantity', { precision: 18, scale: 6 }).notNull(),
     // Price and fees in the position's currency; fees stay out of the average price (kept for tax purposes).
     price: numeric('price', { precision: 18, scale: 6 }).notNull(),
@@ -157,6 +157,11 @@ export const positionLots = pgTable(
     note: varchar('note', { length: 200 }),
     // Broker id with a prefix ("trade-republic:<uuid>"), NULL if manual: the deduplication key on re-import.
     externalId: varchar('external_id', { length: 100 }),
+    // Fund transfer (traspaso, art. 94 LIRPF): the in-leg points at its out-leg, so deleting the
+    // out-leg deletes both. NULL on every other kind (see the CHECK below).
+    transferSourceLotId: uuid('transfer_source_lot_id').references((): AnyPgColumn => positionLots.id, {
+      onDelete: 'cascade',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
@@ -172,8 +177,17 @@ export const positionLots = pgTable(
       .on(table.userId, table.externalId)
       .where(sql`${table.externalId} is not null`),
     index('position_lots_user_id_idx').on(table.userId),
-    // A `kind` other than 'buy' would be treated as a sell: the database keeps it out.
+    // One in-leg per out-leg; it also serves the lookup of an out-leg's pair.
+    uniqueIndex('position_lots_transfer_source_idx')
+      .on(table.transferSourceLotId)
+      .where(sql`${table.transferSourceLotId} is not null`),
+    // An unknown `kind` would be treated as a sell: the database keeps it out.
     check('position_lots_kind_check', oneOf(table.kind, DB_ENUM_VALUES.lotKind)),
+    // Only an in-leg has a source lot, and every in-leg has one.
+    check(
+      'position_lots_transfer_source_check',
+      sql`(${table.kind} = 'transfer_in') = (${table.transferSourceLotId} is not null)`,
+    ),
     check('position_lots_quantity_check', sql`${table.quantity} > 0`),
     check('position_lots_price_check', sql`${table.price} >= 0`),
     check('position_lots_fees_check', sql`${table.fees} >= 0`),
@@ -269,7 +283,7 @@ export const savingsPendingBalances = pgTable(
   ],
 );
 
-export type PositionLotKind = 'buy' | 'sell';
+export type PositionLotKind = 'buy' | 'sell' | 'transfer_out' | 'transfer_in';
 
 export type PositionLot = typeof positionLots.$inferSelect;
 

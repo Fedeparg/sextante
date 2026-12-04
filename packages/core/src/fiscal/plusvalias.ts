@@ -14,7 +14,7 @@ import { compareStrings } from "../compare.js";
  * because a simulation or a test may not have it.
  */
 export type TradeLot = Pick<PositionLot, "id" | "kind" | "quantity" | "price" | "fees" | "tradedAt"> &
-  Partial<Pick<PositionLot, "createdAt">>;
+  Partial<Pick<PositionLot, "createdAt" | "transferId">>;
 
 /** A purchase lot with its still unsold part. */
 export interface OpenLot {
@@ -99,20 +99,38 @@ export interface RealisedSale {
   matched: MatchedLot[];
 }
 
+/**
+ * A fund transfer out (traspaso, art. 94.1.a LIRPF): units leave by FIFO like a sale, but no gain
+ * is computed and the pieces carry their acquisition value and date to the destination fund.
+ */
+export interface TransferOut {
+  /** Id of the out-leg lot. */
+  lotId: string;
+  /** Transfer id shared by both legs. */
+  transferId: string;
+  tradedAt: string;
+  /** Units matched (those of the leg, unless it exceeds what is available). */
+  quantity: number;
+  /** Consumed pieces, oldest first, with their original date, price and fees per unit. */
+  matched: OpenLot[];
+}
+
 /** Result of walking the history: what is still held and the sales already realised. */
 export interface LotWalk {
   /** Purchase lots with their still unsold part, in chronological order. */
   open: OpenLot[];
   /** Recorded sales, in chronological order, with their gain or loss. */
   sales: RealisedSale[];
+  /** Fund transfers out, in chronological order: they realise no gain. */
+  transfers: TransferOut[];
   /**
    * Ids of the purchases treated as a bonus issue and spread across the open lots (they are
    * neither a lot of their own nor a purchase for the two-month rule).
    */
   bonusIssueIds: string[];
   /**
-   * Only with `trackOpenLots`: open lots right after each sale (key: the sale's id), with the
-   * units at that moment. Not part of the serialisable result.
+   * Only with `trackOpenLots`: open lots right after each sale and each fund transfer out-leg
+   * (key: that lot's id), with the units at that moment. Not part of the serialisable result.
    */
   openAfterSale?: ReadonlyMap<string, readonly { lotId: string; quantity: number }[]>;
 }
@@ -121,6 +139,16 @@ export interface LotWalk {
 export interface WalkLotsOptions {
   /** Stores the open lots after each sale in `openAfterSale` (needed by `wash-sale.ts`). */
   trackOpenLots?: boolean;
+  /**
+   * Pieces each fund transfer in-leg inherits, by transfer id (`resolveFundTransfers`). An in-leg
+   * without an entry is a purchase at its own price and date (see `walkLots`).
+   */
+  inherited?: ReadonlyMap<string, readonly OpenLot[]>;
+}
+
+/** Transfer id of a fund transfer leg: both legs share it (the out-leg's own id if it has none). */
+export function transferIdOf(lot: TradeLot): string {
+  return lot.transferId ?? lot.id;
 }
 
 /** Amounts of a sale matched against `open` (which is consumed in the process). */
@@ -178,6 +206,38 @@ function matchSale(open: OpenLot[], quantity: number, price: number, sellFees: n
   };
 }
 
+/**
+ * Takes `quantity` units from the open lots by FIFO without realising anything (mutates `open`):
+ * the out-leg of a fund transfer. Each piece keeps its date, price and fees per unit.
+ */
+function takeFifo(open: OpenLot[], quantity: number): OpenLot[] {
+  const taken: OpenLot[] = [];
+  let pending = quantity;
+  while (pending > QUANTITY_EPSILON && open.length > 0) {
+    const lot = firstItem(open);
+    const units = Math.min(lot.quantity, pending);
+    taken.push({ ...lot, quantity: units });
+    pending -= units;
+    lot.quantity -= units;
+    if (lot.quantity <= QUANTITY_EPSILON) open.shift();
+  }
+  return taken;
+}
+
+/**
+ * Adds inherited pieces to the open lots in the order of their acquisition date (art. 94.1.a
+ * LIRPF: they keep the date of the units transferred), not at the end: FIFO in the destination
+ * consumes them before any later purchase. Same-date pieces go after the lots already there.
+ */
+function insertByAcquisitionDate(open: OpenLot[], pieces: readonly OpenLot[]): void {
+  for (const piece of pieces) {
+    // Any positive amount, however small: dropping it would drop its cost too.
+    if (!(piece.quantity > 0)) continue;
+    const index = open.findIndex((lot) => lot.tradedAt > piece.tradedAt);
+    open.splice(index === -1 ? open.length : index, 0, { ...piece });
+  }
+}
+
 /** Sanitised fees: non-finite or negative ones count as 0. */
 const cleanFees = (fees: number) => (Number.isFinite(fees) && fees > 0 ? fees : 0);
 
@@ -212,6 +272,7 @@ export function walkLots(lots: readonly TradeLot[], options: WalkLotsOptions = {
   const ordered = [...lots].sort(compareTradeLots);
   const open: OpenLot[] = [];
   const sales: RealisedSale[] = [];
+  const transfers: TransferOut[] = [];
   const bonusIssueIds: string[] = [];
   const openAfterSale = options.trackOpenLots ? new Map<string, { lotId: string; quantity: number }[]>() : undefined;
 
@@ -239,6 +300,35 @@ export function walkLots(lots: readonly TradeLot[], options: WalkLotsOptions = {
       continue;
     }
 
+    if (lot.kind === "transfer_out") {
+      const matched = takeFifo(open, lot.quantity);
+      const quantity = matched.reduce((sum, piece) => sum + piece.quantity, 0);
+      transfers.push({ lotId: lot.id, transferId: transferIdOf(lot), tradedAt: lot.tradedAt, quantity, matched });
+      openAfterSale?.set(
+        lot.id,
+        open.map((l) => ({ lotId: l.lotId, quantity: l.quantity })),
+      );
+      continue;
+    }
+
+    if (lot.kind === "transfer_in") {
+      const pieces = options.inherited?.get(transferIdOf(lot));
+      if (pieces?.length) {
+        insertByAcquisitionDate(open, pieces);
+      } else {
+        // Without its source history (a single position's lots), the in-leg is a purchase at its
+        // own price (the carried cost the API stores) on the transfer date. Never a bonus issue.
+        open.push({
+          lotId: lot.id,
+          tradedAt: lot.tradedAt,
+          quantity: lot.quantity,
+          price,
+          feesPerUnit: cleanFees(lot.fees) / lot.quantity,
+        });
+      }
+      continue;
+    }
+
     const match = matchSale(open, lot.quantity, price, cleanFees(lot.fees));
     sales.push({ lotId: lot.id, tradedAt: lot.tradedAt, price, ...match });
     openAfterSale?.set(
@@ -247,12 +337,12 @@ export function walkLots(lots: readonly TradeLot[], options: WalkLotsOptions = {
     );
   }
 
-  return { open, sales, bonusIssueIds, ...(openAfterSale ? { openAfterSale } : {}) };
+  return { open, sales, transfers, bonusIssueIds, ...(openAfterSale ? { openAfterSale } : {}) };
 }
 
 /** Open purchase lots after applying the recorded sales (see `walkLots`). */
-export function buildOpenLots(lots: readonly TradeLot[]): OpenLot[] {
-  return walkLots(lots).open;
+export function buildOpenLots(lots: readonly TradeLot[], inherited?: WalkLotsOptions["inherited"]): OpenLot[] {
+  return walkLots(lots, inherited ? { inherited } : {}).open;
 }
 
 /** Simulation input: the position's history and the hypothetical sale. */
@@ -265,6 +355,11 @@ export interface SaleSimulationInput {
   price: number;
   /** Sale fees. Defaults to 0. */
   fees?: number;
+  /**
+   * Pieces inherited by the position's fund transfer in-legs (`resolveFundTransfers` over the
+   * user's history). Without them, an in-leg counts at its carried average cost on its date.
+   */
+  inherited?: WalkLotsOptions["inherited"];
 }
 
 /**
@@ -272,12 +367,18 @@ export interface SaleSimulationInput {
  * (non-finite quantity or price, quantity ≤ 0, negative price): better no result than a made-up
  * number.
  */
-export function simulateSale({ lots, quantity, price, fees = 0 }: SaleSimulationInput): SaleSimulation | null {
+export function simulateSale({
+  lots,
+  quantity,
+  price,
+  fees = 0,
+  inherited,
+}: SaleSimulationInput): SaleSimulation | null {
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
   if (!Number.isFinite(price) || price < 0) return null;
   const sellFees = cleanFees(fees);
 
-  const open = buildOpenLots(lots);
+  const open = buildOpenLots(lots, inherited);
   const availableQuantity = open.reduce((sum, lot) => sum + lot.quantity, 0);
   const insufficient = quantity > availableQuantity + QUANTITY_EPSILON;
   const sale = matchSale(open, quantity, price, sellFees);

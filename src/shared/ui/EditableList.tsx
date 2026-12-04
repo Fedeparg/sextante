@@ -28,6 +28,8 @@ type Props<T extends { id: string }, P> = {
   submitting: boolean;
   /** The last mutation's error, already translated. */
   error: string | null;
+  /** Whether a row offers "edit" (defaults to every row); the others can only be deleted. */
+  canEdit?: (item: T) => boolean;
 };
 
 /**
@@ -49,6 +51,7 @@ export default function EditableList<T extends { id: string }, P>({
   remove,
   submitting,
   error,
+  canEdit = () => true,
 }: Props<T, P>) {
   const rows = useEditableCollection<T, P>({ save, remove });
 
@@ -64,7 +67,7 @@ export default function EditableList<T extends { id: string }, P>({
                 labels={rowLabels(item)}
                 confirming={rows.confirmingId === item.id}
                 busy={submitting}
-                onEdit={() => rows.startEdit(item)}
+                onEdit={canEdit(item) ? () => rows.startEdit(item) : undefined}
                 onAskDelete={() => rows.askDelete(item.id)}
                 onCancelDelete={rows.cancelDelete}
                 onConfirmDelete={() => void rows.confirmDelete(item.id)}

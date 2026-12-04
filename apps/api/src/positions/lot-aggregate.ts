@@ -106,6 +106,13 @@ export function compareLots(a: AggregatableLot, b: AggregatableLot): number {
   return compareStrings(a.id, b.id);
 }
 
+/** Aggregate plus the cost each fund transfer out-leg carries away. */
+export interface LotAggregateWithTransfers {
+  aggregate: LotAggregate;
+  /** Cost removed by each out-leg (by lot id), at `COST_SCALE` decimals: what its in-leg carries. */
+  transferredCost: ReadonlyMap<string, string>;
+}
+
 /**
  * Open quantity and average price by moving average cost: a buy adds `q` and `q · p`; a sell
  * subtracts `q` and `q · currentAveragePrice` (the average does not change). It is not the mean of
@@ -115,7 +122,20 @@ export function compareLots(a: AggregatableLot, b: AggregatableLot): number {
  *   `OVERFLOW` (does not fit in `numeric(18,6)`).
  */
 export function aggregateLots(lots: readonly AggregatableLot[]): LotAggregate {
+  return aggregateLotsWithTransfers(lots).aggregate;
+}
+
+/**
+ * `aggregateLots` that also reports what each fund transfer leaves with. A transfer in-leg adds
+ * its units at its price, which the service keeps equal to the cost carried from the source
+ * (`carriedUnitPrice`); an out-leg removes units at the average cost, like a sell, and that cost
+ * is reported exactly (scale 12) so the destination's snapshot keeps the invested amount.
+ *
+ * @throws {LotAggregateError} like `aggregateLots`.
+ */
+export function aggregateLotsWithTransfers(lots: readonly AggregatableLot[]): LotAggregateWithTransfers {
   const ordered = [...lots].sort(compareLots);
+  const transferredCost = new Map<string, string>();
 
   // `quantity` at scale 6 (exact additions and subtractions); `cost` at scale 12 (see COST_SCALE).
   let quantity = 0n;
@@ -125,7 +145,7 @@ export function aggregateLots(lots: readonly AggregatableLot[]): LotAggregate {
     const q = parseDecimal(lot.quantity, AMOUNT_SCALE);
     const p = parseDecimal(lot.price, AMOUNT_SCALE);
 
-    if (lot.kind === 'buy') {
+    if (lot.kind === 'buy' || lot.kind === 'transfer_in') {
       quantity += q;
       // scale 6 · scale 6 = scale 12: exact product, no rounding.
       cost += q * p;
@@ -141,7 +161,9 @@ export function aggregateLots(lots: readonly AggregatableLot[]): LotAggregate {
       );
     }
     // `cost · remaining / quantity` in a single division: rounds once, not twice.
-    cost = remaining === 0n || quantity === 0n ? 0n : divRoundHalfUp(cost * remaining, quantity);
+    const kept = remaining === 0n || quantity === 0n ? 0n : divRoundHalfUp(cost * remaining, quantity);
+    if (lot.kind === 'transfer_out') transferredCost.set(lot.id, formatDecimal(cost - kept, COST_SCALE));
+    cost = kept;
     quantity = remaining;
   }
 
@@ -157,8 +179,23 @@ export function aggregateLots(lots: readonly AggregatableLot[]): LotAggregate {
   }
 
   return {
-    quantity: formatDecimal(quantity, AMOUNT_SCALE),
-    avgPrice: formatDecimal(avgPrice, AMOUNT_SCALE),
-    cost: formatDecimal(costAmount, AMOUNT_SCALE),
+    aggregate: {
+      quantity: formatDecimal(quantity, AMOUNT_SCALE),
+      avgPrice: formatDecimal(avgPrice, AMOUNT_SCALE),
+      cost: formatDecimal(costAmount, AMOUNT_SCALE),
+    },
+    transferredCost,
   };
+}
+
+/**
+ * Unit price that carries `cost` (scale 12) over `quantity` units: `cost / quantity` at scale 6,
+ * half-up. The stored price of a transfer leg; the product may differ from `cost` by less than half
+ * a millionth per unit (the snapshot's own rounding).
+ */
+export function carriedUnitPrice(cost: string, quantity: string): string {
+  const q = parseDecimal(quantity, AMOUNT_SCALE);
+  if (q <= 0n) return formatDecimal(0n, AMOUNT_SCALE);
+  // (cost/10¹²) / (q/10⁶) · 10⁶ = cost/q, as for the average price.
+  return formatDecimal(divRoundHalfUp(parseDecimal(cost, COST_SCALE), q), AMOUNT_SCALE);
 }

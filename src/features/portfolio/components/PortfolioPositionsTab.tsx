@@ -104,6 +104,7 @@ export default function PortfolioPositionsTab() {
             // Switching position remounts: trades and the simulation start from scratch.
             key={selected.id}
             position={selected}
+            positions={positions}
             price={prices[selected.ticker]}
             rates={rates}
             pricePending={pendingIds.has(selected.id)}

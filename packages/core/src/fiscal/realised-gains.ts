@@ -4,10 +4,11 @@
 
 import { firstItem } from "../arrays.js";
 import { compareStrings } from "../compare.js";
+import { resolveFundTransfers } from "./fund-transfers.js";
 import { referenceRateOn, TAX_CURRENCY, toEur, type AppliedRate, type ReferenceRates } from "./fx-reference.js";
-import { walkLots, type RealisedSale, type TradeLot } from "./plusvalias.js";
+import { transferIdOf, walkLots, type OpenLot, type RealisedSale, type TradeLot } from "./plusvalias.js";
 import { estimateSavingsTax, type SavingsTaxEstimate } from "./savings-tax.js";
-import { computeWashSales, type WashSaleIntegration } from "./wash-sale.js";
+import { computeWashSalesAcross, type WashSaleIntegration } from "./wash-sale.js";
 
 /** A position with its history, as the portfolio holds it. */
 export interface RealisedGainsPosition {
@@ -149,6 +150,26 @@ function securityKey(position: RealisedGainsPosition): string {
   return `${position.ticker.trim().toUpperCase()}\u0000${position.currency}\u0000${position.isDerivative ? "d" : ""}`;
 }
 
+/** Positions grouped by homogeneous security (`securityKey`), in first-seen order. */
+function groupBySecurity(positions: readonly RealisedGainsPosition[]): RealisedGainsPosition[][] {
+  const bySecurity = new Map<string, RealisedGainsPosition[]>();
+  for (const position of positions) {
+    const key = securityKey(position);
+    const existing = bySecurity.get(key);
+    if (existing) existing.push(position);
+    else bySecurity.set(key, [position]);
+  }
+  return [...bySecurity.values()];
+}
+
+/** Fund transfers resolved across every security (a transfer links two different ones). */
+function resolveTransfers(groups: readonly RealisedGainsPosition[][]): Map<string, OpenLot[]> {
+  return resolveFundTransfers(
+    groups.map((group) => group.flatMap((p) => p.lots)),
+    groups.map((group) => firstItem(group).currency),
+  );
+}
+
 /** Reference rates the report needs: currencies and the date to request them from. */
 export interface ReferenceRatesRequest {
   currencies: string[];
@@ -163,22 +184,23 @@ export interface ReferenceRatesRequest {
  * `null` if none is needed.
  */
 export function referenceRatesNeeded(positions: readonly RealisedGainsPosition[]): ReferenceRatesRequest | null {
-  const bySecurity = new Map<string, RealisedGainsPosition[]>();
-  for (const position of positions) {
-    if (position.currency === TAX_CURRENCY) continue;
-    const key = securityKey(position);
-    const existing = bySecurity.get(key);
-    if (existing) existing.push(position);
-    else bySecurity.set(key, [position]);
-  }
+  const groups = groupBySecurity(positions.filter((position) => position.currency !== TAX_CURRENCY));
+  const inherited = resolveTransfers(groups);
 
   const currencies = new Set<string>();
   let from: string | null = null;
-  for (const group of bySecurity.values()) {
+  for (const group of groups) {
     const lots = group.flatMap((p) => p.lots);
     if (!lots.some((lot) => lot.kind === "sell")) continue;
     currencies.add(firstItem(group).currency);
-    for (const lot of lots) if (from === null || lot.tradedAt < from) from = lot.tradedAt;
+    // Units received in a fund transfer keep the purchase dates of the source (art. 94.1.a LIRPF):
+    // the FX difference of a sale that matches them needs the rate on those dates.
+    const dates = lots.flatMap((lot) =>
+      lot.kind === "transfer_in"
+        ? [lot.tradedAt, ...(inherited.get(transferIdOf(lot)) ?? []).map((piece) => piece.tradedAt)]
+        : [lot.tradedAt],
+    );
+    for (const date of dates) if (from === null || date < from) from = date;
   }
   return from === null ? null : { currencies: [...currencies].sort(), from };
 }
@@ -224,27 +246,23 @@ export function buildRealisedGainsReport(
   positions: readonly RealisedGainsPosition[],
   rates: ReferenceRates,
 ): RealisedGainsReport {
-  const bySecurity = new Map<string, RealisedGainsPosition[]>();
-  for (const position of positions) {
-    const key = securityKey(position);
-    const existing = bySecurity.get(key);
-    if (existing) existing.push(position);
-    else bySecurity.set(key, [position]);
-  }
+  const groups = groupBySecurity(positions);
+  // Fund transfers first: the units a fund receives keep the cost and dates of the source's units,
+  // and a loss blocked by units that are transferred travels with them.
+  const inherited = resolveTransfers(groups);
+  const securities = groups.map((group) => group.flatMap((p) => p.lots));
+  const washSales = computeWashSalesAcross(securities, inherited);
 
-  const byYear = new Map<number, RealisedGainsSale[]>();
-
-  for (const group of bySecurity.values()) {
+  const allSales: RealisedGainsSale[] = [];
+  for (const [index, group] of groups.entries()) {
     // FIFO over all of the security's transactions together.
     const owner = new Map<string, RealisedGainsPosition>();
     for (const position of group) for (const lot of position.lots) owner.set(lot.id, position);
 
-    const groupLots = group.flatMap((p) => p.lots);
-    const walk = walkLots(groupLots, { trackOpenLots: true });
+    const walk = walkLots(securities[index] ?? [], { inherited });
     // Two-month rule (art. 33.5.f), also for warrants and certificates (see `isDerivative`).
-    const wash = computeWashSales(groupLots, walk);
+    const wash = washSales[index];
 
-    const groupSales: RealisedGainsSale[] = [];
     for (const sale of walk.sales) {
       // A sale that matched nothing (inconsistent history) realises no gain.
       if (sale.quantity <= 0) continue;
@@ -252,7 +270,7 @@ export function buildRealisedGainsReport(
       const position = owner.get(sale.lotId);
       if (!Number.isInteger(year) || !position) continue;
       const effect = wash?.get(sale.lotId);
-      groupSales.push({
+      allSales.push({
         ...sale,
         positionId: position.id,
         ticker: position.ticker,
@@ -265,14 +283,16 @@ export function buildRealisedGainsReport(
         integratedFrom: effect?.integratedFrom ?? [],
       });
     }
-    applyWashSalesInEur(groupSales);
+  }
+  // Across securities: a loss carried by a transfer is integrated in another fund's sale.
+  applyWashSalesInEur(allSales);
 
-    for (const sale of groupSales) {
-      const year = fiscalYear(sale.tradedAt);
-      const existing = byYear.get(year);
-      if (existing) existing.push(sale);
-      else byYear.set(year, [sale]);
-    }
+  const byYear = new Map<number, RealisedGainsSale[]>();
+  for (const sale of allSales) {
+    const year = fiscalYear(sale.tradedAt);
+    const existing = byYear.get(year);
+    if (existing) existing.push(sale);
+    else byYear.set(year, [sale]);
   }
 
   const years = [...byYear.entries()].sort(([a], [b]) => b - a).map(([year, sales]) => buildYear(year, sales));

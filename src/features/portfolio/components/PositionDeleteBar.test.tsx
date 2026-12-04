@@ -4,10 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import es from "../../../../messages/es.json";
 import { renderWithIntl } from "@/test/render";
+import { ApiError } from "@/shared/api/client";
 
 import PositionDeleteBar from "./PositionDeleteBar";
 
 vi.mock("@/features/portfolio/api", () => ({ deletePosition: vi.fn() }));
+const { deletePosition } = await import("@/features/portfolio/api");
 
 const STRONG_WARNING = es.portfolio.list.confirmDeleteWithSales;
 
@@ -46,5 +48,27 @@ describe("PositionDeleteBar", () => {
 
     await user.click(screen.getByRole("button", { name: es.portfolio.list.cancel }));
     expect(screen.getByRole("button", { name: es.portfolio.detail.deletePosition })).toHaveFocus();
+  });
+
+  it("warns about transfers while it is unknown whether there are any", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(
+      <PositionDeleteBar positionId="p1" hasSales={false} hasTransfers={null} onEdit={vi.fn()} onDeleted={vi.fn()} />,
+    );
+    await user.click(screen.getByRole("button", { name: es.portfolio.detail.deletePosition }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(es.portfolio.list.confirmDeleteWithTransfers);
+  });
+
+  it("explains a refusal because the fund has transfers", async () => {
+    vi.mocked(deletePosition).mockRejectedValueOnce(new ApiError(409, "HAS_TRANSFERS"));
+    const user = userEvent.setup();
+    renderWithIntl(
+      <PositionDeleteBar positionId="p1" hasSales={false} hasTransfers onEdit={vi.fn()} onDeleted={vi.fn()} />,
+    );
+    await user.click(screen.getByRole("button", { name: es.portfolio.detail.deletePosition }));
+    await user.click(screen.getByRole("button", { name: es.portfolio.list.confirm }));
+
+    expect(await screen.findByText(es.portfolio.detail.deleteErrorHasTransfers)).toBeInTheDocument();
   });
 });

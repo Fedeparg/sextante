@@ -140,8 +140,10 @@ export function registerReadTools(runner: ToolRunner, deps: ReadToolDeps): void 
       description:
         'Returns the recorded buys and sells of a position, in chronological order, with ' +
         "date, quantity, price and fees. The position's quantity and average price are " +
-        'DERIVED from these lots (moving average cost). Get the id from `list_positions`. ' +
-        'Read-only.',
+        'DERIVED from these lots (moving average cost). Kinds `transfer_out` and `transfer_in` ' +
+        'are the two legs of a fund transfer (traspaso, no taxable sale): both carry the same ' +
+        '`transferId`, `counterpartPositionId` is the other fund and their price is the cost ' +
+        'carried over. Get the id from `list_positions`. Read-only.',
       inputSchema: {
         positionId: z.uuid().describe('Id of the position.'),
       },

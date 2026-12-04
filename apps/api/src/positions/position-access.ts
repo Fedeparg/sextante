@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 import type { DatabaseOrTransaction } from '../db/database.module.js';
 import { positions, type Position } from '../db/schema.js';
@@ -41,4 +41,19 @@ export function positionNotFound(): NotFoundException {
  */
 export function brokerEquals(broker: string): SQL {
   return sql`lower(${positions.broker}) = lower(${broker})`;
+}
+
+/**
+ * Locks the positions (`FOR NO KEY UPDATE`, like `recompute`) in id order before a mutation that
+ * touches several of them: two opposite fund transfers at once (A → B and B → A) would otherwise
+ * each lock one position and wait for the other (deadlock).
+ */
+export async function lockPositionsInOrder(tx: DatabaseOrTransaction, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await tx
+    .select({ id: positions.id })
+    .from(positions)
+    .where(inArray(positions.id, [...ids]))
+    .orderBy(asc(positions.id))
+    .for('no key update');
 }

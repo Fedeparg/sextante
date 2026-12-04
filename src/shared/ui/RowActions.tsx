@@ -22,7 +22,8 @@ type Props = {
   confirming: boolean;
   /** A mutation is in flight: the confirmation buttons are disabled. */
   busy: boolean;
-  onEdit: () => void;
+  /** Without it the row has no edit button (e.g. a fund transfer leg, which is only deleted). */
+  onEdit?: () => void;
   onAskDelete: () => void;
   onCancelDelete: () => void;
   onConfirmDelete: () => void;
@@ -93,9 +94,11 @@ export default function RowActions({
 
   return (
     <span className="flex shrink-0 gap-1">
-      <button type="button" onClick={onEdit} aria-label={labels.editLabel} className={linkButton}>
-        {labels.edit}
-      </button>
+      {onEdit && (
+        <button type="button" onClick={onEdit} aria-label={labels.editLabel} className={linkButton}>
+          {labels.edit}
+        </button>
+      )}
       <button
         type="button"
         ref={deleteRef}

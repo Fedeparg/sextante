@@ -95,8 +95,12 @@ interface Holding {
 
 const emptyHolding = (): Holding => ({ quantity: 0, cost: 0 });
 
+/**
+ * A buy or a fund transfer in-leg adds units at its price (the in-leg's is the cost the API carries
+ * over from the source fund); a sell or an out-leg removes them at the average cost.
+ */
 function applyLot(holding: Holding, lot: HistoryLot): void {
-  if (lot.kind === "buy") {
+  if (lot.kind === "buy" || lot.kind === "transfer_in") {
     holding.quantity += lot.quantity;
     holding.cost += lot.quantity * lot.price;
     return;

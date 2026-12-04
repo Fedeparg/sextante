@@ -98,5 +98,5 @@ export function parseTradeRepublicCsv(text: string): ImportParseResult {
   const trades = parsed.map(({ trade }) => trade);
   skipped.sort((a, b) => a.line - b.line);
 
-  return { trades, income, skipped, warnings };
+  return { trades, income, skipped, blocked: [], warnings };
 }

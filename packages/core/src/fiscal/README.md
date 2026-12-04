@@ -65,7 +65,7 @@ common-regime regions (comunidades autónomas de régimen común).
 - **Combination**: `generalGrossTax = stateScaleTax(BLG) + regionalScaleTax(BLG)` (general
   gross tax liability, cuota íntegra general, on the general taxable base, base liquidable
   general or BLG), with no 0.5 factor. Each tax is independent: `scaleTax(BLG) −
-  scaleTax(minimum)`, floored at zero separately.
+scaleTax(minimum)`, floored at zero separately.
 - **No "the region did not legislate" branch**: since 2011 the fallback application of the state
   rules to the regional rate no longer applies, and all 15 regions have their own scale.
 - **Savings base (base del ahorro)**: not a regional competence (arts. 66.1 and 76 LIRPF; it is
@@ -146,8 +146,98 @@ report (`realised-gains.ts`), with the same rules.
   sales of the same tax year.)
 - The rest of the savings base (dividends, interest, other sales), which can push the gain into
   a higher bracket.
-- Withholding, reduction coefficients (coeficientes de abatimiento, DT 9ª), non-residents,
-  tax-deferred fund switches (traspasos, art. 94) and foral specifics.
+- Withholding, reduction coefficients (coeficientes de abatimiento, DT 9ª), non-residents and
+  foral specifics. (Fund transfers, art. 94, are in `fund-transfers.ts`.)
+
+## `fund-transfers.ts`
+
+Fund transfers (traspasos) between investment funds: art. 94.1.a Ley 35/2006. When the amount
+of a reimbursement is reinvested in another fund through the regulated procedure, «no procederá
+computar la ganancia o pérdida patrimonial, y las nuevas acciones o participaciones suscritas
+conservarán el valor y la fecha de adquisición de las acciones o participaciones transmitidas o
+reembolsadas» (no gain or loss is computed, and the new units keep the acquisition value and
+date of the units transferred). Source: https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#a94
+
+**Models**
+
+- A transfer is two lots sharing a `transferId`: `transfer_out` in the source fund and
+  `transfer_in` in the destination. `walkLots` consumes the out-leg by FIFO (art. 94.1.a, first
+  paragraph: the units reimbursed are the oldest) and records the pieces in `transfers`, never as a
+  sale. `resolveFundTransfers` turns them into destination pieces: the in-leg's units are shared
+  in proportion to the units of each piece (the last one takes the remainder), each piece keeps its
+  total acquisition value and its date, and `walkLots(lots, { inherited })` places them in the
+  destination's FIFO queue by that date, not at the end (a later sale consumes them before any
+  purchase dated after them, and a sale before the transfer cannot touch them).
+- Transfers are resolved in the chronological order of their out-legs, so chains (A → B → C) and
+  round trips (A → B → A) work: each source is walked with the transfers into it already resolved.
+- The transfer itself is verified against the worked example of the AEAT Manual práctico de Renta
+  2025, chapter 11,
+  "Régimen especial de diferimiento de la tributación" (10 units of fund "Z", acquisition value
+  €53,110, transferred on 10/07/2025 at €6,000: the €6,890 gain is not computed and the new units
+  keep the 1998, 2000 and 2004 dates and the €53,110 value). The later sale in the tests (fund X at
+  €120, 200 units sold at €130, gain €8,290) is derived by hand, not from the manual. See
+  `fund-transfers.test.ts`.
+- **Fees (interpretation, pending review by the tax adviser):** the fees of the transfer (on either
+  leg; the API records them on the in-leg) are added to the acquisition value of the units received,
+  spread per unit, under the general rule of art. 35.1.b LIRPF (the acquisition value includes «los
+  gastos y tributos inherentes a la adquisición»). No DGT ruling specific to transfer fees was
+  found; the CNMV notes that a transfer may carry the source fund's reimbursement fee and the
+  destination's subscription fee
+  (https://www.cnmv.es/DocPortal/Publicaciones/Fichas/TraspasosEntreFondosDeInversion.pdf).
+- **Inconsistent histories never lose units or cost** (deferred losses: see the two-month rule
+  below): if the out-leg matched fewer units than it
+  asked for, the in-leg's units for the unmatched share enter at the in-leg's own price (the cost
+  the API carried) on the transfer date; a transfer between currencies, or an in-leg dated before
+  its out-leg, is not resolved (the in-leg is a purchase at its own price). Pieces are never
+  dropped for being small.
+- **Two-month rule (two interpretations, pending review by the tax adviser; no DGT ruling found
+  either way):**
+  - _Units received block a loss that comes before the transfer._ Art. 94.1.a keeps their
+    original date for the gain, but art. 33.5.f/g asks whether homogeneous units were acquired in
+    the window around a loss, and in a transfer units of the destination are in fact subscribed
+    then. What the code does (`wash-sale.ts`, `acquisitionsOf`): each received piece is an
+    acquisition on the transfer date. When the transfer arrives **after** the loss sale (within two
+    months), it defers the loss as a direct repurchase would. When the transfer arrives **before**
+    the loss sale, the received units keep their original date for FIFO, so the sale usually takes
+    them first and, since only units still held after a sale can block it, they do not defer the
+    loss; a direct purchase on that date would usually be newer than the units sold and would defer
+    it. **This "transfer before the loss" case favours the taxpayer and is flagged for the tax
+    adviser** (test "a transfer that arrives BEFORE the loss…" in `realised-gains.test.ts`).
+  - _A deferred loss travels with the units that block it._ When units that block a loss are
+    transferred, the loss (pro rata to the units moved) moves to the destination pieces and is
+    integrated when the destination sells them (art. 33.5, last paragraph: «a medida que se
+    transmitan los valores o participaciones que permanezcan en el patrimonio», read with art.
+    94.1.a, under which they remain the same units). On a partial transfer the source keeps its
+    share (`computeWashSalesAcross`). This holds for every transfer the core resolves. For one it
+    does not resolve (an out-leg without its in-leg, a transfer between currencies, an in-leg dated
+    before its out-leg; the API persists none of them), the loss its units carried away is not
+    integrated anywhere. The report can meet an orphan out-leg for one render if a transfer that
+    opens a new fund lands between its two reads (positions, then lots).
+  - **Performance (known limit):** `computeWashSalesAcross` re-runs the source's two-month walk
+    once per out-leg. Without transfers nothing changes; with thousands of lots and hundreds of
+    transfers the report takes seconds (measured: 5,000 lots and 200 transfers ≈ 4.5 s).
+  - The window stays at two months for every fund. Art. 33.5.g sets one year for securities not
+    admitted to trading, which is the usual case of a transferable fund: a known deviation of the
+    whole wash-sale engine (see `wash-sale.ts`), not of transfers.
+- **Report and rates:** `buildRealisedGainsReport` resolves every transfer across securities
+  before matching sales; `referenceRatesNeeded` asks for rates from the inherited purchase dates
+  (the FX difference of a foreign-currency fund uses the rate of the original purchase).
+- **Per-position views:** without the source history, an in-leg counts as a purchase at its own
+  price on its date. The API stores on both legs the carried moving-average cost per unit, so the
+  portfolio snapshot and the history chart keep the invested amount across the transfer; the sale
+  simulation receives the inherited pieces when the web app has the whole history.
+
+**Does not model**
+
+- Who may use the regime: listed funds (ETFs) are excluded since 1 January 2022 (art. 94.1.a, last
+  paragraph, as amended by Ley 11/2021), as are transfers where the money reaches the taxpayer, and
+  foreign SICAVs need the conditions of art. 94.2. The API only checks that both positions are funds
+  (`assetClass: "fund"`, which also covers ETFs): the UI warns that ETFs are excluded.
+- Transfers between funds in different currencies: the API rejects them and the core does not
+  resolve them.
+- ETFs: excluded from the regime since 2022 (art. 94.1.a, last paragraph), but positions have no ETF
+  class (`fund` covers funds and ETFs), so the API cannot refuse them; the UI warns. Refusing them
+  needs an `etf` asset class (pending decision: it changes the MCP position schemas).
 
 ## `fx-reference.ts`
 
