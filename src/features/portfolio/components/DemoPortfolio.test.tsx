@@ -1,6 +1,7 @@
-import { act } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { buildRealisedGainsReport } from "@sextante/core/fiscal/realised-gains";
 import { aggregatePortfolio } from "@sextante/core/portfolio/aggregate";
 import { apiFetch, apiJson } from "@/shared/api/client";
 import { getFormatters } from "@/shared/format/format";
@@ -84,5 +85,28 @@ describe("DemoPortfolio", () => {
     expect(text).toContain(es.formatCurrency(agg.marketValue, "EUR"));
     expect(text).toContain(es.formatCurrency(agg.invested, "EUR"));
     expect(text).toContain(es.formatSignedCurrency(agg.pnlAbs, "EUR"));
+  });
+
+  it("shows the realised gain of the sample's FIFO sale in the tax report", () => {
+    // Hand derivation of the Iberdrola sale on 2025-06-20 (EUR, so no conversion):
+    //   transfer value    = 250 × 16.80 − 6 fees                              = 4,194.00 €
+    //   FIFO acquisition  = 200 × 11.20 + 5 fees (first lot, whole)          = 2,245.00 €
+    //                     + 50 × 10.40 + 3 × 50/150 fees (second lot, part)  =   521.00 €
+    //   gain              = 4,194.00 − 2,766.00                              = 1,428.00 €
+    const report = buildRealisedGainsReport(demo.realisedGains.positions, demo.realisedGains.rates);
+    const sale = report.years
+      .flatMap((year) => year.sales)
+      .find((s) => s.positionId === "demo-iberdrola" && s.tradedAt === "2025-06-20");
+    expect(sale?.gain).toBeCloseTo(1428, 6);
+
+    renderWithIntl(<DemoPortfolio />);
+    const taxReport = screen.getByRole("region", { name: "Declaración de la Renta" });
+    // The report opens on the last closed tax year, the one with the sale.
+    expect(within(taxReport).getByRole("combobox", { name: "Ejercicio" })).toHaveValue("2025");
+    const rows = within(taxReport)
+      .getAllByRole("row")
+      .filter((row) => row.textContent?.includes("Iberdrola"));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.textContent).toContain("1.428,00");
   });
 });
