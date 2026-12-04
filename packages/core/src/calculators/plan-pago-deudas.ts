@@ -160,8 +160,11 @@ export function computeDebtPayoff(input: DebtPayoffInput): DebtPayoffResult {
   const totalDebt = debts.reduce((sum, d) => sum + d.balance, 0);
   const minimumsTotal = debts.reduce((sum, d) => sum + d.minPayment, 0);
 
-  const avalanche = simulate(debts, budget, "avalanche");
-  const snowball = simulate(debts, budget, "snowball");
+  const feasible = budget >= minimumsTotal;
+  const notSimulated: Simulation = { result: NOT_DONE, totals: [] };
+  // Below the minimums the plan is not a plan: the lender would charge arrears, which this does not model.
+  const avalanche = feasible ? simulate(debts, budget, "avalanche") : notSimulated;
+  const snowball = feasible ? simulate(debts, budget, "snowball") : notSimulated;
   const bothDone = avalanche.totals.length > 0 && snowball.totals.length > 0;
   const length = Math.max(avalanche.totals.length, snowball.totals.length);
   const series: DebtPayoffPoint[] = bothDone
@@ -175,7 +178,7 @@ export function computeDebtPayoff(input: DebtPayoffInput): DebtPayoffResult {
   return {
     totalDebt,
     minimumsTotal,
-    feasible: budget >= minimumsTotal,
+    feasible,
     shortfall: Math.max(0, minimumsTotal - budget),
     avalanche: avalanche.result,
     snowball: snowball.result,
