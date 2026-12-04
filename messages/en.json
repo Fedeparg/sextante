@@ -1616,12 +1616,15 @@
       "transferIntro": "A transfer between investment funds is not taxed in Spain (article 94 of the IRPF Law): the units you receive keep the acquisition date and value of the units that leave, and the gain is computed when you sell the destination fund.",
       "transferExclusions": "It does not apply to ETFs or other listed funds, or if the money goes through your account: that is a sale.",
       "transferTo": "Destination fund",
+      "transferNewFund": "A fund I do not hold yet",
+      "transferNewTicker": "ISIN or symbol of the destination fund",
+      "transferNewTickerHint": "It is created as a fund position, in the same currency and at the same broker as this one.",
+      "transferNewName": "Fund name (optional)",
       "transferQuantity": "Units that leave",
       "transferReceived": "Units received",
       "transferFees": "Transfer fees ({currency})",
       "transferFeesHint": "They are added to the acquisition value of the units received.",
-      "transferSubmit": "Record transfer",
-      "transferNoDestinations": "To record a transfer, first add the destination fund as a fund position in the same currency."
+      "transferSubmit": "Record transfer"
     },
     "sale": {
       "title": "What if I sell?",

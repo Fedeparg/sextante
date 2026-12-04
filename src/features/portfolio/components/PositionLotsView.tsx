@@ -118,17 +118,15 @@ export default function PositionLotsView({ position, positions, lots }: Props) {
         )}
       />
       {lots.lots.some(isTransferLeg) && <p className="text-xs text-muted">{t("transferLegHint")}</p>}
-      {position.assetClass === "fund" &&
-        (destinations.length > 0 ? (
-          <FundTransferForm
-            currency={currency}
-            destinations={destinations}
-            submitting={lots.submitting}
-            onSubmit={lots.transfer}
-          />
-        ) : (
-          <p className="text-xs text-muted">{t("transferNoDestinations")}</p>
-        ))}
+      {position.assetClass === "fund" && (
+        <FundTransferForm
+          currency={currency}
+          broker={position.broker}
+          destinations={destinations}
+          submitting={lots.submitting}
+          onSubmit={lots.transfer}
+        />
+      )}
     </div>
   );
 }

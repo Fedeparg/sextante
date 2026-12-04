@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { todayUtc } from "@sextante/core/dates";
 import type { Position, TransferPayload } from "@sextante/core/portfolio/types";
-import { validateTransferForm } from "@/features/portfolio/model/form-validation";
+import { NEW_FUND, validateTransferForm } from "@/features/portfolio/model/form-validation";
 import Button from "@/shared/ui/Button";
 import ChoiceSelect from "@/shared/ui/ChoiceSelect";
 import DecimalField, { useDecimalText } from "@/shared/ui/DecimalField";
@@ -15,7 +15,9 @@ import FormField from "@/shared/ui/FormField";
 type Props = {
   /** The source fund's currency: the fees are in it, and the destination shares it. */
   currency: string;
-  /** Funds the position can transfer into (`transferDestinations`); never empty. */
+  /** The source fund's broker: a new destination fund is created at the same one. */
+  broker: string | null;
+  /** Funds the position can transfer into (`transferDestinations`); it may be empty. */
   destinations: readonly Position[];
   submitting: boolean;
   /** `true` if the API accepted the transfer (the form then clears). */
@@ -28,18 +30,30 @@ type Props = {
  * that leave, and the API carries the cost over. Folded by default so the usual "add a trade" form
  * stays first.
  */
-export default function FundTransferForm({ currency, destinations, submitting, onSubmit }: Props) {
+export default function FundTransferForm({ currency, broker, destinations, submitting, onSubmit }: Props) {
   const t = useTranslations("portfolio.lots");
-  const ids = destinations.map((p) => p.id);
-  const [toPositionId, setToPositionId] = useState(ids[0] ?? "");
+  // The user's funds first, then "a fund I do not hold yet" (created with the transfer).
+  const options = [...destinations.map((p) => p.id), NEW_FUND];
+  const [destination, setDestination] = useState(options[0] ?? NEW_FUND);
+  const [newTicker, setNewTicker] = useState("");
+  const [newName, setNewName] = useState("");
   const [tradedAt, setTradedAt] = useState(todayUtc);
   const [quantity, setQuantity] = useDecimalText(null);
   const [receivedQuantity, setReceivedQuantity] = useDecimalText(null);
   const [fees, setFees] = useDecimalText(null);
   const [note, setNote] = useState("");
 
-  const values = validateTransferForm({ toPositionId, quantity, receivedQuantity, fees, tradedAt });
+  const values = validateTransferForm({
+    destination,
+    newTicker,
+    newName,
+    quantity,
+    receivedQuantity,
+    fees,
+    tradedAt,
+  });
   const labelOf = (id: string) => {
+    if (id === NEW_FUND) return t("transferNewFund");
     const fund = destinations.find((p) => p.id === id);
     return fund ? (fund.name ? `${fund.name} (${fund.ticker})` : fund.ticker) : id;
   };
@@ -47,8 +61,12 @@ export default function FundTransferForm({ currency, destinations, submitting, o
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!values) return;
-    const ok = await onSubmit({ ...values, note: note.trim() || undefined });
+    const payload: TransferPayload =
+      values.newFund && broker ? { ...values, newFund: { ...values.newFund, broker } } : values;
+    const ok = await onSubmit({ ...payload, note: note.trim() || undefined });
     if (ok) {
+      setNewTicker("");
+      setNewName("");
       setQuantity("");
       setReceivedQuantity("");
       setFees("");
@@ -68,14 +86,44 @@ export default function FundTransferForm({ currency, destinations, submitting, o
             {(control) => (
               <ChoiceSelect
                 {...control}
-                value={toPositionId}
-                options={ids}
+                value={destination}
+                options={options}
                 optionLabel={labelOf}
-                onChange={setToPositionId}
+                onChange={setDestination}
                 className={inputClass}
               />
             )}
           </FormField>
+
+          {destination === NEW_FUND && (
+            <>
+              <FormField label={t("transferNewTicker")} hint={t("transferNewTickerHint")}>
+                {(control) => (
+                  <input
+                    {...control}
+                    type="text"
+                    required
+                    maxLength={20}
+                    value={newTicker}
+                    onChange={(e) => setNewTicker(e.target.value)}
+                    className={inputClass}
+                  />
+                )}
+              </FormField>
+              <FormField label={t("transferNewName")}>
+                {(control) => (
+                  <input
+                    {...control}
+                    type="text"
+                    maxLength={100}
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    className={inputClass}
+                  />
+                )}
+              </FormField>
+            </>
+          )}
 
           <FormField label={t("tradedAt")}>
             {(control) => (

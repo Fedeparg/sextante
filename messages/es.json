@@ -1616,12 +1616,15 @@
       "transferIntro": "Un traspaso entre fondos de inversión no tributa (artículo 94 de la Ley del IRPF): las participaciones que recibes conservan la fecha y el valor de adquisición de las que salen, y la ganancia se calcula cuando vendas el fondo de destino.",
       "transferExclusions": "No vale para los ETF ni otros fondos cotizados, ni si el dinero pasa por tu cuenta: eso es una venta.",
       "transferTo": "Fondo de destino",
+      "transferNewFund": "Un fondo que aún no tengo",
+      "transferNewTicker": "ISIN o símbolo del fondo de destino",
+      "transferNewTickerHint": "Se crea como posición de tipo fondo, en la misma divisa y bróker que este.",
+      "transferNewName": "Nombre del fondo (opcional)",
       "transferQuantity": "Participaciones que salen",
       "transferReceived": "Participaciones recibidas",
       "transferFees": "Comisiones del traspaso ({currency})",
       "transferFeesHint": "Se suman al valor de adquisición de las participaciones recibidas.",
-      "transferSubmit": "Registrar traspaso",
-      "transferNoDestinations": "Para registrar un traspaso, añade antes el fondo de destino como posición de tipo fondo en la misma divisa."
+      "transferSubmit": "Registrar traspaso"
     },
     "sale": {
       "title": "¿Qué pasaría si vendo?",
