@@ -232,6 +232,32 @@ describe("reconstructHistory", () => {
   });
 });
 
+describe("reconstructHistory with fund transfers", () => {
+  it("moves the units and their carried cost from one fund to the other on the transfer date", () => {
+    // A: 10 @ 10 = 100 invested. On 01-03 the 10 units go to B as 20 units; the API stores the
+    // carried cost on the legs: 10 per unit leaving A, 100 / 20 = 5 per unit entering B.
+    const days = reconstructHistory(
+      input({
+        positions: [
+          position("A", [
+            buy("2026-01-01", 10, 10),
+            { kind: "transfer_out", quantity: 10, price: 10, tradedAt: "2026-01-03" },
+          ]),
+          position("B", [{ kind: "transfer_in", quantity: 20, price: 5, tradedAt: "2026-01-03" }]),
+        ],
+        prices: { A: daily("2026-01-01", Array<number>(5).fill(12)), B: daily("2026-01-01", Array<number>(5).fill(6)) },
+      }),
+    );
+    const byDate = Object.fromEntries(days.map((d) => [d.date, d.aggregate]));
+    // Before: only A, 10 × 12 = 120 market value, 100 invested.
+    expect(byDate["2026-01-02"]?.marketValue).toBe(120);
+    expect(byDate["2026-01-02"]?.invested).toBe(100);
+    // After: only B, 20 × 6 = 120 market value, still 100 invested (20 × 5).
+    expect(byDate["2026-01-03"]?.marketValue).toBe(120);
+    expect(byDate["2026-01-03"]?.invested).toBe(100);
+  });
+});
+
 describe("reconstructHistory with splits", () => {
   it("a 10:1 split causes no jump: the raw quantity is expressed in today's shares", () => {
     // 10 shares bought at €1000 before the split on day 5. The source returns already adjusted
