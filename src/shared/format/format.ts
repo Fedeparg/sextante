@@ -25,20 +25,23 @@ const NON_FINITE = "—";
  * Narrow symbol of each currency the app offers, fixed rather than read from `Intl`: the server
  * (Node) and the browser ship different CLDR versions (Node 24 gives "Fr." for CHF, Chrome
  * "CHF"), and a selector whose text differs on each side breaks hydration. CHF has no symbol of
- * its own, so its label is the bare code. Any other currency still asks `Intl`.
+ * its own, so its label is the bare code. Any other currency still asks `Intl`. A `Map`, so a code
+ * such as "constructor" is not read from `Object.prototype`.
  */
-const NARROW_SYMBOLS: Readonly<Record<string, string | undefined>> = {
-  EUR: "€",
-  USD: "$",
-  GBP: "£",
-  JPY: "¥",
-  CHF: "CHF",
-  CAD: "$",
-  AUD: "$",
-  CNY: "¥",
-  HKD: "$",
-  SGD: "$",
-} satisfies Record<SupportedCurrency, string>;
+const NARROW_SYMBOLS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    EUR: "€",
+    USD: "$",
+    GBP: "£",
+    JPY: "¥",
+    CHF: "CHF",
+    CAD: "$",
+    AUD: "$",
+    CNY: "¥",
+    HKD: "$",
+    SGD: "$",
+  } satisfies Record<SupportedCurrency, string>),
+);
 
 /** Set of formatters bound to a locale. Returned by `getFormatters` / `useFormat`. */
 export interface Formatters {
@@ -220,7 +223,7 @@ function build(locale: Locale): Formatters {
   };
 
   const currencySymbol = (currency: string): string => {
-    let symbol = NARROW_SYMBOLS[currency] ?? currencySymbols.get(currency);
+    let symbol = NARROW_SYMBOLS.get(currency) ?? currencySymbols.get(currency);
     if (symbol === undefined) {
       const parts = currencyFormat({ style: "currency", currency, currencyDisplay: "narrowSymbol" })?.formatToParts(0);
       symbol = parts?.find((p) => p.type === "currency")?.value ?? currency;
