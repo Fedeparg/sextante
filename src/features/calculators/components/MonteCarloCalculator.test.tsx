@@ -1,0 +1,57 @@
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { getFormatters } from "@/shared/format/format";
+import { renderWithIntl } from "@/test/render";
+
+import en from "../../../../messages/en.json";
+import es from "../../../../messages/es.json";
+
+import CalculatorStateProvider from "./CalculatorState";
+import MonteCarloCalculator from "./MonteCarloCalculator";
+
+// Recharts needs layout measurements jsdom does not provide; the figures are what matter here.
+vi.mock("@/shared/charts/TimeSeriesChart", () => ({ default: () => null }));
+
+const MESSAGES = { es, en } as const;
+
+function renderMonteCarlo(locale: "es" | "en") {
+  return renderWithIntl(
+    <CalculatorStateProvider slug="simulador-montecarlo">
+      <MonteCarloCalculator />
+    </CalculatorStateProvider>,
+    { locale },
+  );
+}
+
+/** The headline success probability: the value under its label in the highlighted stat. */
+function headlineSuccess(label: string): string {
+  const stat = screen.getAllByText(label).find((node) => node.tagName === "DIV")?.parentElement;
+  if (!stat) throw new Error("Success-rate stat is missing");
+  return (stat.textContent ?? "").replace(label, "");
+}
+
+/** The success cell of the sensitivity-table row for `rateLabel`. */
+function tableSuccess(rateLabel: string): string {
+  const table = screen.getByRole("table");
+  const row = within(table).getByRole("rowheader", { name: rateLabel }).closest("tr");
+  if (!row) throw new Error(`No sensitivity row for ${rateLabel}`);
+  const cells = within(row).getAllByRole("cell");
+  return cells.at(-1)?.textContent ?? "";
+}
+
+describe("MonteCarloCalculator: one rate, one success probability", () => {
+  it.each([
+    ["es", 4],
+    ["en", 4],
+    ["es", 3.5],
+    ["en", 3.5],
+  ] as const)("in %s, the headline and the table row at rate %s show the same figure", (locale, rate) => {
+    window.history.replaceState(null, "", `/calculadoras/simulador-montecarlo?withdrawalRate=${rate}`);
+    renderMonteCarlo(locale);
+
+    const texts = MESSAGES[locale].calc["simulador-montecarlo"];
+    const rateLabel = getFormatters(locale).formatPercent(rate);
+    expect(tableSuccess(rateLabel)).toBe(headlineSuccess(texts.successRate));
+  });
+});
