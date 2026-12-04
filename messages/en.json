@@ -124,6 +124,10 @@
       "name": "Average down (DCA)",
       "description": "Weighted average price of your purchases."
     },
+    "comisiones-fondos": {
+      "name": "Fund fees",
+      "description": "What a high-fee fund costs you against an index fund."
+    },
     "dividendos": {
       "name": "Stock dividends",
       "description": "Dividend income and withholding."
@@ -612,6 +616,38 @@
       "returnPct": "Unrealized return",
       "help": {
         "currentPrice": "Current share price. Used to value the position and compute the unrealized gain or loss."
+      }
+    },
+    "comisiones-fondos": {
+      "title": "Fund fees calculator",
+      "intro": "Compare what you would end up with by investing the same money in a high-fee fund (1.5-2% a year, typical of many bank funds) and in a low-cost index fund or ETF (around 0.2%).",
+      "initial": "Initial capital (€)",
+      "monthlyContribution": "Monthly contribution (€)",
+      "grossReturn": "Annual return before fees (%)",
+      "years": "Years",
+      "highTer": "High-fee fund annual fee (TER) (%)",
+      "lowTer": "Low-cost fund annual fee (TER) (%)",
+      "custodyFee": "Low-cost custody fee (%)",
+      "feeCost": "What the extra fees cost you",
+      "feeCostShare": "Share of your final wealth lost",
+      "lowCostFinal": "Final value, low-cost",
+      "highCostFinal": "Final value, high-fee fund",
+      "totalContributed": "Total contributed",
+      "highCostFees": "Total fees, high-fee fund",
+      "lowCostFees": "Total fees, low-cost",
+      "summary": "With the same contributions and the same market, the high-fee fund leaves you {amount} short after {years, plural, one {# year} other {# years}}.",
+      "chartTitle": "Investment growth in each fund",
+      "seriesLow": "Low-cost fund",
+      "seriesHigh": "High-fee fund",
+      "seriesContributed": "Total contributed",
+      "help": {
+        "initial": "The money you invest today in one go.",
+        "monthlyContribution": "What you add every month. Leave it at 0 if you only invest the initial capital.",
+        "grossReturn": "What the market returns before fees. It is the same for both funds: the only difference is what each manager keeps. The global stock market has historically returned around 6-7% nominal, but that is not guaranteed.",
+        "years": "How long you stay invested. The longer the horizon, the more the fee gap weighs, because the money lost also stops compounding.",
+        "highTer": "Annual ongoing charges (TER) of the high-fee fund, taken from the fund's value every day. Many actively managed funds sold by banks charge 1.5-2% a year.",
+        "lowTer": "TER of the index fund or ETF. Those tracking broad indices usually charge between 0.1% and 0.4% a year.",
+        "custodyFee": "Optional. Some brokers charge a yearly custody fee for holding ETFs; it adds to the low-cost TER. Leave it at 0 if there is none."
       }
     },
     "ahorro-jubilacion": {

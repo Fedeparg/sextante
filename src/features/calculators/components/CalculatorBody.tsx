@@ -6,7 +6,7 @@ import type { ComponentType } from "react";
 import type { CalculatorSlug } from "@/features/calculators/registry";
 
 /**
- * Component for each calculator, by slug. A single route (`calculadoras/[slug]`) serves all 27:
+ * Component for each calculator, by slug. A single route (`calculadoras/[slug]`) serves all of them:
  * `next/dynamic` in a CLIENT component splits the JS per calculator (a server component would get
  * no automatic splitting, per Next's lazy-loading guide) and keeps SSR. `import()` must be written
  * literally inside `dynamic()` for Next to link it.
@@ -17,6 +17,7 @@ import type { CalculatorSlug } from "@/features/calculators/registry";
 export const CALCULATOR_COMPONENTS = {
   "ahorro-jubilacion": dynamic(() => import("./RetirementCalculator")),
   "amortizacion-anticipada": dynamic(() => import("./EarlyRepaymentCalculator")),
+  "comisiones-fondos": dynamic(() => import("./FundCostCalculator")),
   "cuenta-remunerada": dynamic(() => import("./SavingsAccountCalculator")),
   "deposito-plazo-fijo": dynamic(() => import("./DepositCalculator")),
   "desgravacion-plan-pensiones": dynamic(() => import("./PensionReliefCalculator")),

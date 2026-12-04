@@ -124,6 +124,10 @@
       "name": "Promediar acciones (DCA)",
       "description": "Precio medio ponderado de tus compras."
     },
+    "comisiones-fondos": {
+      "name": "Comisiones de fondos",
+      "description": "Lo que te cuesta un fondo caro frente a uno indexado."
+    },
     "dividendos": {
       "name": "Dividendos de acciones",
       "description": "Ingresos por dividendos y retención."
@@ -612,6 +616,38 @@
       "returnPct": "Rentabilidad latente",
       "help": {
         "currentPrice": "Precio actual de la acción. Sirve para valorar la posición y calcular la plusvalía o minusvalía latente."
+      }
+    },
+    "comisiones-fondos": {
+      "title": "Calculadora de comisiones de fondos",
+      "intro": "Compara cuánto tendrías invirtiendo lo mismo en un fondo con comisiones altas (un 1,5-2 % anual, típico de muchos fondos de banco) y en un fondo indexado o ETF de bajo coste (en torno al 0,2 %).",
+      "initial": "Capital inicial (€)",
+      "monthlyContribution": "Aportación mensual (€)",
+      "grossReturn": "Rentabilidad anual antes de comisiones (%)",
+      "years": "Años",
+      "highTer": "Comisión anual del fondo caro (TER) (%)",
+      "lowTer": "Comisión anual del fondo de bajo coste (TER) (%)",
+      "custodyFee": "Comisión de custodia del bajo coste (%)",
+      "feeCost": "Lo que te cuestan las comisiones extra",
+      "feeCostShare": "Parte del patrimonio final que pierdes",
+      "lowCostFinal": "Valor final con bajo coste",
+      "highCostFinal": "Valor final con el fondo caro",
+      "totalContributed": "Total aportado",
+      "highCostFees": "Comisiones totales del fondo caro",
+      "lowCostFees": "Comisiones totales del bajo coste",
+      "summary": "Con las mismas aportaciones y el mismo mercado, el fondo caro te deja {amount} menos al cabo de {years, plural, one {# año} other {# años}}.",
+      "chartTitle": "Evolución de la inversión en cada fondo",
+      "seriesLow": "Fondo de bajo coste",
+      "seriesHigh": "Fondo caro",
+      "seriesContributed": "Total aportado",
+      "help": {
+        "initial": "El dinero que inviertes hoy de una vez.",
+        "monthlyContribution": "Lo que añades cada mes. Déjalo en 0 si solo inviertes el capital inicial.",
+        "grossReturn": "Lo que rinde el mercado antes de restar comisiones. Es el mismo para los dos fondos: lo único que cambia es lo que se queda cada gestora. La bolsa mundial ha rondado históricamente el 6-7 % nominal, pero no está garantizado.",
+        "years": "Cuánto tiempo mantienes la inversión. Cuanto más largo el plazo, más pesa la diferencia de comisiones, porque también deja de capitalizarse.",
+        "highTer": "Gastos corrientes anuales (TER) del fondo caro, que se descuentan del valor del fondo cada día. Muchos fondos de gestión activa comercializados por bancos cobran un 1,5-2 % al año.",
+        "lowTer": "TER del fondo indexado o ETF. Los que replican índices amplios suelen cobrar entre un 0,1 % y un 0,4 % al año.",
+        "custodyFee": "Opcional. Algunos brókeres cobran una comisión anual de custodia por tener ETF; se suma al TER del bajo coste. Déjalo en 0 si no la hay."
       }
     },
     "ahorro-jubilacion": {

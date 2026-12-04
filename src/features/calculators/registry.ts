@@ -53,6 +53,22 @@ export const CALCULATORS = [
     keywords: ["promediar", "acciones", "dca", "average"],
   },
   {
+    slug: "comisiones-fondos",
+    category: "inversion",
+    keywords: [
+      "comisiones",
+      "fondos",
+      "ter",
+      "gastos",
+      "indexados",
+      "banco",
+      "etf",
+      "fees",
+      "expense ratio",
+      "index fund",
+    ],
+  },
+  {
     slug: "dividendos",
     category: "inversion",
     keywords: ["dividendos", "dividends", "rentas"],

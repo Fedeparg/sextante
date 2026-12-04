@@ -24,6 +24,7 @@ const RELATED_ARTICLES: Partial<Record<CalculatorSlug, readonly string[]>> = {
   ],
   "interes-simple": ["interes-simple", "interes-compuesto", "conceptos-basicos-inversion"],
   "promediar-acciones": ["dollar-cost-averaging", "conceptos-basicos-inversion", "diversificacion-y-riesgo"],
+  "comisiones-fondos": ["fondos-indexados-vs-etf", "interes-compuesto", "conceptos-basicos-inversion"],
   dividendos: ["dividendos", "fiscalidad-avanzada-fondos", "fiscalidad-del-ahorro", "conceptos-basicos-inversion"],
   roi: ["roi-rentabilidad-cagr", "asignacion-activos-glide-path", "conceptos-basicos-inversion"],
   staking: ["staking-y-cripto", "fiscalidad-del-ahorro", "diversificacion-y-riesgo"],
