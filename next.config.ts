@@ -62,7 +62,7 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   // Self-contained output (server.js + minimal node_modules) for the production
-  // Docker image. See Dockerfile.web.
+  // Docker image. See docker/web.Dockerfile.
   output: "standalone",
   // No `X-Powered-By: Next.js`: do not advertise the framework (or make its CVEs easy to look up).
   poweredByHeader: false,
