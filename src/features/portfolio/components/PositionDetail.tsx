@@ -103,7 +103,7 @@ export default function PositionDetail({
       <PositionDeleteBar
         positionId={position.id}
         hasSales={hasSales}
-        hasTransfers={positionHasTransfers(lots.loadState, lots.lots) === true}
+        hasTransfers={positionHasTransfers(lots.loadState, lots.lots)}
         onEdit={onEdit}
         onDeleted={onDeleted}
       />

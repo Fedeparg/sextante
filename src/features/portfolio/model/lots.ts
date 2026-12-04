@@ -17,6 +17,9 @@ export const lotErrorKey = createApiErrorMapper({
     CURRENCY_MISMATCH: "errorTransferCurrency",
     NOT_A_FUND: "errorTransferNotFund",
     TRANSFER_LEG: "errorTransferLeg",
+    // A new destination fund the user already holds (the duplicate rule of positions).
+    DUPLICATE: "errorTransferExists",
+    BROKER_REQUIRED: "errorTransferExists",
   },
   statuses: { 404: "errorNotFound" },
   invalidFallback: "errorInvalid",
