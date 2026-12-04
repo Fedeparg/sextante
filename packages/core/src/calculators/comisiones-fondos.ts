@@ -63,6 +63,20 @@ export function computeFundCost(input: FundCostInput): FundCostResult {
   const low = project({ ...shared, annualFee: (input.lowTer || 0) + Math.max(0, input.custodyFee || 0) });
   const gross = project({ ...shared, annualFee: 0 });
 
+  // The three projections share inputs and horizon, so their yearly points line up one to one.
+  const series = gross.series.map((point, index): FundCostPoint => {
+    const highCost = high.series[index]?.value ?? 0;
+    const lowCost = low.series[index]?.value ?? 0;
+    return {
+      year: point.year,
+      contributed: point.contributed,
+      highCost,
+      lowCost,
+      noFees: point.value,
+      gap: lowCost - highCost,
+    };
+  });
+
   const feeCost = low.finalValue - high.finalValue;
   return {
     totalContributed: gross.totalContributed,
@@ -73,6 +87,6 @@ export function computeFundCost(input: FundCostInput): FundCostResult {
     feeCostShare: low.finalValue > 0 ? feeCost / low.finalValue : 0,
     highCostFees: gross.finalValue - high.finalValue,
     lowCostFees: gross.finalValue - low.finalValue,
-    series: [],
+    series,
   };
 }
