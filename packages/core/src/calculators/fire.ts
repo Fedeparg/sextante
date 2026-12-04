@@ -36,11 +36,19 @@ export const SAFE_WITHDRAWAL_RATE_PERCENT = 4;
 /** Maximum horizon (years) over which we search for reaching the FIRE number. */
 export const FIRE_SEARCH_MAX_YEARS = 60;
 
+/**
+ * Wealth needed to retire at the end of each year from 0 to `FIRE_SEARCH_MAX_YEARS` (see
+ * `fire-plan.ts`); a withdrawal rate ≤ 0 falls back to `SAFE_WITHDRAWAL_RATE_PERCENT`. Without
+ * other income or tax every year's target is `annualExpenses / (withdrawalRate / 100)`, bit for bit.
+ */
+export function fireTargets(annualExpenses: number, withdrawalRate: number, plan: RetirementPlanInput): Float64Array {
+  const rate = withdrawalRate > 0 ? withdrawalRate : SAFE_WITHDRAWAL_RATE_PERCENT;
+  return retirementTargets(retirementPlan(annualExpenses, plan), rate, FIRE_SEARCH_MAX_YEARS);
+}
+
 export function computeFire(input: FireInput): FireResult {
   const annualExpenses = Math.max(0, input.annualExpenses || 0);
-  const withdrawalRate = input.withdrawalRate > 0 ? input.withdrawalRate : SAFE_WITHDRAWAL_RATE_PERCENT;
-  // Without a plan every year's target is annualExpenses / (withdrawalRate / 100), bit for bit.
-  const targets = retirementTargets(retirementPlan(annualExpenses, input), withdrawalRate, FIRE_SEARCH_MAX_YEARS);
+  const targets = fireTargets(annualExpenses, input.withdrawalRate, input);
 
   const projection = project({
     initial: input.currentSavings,
