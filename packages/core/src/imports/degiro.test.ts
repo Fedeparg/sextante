@@ -260,3 +260,32 @@ describe("parseDegiroCsv — files and rows it refuses", () => {
     expect(parseError(en(EUR_BUY, dotRow))).toEqual({ code: "INVALID_ROW", line: 3 });
   });
 });
+
+describe("parseDegiroCsv — the GBX exchange rate is read by its magnitude", () => {
+  // GBP per EUR has stayed within about 0.69–0.98 since 1999: a rate in [0.4, 2] is per pound, a
+  // rate in [40, 200] is per penny; anything else is ambiguous and blocks the instrument.
+  it("refuses pounds labelled as pence with a per-pound rate instead of importing them 100 times too small", () => {
+    // 10 × 1.50 GBX = 15 GBX = £0.15, but the EUR value is €17.65: £0.15 / 0.85 = €0.18, so the row does not add up.
+    const mislabelled = `02-01-2024,09:00,EXAMPLE PLC,ZZ0000000010,LSE,XLON,10,"1,5000",GBX,"-15,00",GBX,"-17,65","0,8500","-0,04","-1,00","-18,69",o-g`;
+
+    expect(parseError(en(mislabelled))).toEqual({ code: "INVALID_ROW", line: 2 });
+  });
+
+  it("takes a per-penny rate on a tiny trade, where both readings would fit the EUR value", () => {
+    // 1 × 1p = £0.01 = €0.01. The rate 85 is per penny: 0.85 GBP per EUR. Fee €3.90 × 0.85 = £3.315.
+    const tiny = `02-01-2024,09:00,EXAMPLE PLC,ZZ0000000010,LSE,XLON,1,"1,0000",GBX,"-1,00",GBX,"-0,01","85,0000","0,00","-3,90","-3,91",o-t`;
+
+    const [trade] = parseDegiroCsv(en(tiny)).trades;
+
+    expect(trade).toMatchObject({ currency: "GBP", price: "0.01", fees: "3.315" });
+  });
+
+  it("blocks an instrument whose pence rate is neither per pound nor per penny", () => {
+    const odd = `02-01-2024,09:00,EXAMPLE PLC,ZZ0000000010,LSE,XLON,10,"150,0000",GBX,"-15,00",GBP,"-17,65","8,5000","-0,04","-1,00","-18,69",o-g`;
+
+    const { trades, blocked } = parseDegiroCsv(en(EUR_BUY, odd));
+
+    expect(trades.map((t) => t.isin)).toEqual(["ZZ0000000009"]);
+    expect(blocked).toEqual([{ isin: "ZZ0000000010", name: "EXAMPLE PLC", reason: "UNCLEAR_EXCHANGE_RATE", line: 3 }]);
+  });
+});
