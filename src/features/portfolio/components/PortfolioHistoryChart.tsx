@@ -16,8 +16,7 @@ import {
 } from "@sextante/core/portfolio/history-series";
 import { signedTone } from "@/shared/format/signed-tone";
 import { useFormat } from "@/shared/format/use-format";
-import { usePortfolioHistory } from "@/features/portfolio/portfolio-demo";
-import { useTodayUtc } from "@/shared/ui/use-today-utc";
+import { usePortfolioHistory, usePortfolioToday } from "@/features/portfolio/portfolio-demo";
 import { usePortfolioData } from "./PortfolioDataProvider";
 
 type Props = {
@@ -54,7 +53,7 @@ export default function PortfolioHistoryChart({ display }: Props) {
   // Today's snapshot is written overnight: the live valuation (the same as the Summary's) closes
   // the series on today so the chart does not stop at yesterday.
   const { agg } = usePortfolioData();
-  const today = useTodayUtc();
+  const today = usePortfolioToday();
   const series = useMemo(() => {
     const live =
       agg.display === display

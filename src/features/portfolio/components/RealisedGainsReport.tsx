@@ -18,13 +18,12 @@ import { buildIncomeCsv, incomeCsvTexts } from "@/features/portfolio/model/incom
 import { buildRealisedGainsCsv, realisedGainsCsvHeaders } from "@/features/portfolio/model/realised-gains-csv";
 import { taxYears } from "@/features/portfolio/model/tax-year";
 import { useTaxYear } from "@/features/portfolio/use-tax-year";
-import { usePortfolioDemo } from "@/features/portfolio/portfolio-demo";
+import { usePortfolioDemo, usePortfolioToday } from "@/features/portfolio/portfolio-demo";
 import { asLocale } from "@/i18n/types";
 import { useCsvDownload } from "@/shared/format/use-csv-download";
 import { useFormat } from "@/shared/format/use-format";
 import { trackEvent } from "@/shared/analytics/track";
 import Button from "@/shared/ui/Button";
-import { useTodayUtc } from "@/shared/ui/use-today-utc";
 import IncomeSection from "./IncomeSection";
 import SalesBlocks from "./SalesBlocks";
 import PendingBalancesForm from "./PendingBalancesForm";
@@ -64,7 +63,7 @@ export default function RealisedGainsReport({
   const tIncome = useTranslations("portfolio.income");
   const locale = asLocale(useLocale());
   const { formatCurrency } = useFormat();
-  const currentYear = yearOf(useTodayUtc());
+  const currentYear = yearOf(usePortfolioToday());
 
   const report = useMemo(() => buildRealisedGainsReport(positions, rates), [positions, rates]);
   const incomeReport = useMemo(() => buildIncomeReport(income, rates), [income, rates]);

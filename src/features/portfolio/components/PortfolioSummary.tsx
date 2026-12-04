@@ -8,8 +8,7 @@ import { gainSince } from "@sextante/core/portfolio/history-series";
 import { asLocale } from "@/i18n/types";
 import { signedTone } from "@/shared/format/signed-tone";
 import { useFormat } from "@/shared/format/use-format";
-import { usePortfolioHistory } from "@/features/portfolio/portfolio-demo";
-import { useTodayUtc } from "@/shared/ui/use-today-utc";
+import { usePortfolioHistory, usePortfolioToday } from "@/features/portfolio/portfolio-demo";
 import { daysBetween, yearOf } from "@sextante/core/dates";
 
 type Props = {
@@ -43,7 +42,7 @@ export default function PortfolioSummary({ agg, fxAsOf, pricesFetchedAt, pricesC
 
   // The year-to-date gain comes from the daily history: only the current year is requested. It is
   // supporting data: without history (error or still loading) it simply is not shown.
-  const { from, days } = startOfYear(useTodayUtc());
+  const { from, days } = startOfYear(usePortfolioToday());
   const history = usePortfolioHistory(days, display);
   const gain = history.status === "ready" ? gainSince(history.data.points, from) : null;
 

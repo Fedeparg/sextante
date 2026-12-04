@@ -6,6 +6,7 @@ import type { PortfolioHistoryDto } from "@sextante/core/portfolio/types";
 import { historyPath } from "@/features/portfolio/api";
 import { NO_STORE } from "@/shared/api/client";
 import { useApiQuery, type ApiQueryState } from "@/shared/api/use-api-query";
+import { useTodayUtc } from "@/shared/ui/use-today-utc";
 
 /**
  * What the public demo replaces in the portfolio components: the data the API would serve and the
@@ -13,6 +14,8 @@ import { useApiQuery, type ApiQueryState } from "@/shared/api/use-api-query";
  * so this is a seam, not a second implementation: the demo renders the real components.
  */
 export type PortfolioDemo = {
+  /** The sample's "today" (`YYYY-MM-DD`): its prices, rates and history stop there. */
+  asOf: string;
   /** The daily history in `display`, as `GET /api/portfolio/history?days=…&display=…` serves it. */
   history: (days: number, display: string) => PortfolioHistoryDto;
 };
@@ -30,6 +33,15 @@ export function PortfolioDemoProvider({ demo, children }: { demo: PortfolioDemo;
  */
 export function usePortfolioDemo(): PortfolioDemo | null {
   return useContext(PortfolioDemoContext);
+}
+
+/**
+ * "Today" for the portfolio: the real date (UTC), or the sample's in the demo, so its year-to-date
+ * gain, its history and its default tax year do not drift as real time passes.
+ */
+export function usePortfolioToday(): string {
+  const today = useTodayUtc();
+  return usePortfolioDemo()?.asOf ?? today;
 }
 
 /**
