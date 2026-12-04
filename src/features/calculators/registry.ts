@@ -119,6 +119,11 @@ export const CALCULATORS = [
     keywords: ["alquiler", "vacacional", "holiday", "turistico"],
   },
   {
+    slug: "fondo-emergencia",
+    category: "ahorro",
+    keywords: ["fondo", "emergencia", "colchon", "imprevistos", "ahorro", "emergency", "fund", "rainy day", "savings"],
+  },
+  {
     slug: "deposito-plazo-fijo",
     category: "ahorro",
     keywords: ["deposito", "plazo fijo", "deposit", "tae"],

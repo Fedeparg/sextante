@@ -22,6 +22,7 @@ export const CALCULATOR_COMPONENTS = {
   "deposito-plazo-fijo": dynamic(() => import("./DepositCalculator")),
   "desgravacion-plan-pensiones": dynamic(() => import("./PensionReliefCalculator")),
   dividendos: dynamic(() => import("./DividendsCalculator")),
+  "fondo-emergencia": dynamic(() => import("./EmergencyFundCalculator")),
   "hipoteca-fija": dynamic(() => import("./MortgageCalculator")),
   "hipoteca-vs-alquiler": dynamic(() => import("./BuyVsRentCalculator")),
   "impuesto-donaciones": dynamic(() => import("./GiftTaxCalculator")),

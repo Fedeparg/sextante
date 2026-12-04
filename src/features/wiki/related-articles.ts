@@ -66,6 +66,7 @@ const RELATED_ARTICLES: Partial<Record<CalculatorSlug, readonly string[]>> = {
     "fiscalidad-del-ahorro",
   ],
   "cuenta-remunerada": ["depositos-y-cuentas-remuneradas", "escalera-de-bonos", "tae-vs-tin", "fiscalidad-del-ahorro"],
+  "fondo-emergencia": ["depositos-y-cuentas-remuneradas", "presupuesto-50-30-20", "tarjetas-revolving"],
 
   // Taxation
   "desgravacion-plan-pensiones": [

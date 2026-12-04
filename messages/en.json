@@ -176,6 +176,10 @@
       "name": "High-yield account",
       "description": "Return of a high-yield savings account."
     },
+    "fondo-emergencia": {
+      "name": "Emergency fund",
+      "description": "How much to set aside and when you will have it."
+    },
     "impuesto-donaciones": {
       "name": "Gift tax",
       "description": "Estimate by region and kinship."
@@ -548,6 +552,50 @@
         "years": "How long you keep the balance. Decimals allowed (0.5 = 6 months).",
         "withholdingRate": "Withholding on the interest. In Spain it is 19%.",
         "inflationRate": "Estimated average annual inflation. Shows whether the account keeps your purchasing power. In Spain it is usually around 2-3%."
+      }
+    },
+    "fondo-emergencia": {
+      "title": "Emergency fund calculator",
+      "intro": "Work out how many months of essential expenses you should keep aside for your situation, how much you are missing and how many months it will take to build it.",
+      "monthlyExpenses": "Essential monthly expenses (€)",
+      "employment": "Work situation",
+      "employmentOptions": {
+        "employee": "Employee",
+        "self-employed": "Self-employed"
+      },
+      "incomeStability": "Income stability",
+      "incomeStabilityOptions": {
+        "stable": "Stable",
+        "variable": "Variable"
+      },
+      "dependants": "People who depend on you",
+      "currentSavings": "Emergency savings you already have (€)",
+      "monthlySaving": "What you set aside each month (€)",
+      "targetAmount": "Your target emergency fund",
+      "recommendedMonths": "Recommended months of expenses",
+      "gap": "What you are missing",
+      "monthsToTarget": "Months to get there",
+      "reached": "Already there",
+      "coveredMonths": "Months already covered",
+      "monthsValue": "{months, plural, one {# month} other {# months}}",
+      "progress": "Progress",
+      "noSaving": "If you set nothing aside each month, you will not reach the target. Even a small amount helps: automate a transfer on payday.",
+      "breakdownTitle": "Where the months come from",
+      "breakdown": {
+        "base": {
+          "employee": "{months} months as a base for an employee.",
+          "self-employed": "{months} months as a base for the self-employed."
+        },
+        "variableIncome": "+{months} months because your income varies from month to month.",
+        "dependants": "+{months, plural, one {# month} other {# months}} for the people who depend on you."
+      },
+      "help": {
+        "monthlyExpenses": "Only what you could not do without if your income stopped tomorrow: housing, food, utilities, insurance, transport and debt payments. Leave out leisure and treats.",
+        "employment": "As an employee, losing your job usually comes with unemployment benefit and severance, so fewer months are enough. Self-employed income is more irregular and the protection when you stop working is more limited.",
+        "incomeStability": "Variable if it depends on commissions, seasons or clients: a bad month should come out of the fund, not a credit card.",
+        "dependants": "Children or other relatives who depend on your income. Each adds one month, up to three.",
+        "currentSavings": "Liquid, risk-free money you already keep for emergencies, for example in an interest-bearing account. Do not count stock-market investments: they may be down just when you need them.",
+        "monthlySaving": "What you add to the fund each month until it is complete."
       }
     },
     "dividendos": {

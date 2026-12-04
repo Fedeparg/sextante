@@ -176,6 +176,10 @@
       "name": "Cuenta remunerada",
       "description": "Rentabilidad de una cuenta remunerada."
     },
+    "fondo-emergencia": {
+      "name": "Fondo de emergencia",
+      "description": "Cuánto guardar para imprevistos y cuándo lo tendrás."
+    },
     "impuesto-donaciones": {
       "name": "Impuesto de donaciones",
       "description": "Estimación por CCAA y parentesco."
@@ -548,6 +552,50 @@
         "years": "Cuánto tiempo mantienes el saldo. Admite decimales (0,5 = 6 meses).",
         "withholdingRate": "Retención sobre los intereses. En España es del 19%.",
         "inflationRate": "Inflación media anual estimada. Sirve para ver si la cuenta conserva tu poder adquisitivo. En España suele rondar el 2-3%."
+      }
+    },
+    "fondo-emergencia": {
+      "title": "Calculadora del fondo de emergencia",
+      "intro": "Calcula cuántos meses de gastos esenciales te conviene tener apartados según tu situación, cuánto te falta y cuántos meses tardarás en reunirlo.",
+      "monthlyExpenses": "Gastos esenciales al mes (€)",
+      "employment": "Situación laboral",
+      "employmentOptions": {
+        "employee": "Por cuenta ajena",
+        "self-employed": "Autónomo"
+      },
+      "incomeStability": "Estabilidad de los ingresos",
+      "incomeStabilityOptions": {
+        "stable": "Estables",
+        "variable": "Variables"
+      },
+      "dependants": "Personas a tu cargo",
+      "currentSavings": "Ahorro para emergencias que ya tienes (€)",
+      "monthlySaving": "Lo que apartas cada mes (€)",
+      "targetAmount": "Tu fondo de emergencia objetivo",
+      "recommendedMonths": "Meses de gastos recomendados",
+      "gap": "Lo que te falta",
+      "monthsToTarget": "Meses para conseguirlo",
+      "reached": "Ya lo tienes",
+      "coveredMonths": "Meses que ya cubres",
+      "monthsValue": "{months, plural, one {# mes} other {# meses}}",
+      "progress": "Progreso",
+      "noSaving": "Si no apartas nada cada mes, no llegarás al objetivo. Aunque sea poco, automatiza una transferencia el día que cobras.",
+      "breakdownTitle": "De dónde salen los meses",
+      "breakdown": {
+        "base": {
+          "employee": "{months} meses de base por trabajar por cuenta ajena.",
+          "self-employed": "{months} meses de base por ser autónomo."
+        },
+        "variableIncome": "+{months} meses porque tus ingresos varían de un mes a otro.",
+        "dependants": "+{months, plural, one {# mes} other {# meses}} por las personas a tu cargo."
+      },
+      "help": {
+        "monthlyExpenses": "Solo lo imprescindible si mañana te quedas sin ingresos: vivienda, comida, suministros, seguros, transporte y cuotas de deudas. Deja fuera el ocio y los caprichos.",
+        "employment": "Por cuenta ajena, si pierdes el empleo sueles tener paro y finiquito, por eso bastan menos meses. Como autónomo cobras de forma más irregular y la protección por cese de actividad es más limitada.",
+        "incomeStability": "Variables si dependen de comisiones, temporadas o clientes: un mes malo debe salir del fondo, no de una tarjeta.",
+        "dependants": "Hijos u otros familiares que dependen de tus ingresos. Cada uno suma un mes, hasta un máximo de tres.",
+        "currentSavings": "Dinero líquido y sin riesgo que ya tienes reservado para imprevistos, por ejemplo en una cuenta remunerada. No cuentes inversiones en bolsa: pueden estar en pérdidas justo cuando las necesites.",
+        "monthlySaving": "Lo que añades al fondo cada mes hasta completarlo."
       }
     },
     "dividendos": {
