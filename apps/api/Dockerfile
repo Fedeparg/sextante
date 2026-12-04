@@ -39,10 +39,11 @@ RUN pnpm --filter @sextante/core build
 # into /app/deploy; here apps/api holds only its package.json, so that is all it copies
 # besides node_modules. `inject-workspace-packages` is set for this command only: without it
 # pnpm 10+ needs `--legacy`, whose node_modules also carries the workspace ROOT's dependencies
-# (Next, React, Recharts, the SWC binaries: ~390 MB the API never loads). With it, deploy
-# prunes the lockfile to the API's production closure, and @sextante/core is copied in (its
-# `dist/` + package.json) instead of linked. Development keeps the default (symlinked
-# workspace packages): the setting is not written to pnpm-workspace.yaml.
+# (Next, Recharts, sharp, the SWC binaries, TypeScript, Vitest: ~390 MB the API never loads).
+# With it, deploy prunes the lockfile to the API's production closure (React stays: resend
+# renders its emails with it), and @sextante/core is copied in (its `dist/` + package.json)
+# instead of linked. Development keeps the default (symlinked workspace packages): the
+# setting is not written to pnpm-workspace.yaml.
 FROM deps AS prod-deps
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --config.inject-workspace-packages=true --filter @sextante/api deploy --prod /app/deploy
