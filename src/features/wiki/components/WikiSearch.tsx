@@ -53,7 +53,7 @@ export default function WikiSearch({ entries, children }: Props) {
                 href={`/aprende/${entry.slug}`}
                 className="block h-full rounded-xl border border-border bg-surface p-5 transition-colors hover:border-brand"
               >
-                <h3 className="font-semibold text-foreground">{entry.title}</h3>
+                <h2 className="font-semibold text-foreground">{entry.title}</h2>
                 {matchedHeading && (
                   <p className="mt-1 text-xs font-medium text-brand">
                     {t("matchedHeading", { heading: matchedHeading })}
