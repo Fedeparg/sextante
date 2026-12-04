@@ -18,6 +18,8 @@ import { computeFire } from "./fire.js";
 import { simulateFire, withdrawalSensitivity } from "./fire-montecarlo.js";
 import { monteCarloSchema } from "./fire-montecarlo.schema.js";
 import { fireSchema } from "./fire.schema.js";
+import { computeEmergencyFund } from "./fondo-emergencia.js";
+import { emergencyFundSchema } from "./fondo-emergencia.schema.js";
 import { computeMortgage } from "./hipoteca.js";
 import { computeAffordability } from "./hipoteca-asequible.js";
 import { affordabilitySchema } from "./hipoteca-asequible.schema.js";
@@ -328,6 +330,19 @@ export const CALCULATORS: Readonly<Record<string, CalculatorEntry>> = {
   ),
 
   // --- Savings --------------------------------------------------------------------------------
+  "fondo-emergencia": defineCalculator(
+    "ahorro",
+    {
+      title: "Emergency fund calculator",
+      description:
+        "Recommended months of essential expenses to keep as an emergency fund for the household's situation " +
+        "(3 for an employee or 6 for the self-employed, +3 with a variable income, +1 per dependant up to +3), " +
+        "the target amount, the gap from current savings, the months of expenses already covered and the whole " +
+        "months of saving needed to reach the target (null if nothing is saved each month).",
+      schema: emergencyFundSchema,
+    },
+    computeEmergencyFund,
+  ),
   "deposito-plazo-fijo": DEPOSIT,
   "cuenta-remunerada": DEPOSIT,
 

@@ -1631,6 +1631,19 @@
     "grossYield": 8.64,
     "netYield": 5.221818182
   },
+  "fondo-emergencia": {
+    "recommendedMonths": 10,
+    "breakdown": {
+      "base": 6,
+      "variableIncome": 3,
+      "dependants": 1
+    },
+    "targetAmount": 15000,
+    "gap": 11000,
+    "coveredMonths": 2.666666667,
+    "progress": 0.2666666667,
+    "monthsToTarget": 28
+  },
   "deposito-plazo-fijo": {
     "finalGross": 10250,
     "grossInterest": 250,

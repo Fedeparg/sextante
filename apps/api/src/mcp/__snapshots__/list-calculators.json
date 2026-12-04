@@ -1028,6 +1028,63 @@
     }
   },
   {
+    "slug": "fondo-emergencia",
+    "category": "ahorro",
+    "title": "Emergency fund calculator",
+    "description": "Recommended months of essential expenses to keep as an emergency fund for the household's situation (3 for an employee or 6 for the self-employed, +3 with a variable income, +1 per dependant up to +3), the target amount, the gap from current savings, the months of expenses already covered and the whole months of saving needed to reach the target (null if nothing is saved each month). Amounts are in the user's currency (the tax calculators, in euros). Percentages are on a base of 100 (5 = 5%). Computation only, without reading user data; it is an indicative estimate, not advice.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "monthlyExpenses": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Essential monthly expenses: housing, food, utilities, insurance, debt payments."
+        },
+        "employment": {
+          "description": "employee (3 months base, default) or self-employed (6 months base).",
+          "type": "string",
+          "enum": [
+            "employee",
+            "self-employed"
+          ]
+        },
+        "incomeStability": {
+          "description": "stable (default) or variable (adds 3 months: commissions, seasonal or irregular income).",
+          "type": "string",
+          "enum": [
+            "stable",
+            "variable"
+          ]
+        },
+        "dependants": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "People who depend on the household's income; each adds 1 month, up to 3."
+        },
+        "currentSavings": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "What is already set aside for emergencies."
+        },
+        "monthlySaving": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "What is added to the fund every month."
+        }
+      },
+      "required": [
+        "monthlyExpenses",
+        "currentSavings",
+        "monthlySaving"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "slug": "deposito-plazo-fijo",
     "category": "ahorro",
     "title": "Fixed-term deposit or interest-bearing account",
