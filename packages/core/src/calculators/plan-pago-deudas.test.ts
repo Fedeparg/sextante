@@ -179,4 +179,67 @@ describe("computeDebtPayoff", () => {
       expect(r.avalanche.payoffOrder.map((e) => e.debt)).toEqual([1, 0]);
     });
   });
+
+  describe("minimums capped at what is owed", () => {
+    it("a minimum larger than the debt only requires what is owed this month (reviewer's case)", () => {
+      // The 40 € card at 22 % owes 40 × (1 + 0.22 / 12) = 40.7333 after month 1's interest, so its
+      // 90 € minimum really asks for 40.73. Required: 40.7333 + 160 = 200.73 ≤ 220 → feasible.
+      const r = computeDebtPayoff({
+        debts: [
+          { balance: 40, annualRate: 22, minPayment: 90 },
+          { balance: 8_000, annualRate: 7, minPayment: 160 },
+        ],
+        monthlyBudget: 220,
+      });
+
+      expect(r.minimumsTotal).toBeCloseTo(40 * (1 + 0.22 / 12) + 160, 9);
+      expect(r.feasible).toBe(true);
+      expect(r.shortfall).toBe(0);
+      expect(r.avalanche.payoffOrder[0]).toEqual({ debt: 0, month: 1 });
+    });
+
+    it("floating-point noise below half a cent does not make a budget infeasible", () => {
+      // 0.1 + 0.2 = 0.30000000000000004 > 0.3 in binary; that is not a real shortfall.
+      const r = computeDebtPayoff({
+        debts: [
+          { balance: 100, annualRate: 0, minPayment: 0.1 },
+          { balance: 100, annualRate: 0, minPayment: 0.2 },
+        ],
+        monthlyBudget: 0.3,
+      });
+
+      expect(r.feasible).toBe(true);
+      expect(r.shortfall).toBe(0);
+    });
+  });
+
+  it("breaks ties as documented: avalanche by smaller balance, snowball by higher rate", () => {
+    // A 1,500 @ 18 %, B 800 @ 18 %, C 800 @ 6 %; budget 250, minimums 45 + 30 + 20 = 95.
+    // Month 1: interest A 22.50, B 12, C 4 → after minimums A 1,477.50, B 782, C 784; 155 left.
+    // Avalanche: A and B tie on rate → smaller balance B gets it. Snowball: B and C tie on
+    // balance → higher rate B gets it. Both leave B at 627 after month 1.
+    // Then (independent simulation): avalanche B m5, A m11, C m14; snowball B m5, C m9, A m14.
+    const r = computeDebtPayoff({
+      debts: [
+        { balance: 1_500, annualRate: 18, minPayment: 45 },
+        { balance: 800, annualRate: 18, minPayment: 30 },
+        { balance: 800, annualRate: 6, minPayment: 20 },
+      ],
+      monthlyBudget: 250,
+    });
+
+    expect(r.avalanche.payoffOrder).toEqual([
+      { debt: 1, month: 5 },
+      { debt: 0, month: 11 },
+      { debt: 2, month: 14 },
+    ]);
+    expect(r.snowball.payoffOrder).toEqual([
+      { debt: 1, month: 5 },
+      { debt: 2, month: 9 },
+      { debt: 0, month: 14 },
+    ]);
+    expect(r.avalanche.totalInterest).toBeCloseTo(255.558346, 5);
+    expect(r.snowball.totalInterest).toBeCloseTo(296.137593, 5);
+    expect(r.series[1]).toMatchObject({ avalanche: 1_477.5 + 627 + 784, snowball: 1_477.5 + 627 + 784 });
+  });
 });
