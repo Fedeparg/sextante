@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { computeEarlyRepayment } from "./amortizacion-anticipada.js";
 import { computeRetirement } from "./ahorro-jubilacion.js";
+import { computeFundCost } from "./comisiones-fondos.js";
 import { computePensionRelief } from "./desgravacion-plan-pensiones.js";
 import { computeDeposit } from "./deposito.js";
 import { computeDividends } from "./dividendos.js";
@@ -68,6 +69,19 @@ const CASES: readonly Case[] = [
       remainingYears: 20,
       extraPayment: 20000,
       compensationRate: 0.5,
+    },
+  },
+  {
+    name: "comisiones-fondos",
+    run: computeFundCost,
+    baseline: {
+      initial: 10000,
+      monthlyContribution: 200,
+      grossReturn: 6,
+      years: 20,
+      highTer: 1.8,
+      lowTer: 0.2,
+      custodyFee: 0.1,
     },
   },
   {
