@@ -83,7 +83,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # No step pushes or fetches: keep the job token out of .git/config.
+          # No step pushes, and the migration guard fetches the PR base anonymously (the
+          # repository is public): keep the job token out of .git/config.
           persist-credentials: false
 
       - name: Install pnpm
