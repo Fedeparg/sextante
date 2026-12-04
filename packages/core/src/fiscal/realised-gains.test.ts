@@ -411,3 +411,86 @@ describe("buildRealisedGainsReport — fund transfers (traspasos, art. 94.1.a LI
     expect(sale.eur?.fxDifference).toBeCloseTo(-200, 9);
   });
 });
+
+describe("buildRealisedGainsReport — fund transfers and the two-month rule", () => {
+  const transferOut = (id: string, quantity: number, tradedAt: string) =>
+    lot({ id, kind: "transfer_out", transferId: "t", quantity, price: 0, tradedAt });
+  const transferIn = (id: string, quantity: number, tradedAt: string) =>
+    lot({ id, kind: "transfer_in", transferId: "t", quantity, price: 0, tradedAt });
+  const yearOf = (report: ReturnType<typeof build>, year: number) => report.years.find((y) => y.year === year);
+  const saleOf = (report: ReturnType<typeof build>, id: string) =>
+    report.years.flatMap((y) => y.sales).find((sale) => sale.lotId === id);
+
+  it("carries a deferred loss with the blocking units that are transferred (art. 33.5, last paragraph)", () => {
+    // A: 10 @ 100, sold @ 60 on 2025-03-03 → loss 10 × 60 − 10 × 100 = −400, blocked by the 10
+    // rebought @ 60 on 2025-03-10. Those 10 units go to B on 2025-04-01. INTERPRETATION: the
+    // deferred loss travels with them (art. 94.1.a keeps them the same units), so it is integrated
+    // when B sells them, never lost.
+    const report = build([
+      position({
+        id: "a",
+        lots: [
+          buy("a1", 10, 100, "2024-01-02"),
+          sell("s1", 10, 60, "2025-03-03"),
+          buy("a2", 10, 60, "2025-03-10"),
+          transferOut("oa", 10, "2025-04-01"),
+          buy("a3", 5, 70, "2025-09-01"),
+          sell("s2", 5, 80, "2026-02-01"),
+        ],
+      }),
+      position({ id: "b", lots: [transferIn("ib", 10, "2025-04-01"), sell("sb", 10, 90, "2026-03-01")] }),
+    ]);
+
+    expect(yearOf(report, 2025)?.deferred).toBe(-400);
+    // A's 2026 sale matches a3 (no loss attached): 5 × 80 − 5 × 70 = 50, nothing integrated.
+    expect(saleOf(report, "s2")?.integratedLoss).toBe(0);
+    // B's sale: 10 × 90 − 10 × 60 = 300, minus the −400 carried in → computable −100.
+    expect(saleOf(report, "sb")?.integratedLoss).toBeCloseTo(-400, 9);
+    expect(saleOf(report, "sb")?.eur?.computableGain).toBeCloseTo(-100, 9);
+    expect(yearOf(report, 2026)?.integrated).toBeCloseTo(-400, 9);
+  });
+
+  it("on a partial transfer the source keeps only its share of the deferred loss", () => {
+    // Same loss of −400 blocked by 10 units; 5 of them go to B: −200 travels, −200 stays in A.
+    const report = build([
+      position({
+        id: "a",
+        lots: [
+          buy("a1", 10, 100, "2024-01-02"),
+          sell("s1", 10, 60, "2025-03-03"),
+          buy("a2", 10, 60, "2025-03-10"),
+          transferOut("oa", 5, "2025-04-01"),
+          sell("s2", 5, 80, "2026-02-01"),
+        ],
+      }),
+      position({ id: "b", lots: [transferIn("ib", 5, "2025-04-01"), sell("sb", 5, 90, "2026-03-01")] }),
+    ]);
+
+    expect(saleOf(report, "s2")?.integratedLoss).toBeCloseTo(-200, 9);
+    expect(saleOf(report, "sb")?.integratedLoss).toBeCloseTo(-200, 9);
+  });
+
+  it("units coming back through another fund block a loss like a direct repurchase (interpretation)", () => {
+    // A: a1 10 @ 100 (2024) and a2 10 @ 60 (2025-02-01) go to B on 2025-02-10; A buys a3 10 @ 100
+    // and sells it @ 60 on 2025-03-15 → loss −400; B sends the 20 units back on 2025-03-20, five
+    // days later. Counted as an acquisition on 2025-03-20, they block the whole −400.
+    const back = (id: string, kind: "transfer_out" | "transfer_in", tradedAt: string) =>
+      lot({ id, kind, transferId: "t2", quantity: 20, price: 0, tradedAt });
+    const report = build([
+      position({
+        id: "a",
+        lots: [
+          buy("a1", 10, 100, "2024-01-02"),
+          buy("a2", 10, 60, "2025-02-01"),
+          transferOut("oa", 20, "2025-02-10"),
+          buy("a3", 10, 100, "2025-03-01"),
+          sell("s", 10, 60, "2025-03-15"),
+          back("ia", "transfer_in", "2025-03-20"),
+        ],
+      }),
+      position({ id: "b", lots: [transferIn("ib", 20, "2025-02-10"), back("ob", "transfer_out", "2025-03-20")] }),
+    ]);
+
+    expect(saleOf(report, "s")?.deferredLoss).toBe(-400);
+  });
+});

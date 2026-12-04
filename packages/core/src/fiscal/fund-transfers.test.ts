@@ -288,9 +288,11 @@ describe("fund transfers — edge cases", () => {
 });
 
 describe("fund transfers and the two-month rule", () => {
-  it("units received in a transfer are not a repurchase that defers an earlier loss", () => {
-    // Art. 33.5.f LIRPF looks at acquisitions in the two months around a loss. The units received
-    // keep the acquisition date of the source units (art. 94.1.a), so they are not acquired then.
+  it("units received in a transfer count as an acquisition on the transfer date (interpretation)", () => {
+    // INTERPRETATION, pending the tax adviser: art. 33.5.f LIRPF asks whether homogeneous units
+    // were acquired in the two months around a loss. In a traspaso, units of the destination are
+    // in fact subscribed then, even if art. 94.1.a keeps their original date for the gain. No DGT
+    // ruling either way: the conservative reading (the loss is deferred) is applied.
     const fundX = [
       lot({ id: "b", quantity: 10, price: 100, tradedAt: "2024-01-01" }),
       lot({ id: "s", kind: "sell", quantity: 10, price: 80, tradedAt: "2025-07-01" }),
@@ -303,8 +305,10 @@ describe("fund transfers and the two-month rule", () => {
     const inherited = resolveFundTransfers(securities);
     const walk = walkLots(fundX, { trackOpenLots: true, inherited });
 
-    // Loss 10 × 80 − 10 × 100 = −200, fully computable.
-    expect(computeWashSales(fundX, walk).get("s")?.deferredLoss).toBe(0);
+    // Loss 10 × 80 − 10 × 100 = −200; the 10 units received 9 days later block all of it.
+    const effect = computeWashSales(fundX, walk, { inherited }).get("s");
+    expect(effect?.deferredLoss).toBe(-200);
+    expect(effect?.deferredQuantity).toBe(10);
   });
 });
 
