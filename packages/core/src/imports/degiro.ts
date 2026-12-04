@@ -9,14 +9,22 @@
 // amount) and other languages are refused rather than guessed.
 //
 // Unlike Trade Republic's, a row that cannot be read makes the WHOLE file fail (with its line):
-// a missing buy or sell would silently corrupt the FIFO history of that instrument.
+// a missing buy or sell would silently corrupt the FIFO history of that instrument. A readable row
+// Sextante cannot model (another currency, a bond, a corporate event, an ISIN in two currencies)
+// leaves out that instrument whole, and it is reported in `blocked`.
 
 import { SUPPORTED_CURRENCIES } from "../contracts.js";
 import { compareStrings } from "../compare.js";
 import { CsvSyntaxError, parseCsv, type CsvRecord } from "./csv.js";
 import { absUnits, formatUnits, parseUnits } from "./decimal.js";
 import { MAX_IMPORT_ROWS } from "./limits.js";
-import type { ImportedTrade, ImportParseResult, ImportSkippedRow } from "./types.js";
+import type {
+  ImportBlockedInstrument,
+  ImportBlockReason,
+  ImportedTrade,
+  ImportParseResult,
+  ImportSkippedRow,
+} from "./types.js";
 
 /** Spanish header of the export. The unnamed columns hold the currency of the amount before them. */
 export const DEGIRO_HEADER_ES = [
@@ -111,9 +119,7 @@ export type DegiroParseErrorCode =
   | "NOT_DEGIRO"
   | "TOO_MANY_ROWS"
   /** A data row cannot be read: the line is in `line`. */
-  | "INVALID_ROW"
-  /** The same ISIN appears in two currencies (it would need two positions). */
-  | "MIXED_CURRENCY";
+  | "INVALID_ROW";
 
 /** The file cannot be imported. `line` (1-based) points at the offending row, if there is one. */
 export class DegiroParseError extends Error {
@@ -174,9 +180,18 @@ function fingerprint(text: string): string {
   return hash.toString(16).padStart(16, "0");
 }
 
-type ParsedRow = { line: number; trade: ImportedTrade } | { line: number; skip: ImportSkippedRow["reason"] };
+type ParsedRow =
+  | { line: number; trade: ImportedTrade }
+  | { line: number; skip: ImportSkippedRow["reason"] }
+  | { line: number; block: ImportBlockReason; isin: string; name: string };
 
-/** Reads one data row; throws `INVALID_ROW` with the line if any field is wrong. */
+/** Pence: DEGIRO quotes London shares in GBX; positions are kept in GBP, a supported currency. */
+const PENCE = "GBX";
+
+/**
+ * Reads one data row. A row that cannot be read throws `INVALID_ROW` with its line (the file is
+ * not this export, or was edited); a well-formed row Sextante cannot model blocks its instrument.
+ */
 function parseRow(record: CsvRecord, decimalComma: boolean): ParsedRow {
   const { line, fields } = record;
   if (fields.length !== NAMED_COLUMNS && fields.length !== NAMED_COLUMNS + 1) {
@@ -192,16 +207,13 @@ function parseRow(record: CsvRecord, decimalComma: boolean): ParsedRow {
     return units;
   };
 
-  const price = amount(COL.price);
+  const rawPrice = amount(COL.price);
   const quantity = amount(COL.quantity);
   const total = amount(COL.total);
-  const localValue = amount(COL.localValue);
-  // A row with no price and no cash is a corporate event (rights, a split leg), not a trade.
-  if ((price === null || price === 0n) && (total ?? 0n) === 0n && (localValue ?? 0n) === 0n) {
-    return { line, skip: "corporate_action" };
-  }
-  if (price === null || price < 0n) throw invalidRow(line, "the price is missing or negative");
-  if (quantity === null || quantity === 0n) throw invalidRow(line, "the quantity is missing or zero");
+  const rawLocalValue = amount(COL.localValue);
+  const noCash = (rawPrice ?? 0n) === 0n && (total ?? 0n) === 0n && (rawLocalValue ?? 0n) === 0n;
+  // A row with no price, no cash and no units is an information line about a corporate event.
+  if (noCash && (quantity ?? 0n) === 0n) return { line, skip: "corporate_action" };
 
   const tradedAt = isoDate(cell(COL.date));
   if (tradedAt === null) throw invalidRow(line, "the date is not a real DD-MM-YYYY date");
@@ -209,30 +221,47 @@ function parseRow(record: CsvRecord, decimalComma: boolean): ParsedRow {
   if (!TIME.test(time)) throw invalidRow(line, "the time is not HH:MM");
   const isin = cell(COL.isin);
   if (!ISIN.test(isin)) throw invalidRow(line, "the ISIN is not valid");
+  const name = cell(COL.product);
+  // Units moved with no price or cash (rights, a split leg): not a buy or a sell.
+  if (noCash) return { line, block: "CORPORATE_ACTION", isin, name };
+  if (rawPrice === null || rawPrice < 0n) throw invalidRow(line, "the price is missing or negative");
+  if (quantity === null || quantity === 0n) throw invalidRow(line, "the quantity is missing or zero");
+  if (rawLocalValue === null) throw invalidRow(line, "the local value is missing");
 
-  const currency = cell(COL.priceCurrency);
-  if (!CURRENCY.test(currency) || cell(COL.localCurrency) !== currency) {
+  const priceCurrency = cell(COL.priceCurrency);
+  const localCurrency = cell(COL.localCurrency);
+  if (!CURRENCY.test(priceCurrency) || !CURRENCY.test(localCurrency)) {
+    throw invalidRow(line, "a currency is not a three-letter code");
+  }
+  // Pence are read as pounds (interpretation of the layout; see the tests).
+  const inPence = priceCurrency === PENCE || localCurrency === PENCE;
+  const price = priceCurrency === PENCE ? rawPrice / 100n : rawPrice;
+  const localValue = localCurrency === PENCE ? rawLocalValue / 100n : rawLocalValue;
+  const currency = priceCurrency === PENCE ? "GBP" : priceCurrency;
+  if ((localCurrency === PENCE ? "GBP" : localCurrency) !== currency) {
     throw invalidRow(line, "the price and the local value are not in the same currency");
   }
-  if (localValue === null) throw invalidRow(line, "the local value is missing");
+  if (!(SUPPORTED_CURRENCIES as readonly string[]).includes(currency)) {
+    return { line, block: "UNSUPPORTED_CURRENCY", isin, name };
+  }
 
   // A buy pays (negative value) and a sell receives (positive value).
   const kind = quantity > 0n ? "buy" : "sell";
   if ((kind === "buy" && localValue > 0n) || (kind === "sell" && localValue < 0n)) {
     throw invalidRow(line, "the sign of the value does not match the quantity");
   }
-  // |value| must be quantity × price (the price has 4 decimals, the value 2): this catches shifted
-  // columns and bonds quoted as a percentage of their nominal.
+  // |value| must be quantity × price (the price has 4 decimals, the value 2). Otherwise it is a bond
+  // quoted as a percentage of its nominal or a contract with a multiplier: its own instrument.
   const units = absUnits(quantity);
   const tolerance = ONE / 100n + multiply(units, ONE / 10_000n);
   if (absUnits(absUnits(localValue) - multiply(units, price)) > tolerance) {
-    throw invalidRow(line, "the value is not quantity × price");
+    return { line, block: "UNSUPPORTED_INSTRUMENT", isin, name };
   }
 
   const autoFxFee = amount(COL.autoFxFee) ?? 0n;
   const fees = amount(COL.fees) ?? 0n;
   if (autoFxFee > 0n || fees > 0n) throw invalidRow(line, "a fee is positive");
-  // Both are costs of the trade (art. 35 LIRPF), charged in EUR.
+  // Both are costs of the trade (art. 35 LIRPF; the AutoFX one is an interpretation), in EUR.
   const feesEur = -(autoFxFee + fees);
 
   let feesInCurrency = feesEur;
@@ -243,17 +272,16 @@ function parseRow(record: CsvRecord, decimalComma: boolean): ParsedRow {
       if (feesEur !== 0n) throw invalidRow(line, "a foreign-currency row has no exchange rate for its fees");
     } else {
       // The rate is units of the currency per EUR: |local value| / rate must give the EUR value.
-      const impliedEur = (absUnits(localValue) * ONE) / rate;
+      // In pence it may be quoted per penny: then it is 100 times the per-pound rate.
       const eur = absUnits(valueEur);
-      if (absUnits(impliedEur - eur) > ONE / 50n + eur / 100n) {
+      const fits = (perEur: bigint) =>
+        perEur > 0n && absUnits((absUnits(localValue) * ONE) / perEur - eur) <= ONE / 50n + eur / 100n;
+      const perPound = [rate, ...(inPence ? [rate / 100n] : [])].find(fits);
+      if (perPound === undefined) {
         throw invalidRow(line, "the exchange rate does not turn the local value into the EUR value");
       }
-      feesInCurrency = multiply(feesEur, rate);
+      feesInCurrency = multiply(feesEur, perPound);
     }
-  }
-
-  if (!(SUPPORTED_CURRENCIES as readonly string[]).includes(currency)) {
-    return { line, skip: "unsupported_currency" };
   }
 
   // Some exports leave "Order ID" empty and put the id in the trailing unnamed column.
@@ -266,7 +294,7 @@ function parseRow(record: CsvRecord, decimalComma: boolean): ParsedRow {
       // Completed with the fingerprint once every row is known (see `assignIds`).
       externalId: orderId || isin,
       isin,
-      name: cell(COL.product),
+      name,
       assetClass: null,
       currency,
       kind,
@@ -326,9 +354,14 @@ export function parseDegiroCsv(text: string): ImportParseResult {
   }
 
   const decimalComma = usesDecimalComma(data);
-  const trades: { line: number; trade: ImportedTrade }[] = [];
+  const rows: { line: number; trade: ImportedTrade }[] = [];
   const skipped: ImportSkippedRow[] = [];
-  const currencyOf = new Map<string, string>();
+  // Per ISIN: the first row's name and currency, and the first reason to leave it out.
+  const first = new Map<string, { name: string; currency: string | null }>();
+  const blockedBy = new Map<string, ImportBlockedInstrument>();
+  const block = (isin: string, reason: ImportBlockedInstrument["reason"], line: number) => {
+    if (!blockedBy.has(isin)) blockedBy.set(isin, { isin, name: first.get(isin)?.name ?? "", reason, line });
+  };
 
   for (const record of data) {
     const row = parseRow(record, decimalComma);
@@ -336,20 +369,32 @@ export function parseDegiroCsv(text: string): ImportParseResult {
       skipped.push({ line: row.line, type: "", reason: row.skip });
       continue;
     }
-    const known = currencyOf.get(row.trade.isin);
-    if (known !== undefined && known !== row.trade.currency) {
-      throw new DegiroParseError(
-        "MIXED_CURRENCY",
-        `Line ${row.line}: the same ISIN appears in ${known} and ${row.trade.currency}`,
-        row.line,
-      );
+    const isin = "block" in row ? row.isin : row.trade.isin;
+    const seen = first.get(isin);
+    if (!seen) first.set(isin, { name: "block" in row ? row.name : row.trade.name, currency: null });
+    if ("block" in row) {
+      block(isin, row.block, row.line);
+      continue;
     }
-    currencyOf.set(row.trade.isin, row.trade.currency);
-    trades.push(row);
+    const known = first.get(isin);
+    if (known && known.currency !== null && known.currency !== row.trade.currency) {
+      block(isin, "MIXED_CURRENCY", row.line);
+      continue;
+    }
+    if (known) known.currency = row.trade.currency;
+    rows.push(row);
   }
 
+  // Never part of an instrument: a blocked ISIN loses every one of its trades.
+  const trades = rows.filter(({ trade }) => !blockedBy.has(trade.isin));
   assignIds(trades);
   // Oldest first. The file is newest first, so within the same minute the lower line is older.
   trades.sort((a, b) => compareStrings(a.trade.executedAt, b.trade.executedAt) || b.line - a.line);
-  return { trades: trades.map(({ trade }) => trade), income: [], skipped, warnings: [] };
+  return {
+    trades: trades.map(({ trade }) => trade),
+    income: [],
+    skipped,
+    blocked: [...blockedBy.values()].sort((a, b) => a.line - b.line),
+    warnings: [],
+  };
 }

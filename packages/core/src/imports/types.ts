@@ -90,12 +90,30 @@ export type ImportWarning =
   /** Unpaired custody migration: history may be missing. */
   | { code: "unbalanced_migration"; isin: string; line: number };
 
+/**
+ * Why an instrument of the file is left out whole (every trade of its ISIN): importing only part
+ * of its trades would leave its FIFO history incomplete.
+ */
+export type ImportBlockReason =
+  /** The same ISIN in two currencies (it would need two positions). */
+  | "MIXED_CURRENCY"
+  | "UNSUPPORTED_CURRENCY"
+  /** Value ≠ quantity × price: a bond quoted as a percentage, an option with a multiplier. */
+  | "UNSUPPORTED_INSTRUMENT"
+  /** A row with units but no price or cash (rights, a split leg) that cannot be modelled. */
+  | "CORPORATE_ACTION";
+
+/** An instrument left out of the import, with the first line that blocks it. */
+export type ImportBlockedInstrument = { isin: string; name: string; reason: ImportBlockReason; line: number };
+
 export type ImportParseResult = {
   /** Sorted by `executedAt`, then by line on ties. */
   trades: ImportedTrade[];
   /** Payouts, in date and line order. */
   income: ImportedIncome[];
   skipped: ImportSkippedRow[];
+  /** Instruments left out whole; none of their trades are in `trades`. */
+  blocked: ImportBlockedInstrument[];
   warnings: ImportWarning[];
 };
 
@@ -105,6 +123,7 @@ export type ImportFailureCode =
   | "CONFLICT"
   /** The broker's position for that ISIN already exists in another currency. */
   | "CURRENCY_MISMATCH"
+  | ImportBlockReason
   | "UNEXPECTED";
 
 /** Skipped rows by reason; counts only. */
