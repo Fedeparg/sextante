@@ -51,25 +51,25 @@ export default async function LearnIndexPage({ params }: Props) {
         {articles.length === 0 ? (
           <p className="mt-8 text-muted">{t("empty")}</p>
         ) : (
-          <>
+          // The search box heads the page; while it holds a query, its results replace the
+          // newcomer path and the full index below it.
+          <WikiSearch entries={articles.map(toSearchEntry)}>
             <StartHere articles={startHere} />
-            <WikiSearch entries={articles.map(toSearchEntry)}>
-              <div className="mt-10 space-y-10">
-                {byLevel.map((group) => (
-                  <div key={group.level}>
-                    <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
-                      {t(`level.${group.level}`)}
-                    </h2>
-                    <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-                      {group.items.map((article) => (
-                        <ArticleCard key={article.slug} article={article} />
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </WikiSearch>
-          </>
+            <div className="mt-10 space-y-10">
+              {byLevel.map((group) => (
+                <div key={group.level}>
+                  <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+                    {t(`level.${group.level}`)}
+                  </h2>
+                  <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+                    {group.items.map((article) => (
+                      <ArticleCard key={article.slug} article={article} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </WikiSearch>
         )}
       </section>
     </RouteMessages>
