@@ -14,7 +14,7 @@
 import { describe, expect, it } from "vitest";
 
 import { resolveFundTransfers } from "./fund-transfers.js";
-import { walkLots, type TradeLot } from "./plusvalias.js";
+import { simulateSale, walkLots, type TradeLot } from "./plusvalias.js";
 import { computeWashSales } from "./wash-sale.js";
 
 /** Short lot builder: tests only set what they care about. */
@@ -305,5 +305,26 @@ describe("fund transfers and the two-month rule", () => {
 
     // Loss 10 × 80 − 10 × 100 = −200, fully computable.
     expect(computeWashSales(fundX, walk).get("s")?.deferredLoss).toBe(0);
+  });
+});
+
+describe("simulateSale — destination of a fund transfer", () => {
+  // The API stores the carried cost on the in-leg: 53,110 / 500 = €106.22 per unit.
+  const inLeg = { ...AEAT_IN, price: 106.22 };
+
+  it("simulates against the inherited pieces when it has them", () => {
+    const inherited = resolveFundTransfers([[...FUND_Z_PURCHASES, AEAT_OUT], [inLeg]]);
+    const simulation = simulateSale({ lots: [inLeg], quantity: 200, price: 130, inherited });
+
+    // Same as the recorded sale: 26,000 − (150 × 85.40 + 50 × 98) = 26,000 − 17,710 = 8,290.
+    expect(simulation?.gain).toBeCloseTo(8_290, 6);
+    expect(simulation?.matched.map((m) => m.tradedAt)).toEqual(["1998-04-02", "2000-02-03"]);
+  });
+
+  it("without the source history, falls back to the carried average cost on the transfer date", () => {
+    const simulation = simulateSale({ lots: [inLeg], quantity: 200, price: 130 });
+
+    // 26,000 − 200 × 106.22 = 26,000 − 21,244 = 4,756.
+    expect(simulation?.gain).toBeCloseTo(4_756, 6);
   });
 });
