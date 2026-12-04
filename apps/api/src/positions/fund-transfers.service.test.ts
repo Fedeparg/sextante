@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { firstItem } from '@sextante/core/arrays';
@@ -144,6 +144,90 @@ describe('FundTransfersService (Postgres integration)', () => {
       expect(await db.select().from(positionLots).where(eq(positionLots.kind, 'transfer_out'))).toEqual([]);
       expect(await positionRow(z.id)).toMatchObject({ quantity: '10.000000' });
       expect(await positionRow(x.id)).toMatchObject({ quantity: '1.000000' });
+    });
+  });
+
+  describe('editing and deleting', () => {
+    /** Z (10 @ 100) → X (1 @ 100): 4 units of Z become 40 of X on 2026-02-01. */
+    async function transferred(userId: string) {
+      const z = await fund(userId, { ticker: 'FUNDZ', quantity: 10, avgPrice: 100 });
+      const x = await fund(userId, { ticker: 'FUNDX', quantity: 1, avgPrice: 100 });
+      const legs = await transfers.create(userId, z.id, {
+        toPositionId: x.id,
+        quantity: 4,
+        receivedQuantity: 40,
+        tradedAt: '2026-02-01',
+      });
+      return { z, x, ...legs };
+    }
+
+    it.each(['outLeg', 'inLeg'] as const)(
+      'deleting the %s deletes both legs and recomputes both positions',
+      async (side) => {
+        const userId = await insertUser(db, 'a@example.com');
+        const { z, x, ...legs } = await transferred(userId);
+        const leg = legs[side];
+
+        await lots.remove(userId, leg.positionId, leg.id);
+
+        expect(await db.select().from(positionLots).where(eq(positionLots.kind, 'transfer_out'))).toEqual([]);
+        expect(await db.select().from(positionLots).where(eq(positionLots.kind, 'transfer_in'))).toEqual([]);
+        expect(await positionRow(z.id)).toMatchObject({ quantity: '10.000000', avgPrice: '100.000000' });
+        expect(await positionRow(x.id)).toMatchObject({ quantity: '1.000000', avgPrice: '100.000000' });
+      },
+    );
+
+    it('a leg cannot be edited: 409 TRANSFER_LEG', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const { inLeg, outLeg } = await transferred(userId);
+
+      for (const leg of [inLeg, outLeg]) {
+        await expect(lots.update(userId, leg.positionId, leg.id, { quantity: 1 })).rejects.toBeInstanceOf(
+          ConflictException,
+        );
+      }
+    });
+
+    it('editing an earlier source lot updates the cost carried into the destination', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const { z, x, inLeg } = await transferred(userId);
+      const initial = firstItem(await lots.listByPosition(userId, z.id));
+
+      // Z's buy now costs 150: 4 × 150 = 600 carried → 600 / 40 = 15 per unit received;
+      // X: 1 × 100 + 40 × 15 = 700 over 41 units = 17.073171.
+      await lots.update(userId, z.id, initial.id, { price: 150 });
+
+      const received = (await lots.listByPosition(userId, x.id)).find((l) => l.id === inLeg.id);
+      expect(received?.price).toBe(15);
+      expect(await positionRow(x.id)).toMatchObject({ quantity: '41.000000', avgPrice: '17.073171' });
+    });
+
+    it('deleting the source or the destination position removes the transfer from the other one', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const first = await transferred(userId);
+      await service.remove(userId, first.z.id);
+      // X back to its own buy only.
+      expect(await positionRow(first.x.id)).toMatchObject({ quantity: '1.000000', avgPrice: '100.000000' });
+      expect(await lots.listByPosition(userId, first.x.id)).toHaveLength(1);
+
+      await resetDb(db);
+      const other = await insertUser(db, 'a@example.com');
+      const second = await transferred(other);
+      await service.remove(other, second.x.id);
+      // Z gets its 4 units back.
+      expect(await positionRow(second.z.id)).toMatchObject({ quantity: '10.000000', avgPrice: '100.000000' });
+      expect(await lots.listByPosition(other, second.z.id)).toHaveLength(1);
+    });
+
+    it('declaring the amounts by hand is refused while the position has transfers: 409 HAS_TRANSFERS', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const { z, x } = await transferred(userId);
+
+      for (const id of [z.id, x.id]) {
+        await expect(service.update(userId, id, { quantity: 99, avgPrice: 1 })).rejects.toMatchObject({
+          response: { code: 'HAS_TRANSFERS' },
+        });
+      }
     });
   });
 });
