@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 
 /** Titled group of fields, for calculators with many inputs of different kinds. */
@@ -114,15 +114,43 @@ export default function CalculatorLayout(props: Props) {
   );
 }
 
+/** Space kept between the pinned summary and whatever the browser scrolls into view below it. */
+const SUMMARY_CLEARANCE_PX = 8;
+
 /**
  * Mobile-only result sentence with a jump to the full result (see `CommonProps.summary`). A button
- * that moves focus (focusing also scrolls) instead of an `#id` link: a fragment would stay in the
- * address bar and in the "Copy link" URL.
+ * that moves focus instead of an `#id` link: a fragment would stay in the address bar and in the
+ * "Copy link" URL.
  */
 function ResultSummary({ onJump, children }: { onJump: () => void; children: React.ReactNode }) {
   const t = useTranslations("calculator.summary");
+  const ref = useRef<HTMLElement>(null);
+
+  // A pinned bar can cover the field that keyboard focus moves to (WCAG 2.4.11): the browser
+  // thinks the field is visible and does not scroll. `scroll-padding-top` on the page tells it
+  // that the top band is taken. The band is measured, not hard-coded: the verdict's length, the
+  // width and the text size change it, and it is 0 from `md` up, where the summary is hidden.
+  useEffect(() => {
+    const aside = ref.current;
+    if (!aside) return;
+    const root = document.documentElement;
+    const update = () => {
+      const height = aside.offsetHeight;
+      const top = Number.parseFloat(getComputedStyle(aside).top) || 0;
+      root.style.scrollPaddingTop = height > 0 ? `${top + height + SUMMARY_CLEARANCE_PX}px` : "";
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(aside);
+    return () => {
+      observer.disconnect();
+      root.style.scrollPaddingTop = "";
+    };
+  }, []);
+
   return (
     <aside
+      ref={ref}
       aria-label={t("label")}
       className="sticky top-2 z-10 rounded-xl border border-brand bg-brand-soft p-3 text-sm text-brand shadow-sm md:hidden"
     >
