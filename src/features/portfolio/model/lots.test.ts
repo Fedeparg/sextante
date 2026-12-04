@@ -16,6 +16,9 @@ describe("lotErrorKey", () => {
     expect(lotErrorKey(new ApiError(400, "CURRENCY_MISMATCH"))).toBe("errorTransferCurrency");
     expect(lotErrorKey(new ApiError(400, "NOT_A_FUND"))).toBe("errorTransferNotFund");
     expect(lotErrorKey(new ApiError(409, "TRANSFER_LEG"))).toBe("errorTransferLeg");
+    // A new destination fund the user already holds.
+    expect(lotErrorKey(new ApiError(409, "DUPLICATE"))).toBe("errorTransferExists");
+    expect(lotErrorKey(new ApiError(409, "BROKER_REQUIRED"))).toBe("errorTransferExists");
   });
 
   it("a ValidationPipe 400 (no code) is explained as invalid data", () => {
