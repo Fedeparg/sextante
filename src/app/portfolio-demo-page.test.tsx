@@ -86,6 +86,10 @@ describe("the public portfolio demo page", () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ locale: "en" }) });
 
     expect(metadata.robots).toBeUndefined();
+    // Search engines cut the snippet at about 155-160 characters.
+    for (const locale of ["es", "en"] as const) {
+      expect(MESSAGES[locale].portfolio.demo.metaDescription.length).toBeLessThanOrEqual(160);
+    }
     expect(metadata.alternates?.canonical).toBe("/en/portfolio/demo");
   });
 });
