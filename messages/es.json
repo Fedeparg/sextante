@@ -1263,7 +1263,8 @@
   "calculator": {
     "summary": {
       "label": "Resultado",
-      "jump": "Ver el detalle del resultado"
+      "jump": "Ver el detalle del resultado",
+      "results": "Resultado completo"
     },
     "share": {
       "title": "Comparte o guarda este cálculo",
