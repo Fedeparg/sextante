@@ -304,3 +304,79 @@ describe("withdrawalSensitivity", () => {
     });
   });
 });
+
+describe("simulateFire — retirement plan (other income and tax)", () => {
+  // Without volatility every life is the deterministic one, so the wealth path can be derived by hand.
+  const flat: MonteCarloInput = { ...base, volatility: 0, monthlySavings: 0, retirementYears: 30 };
+
+  it("a pension that exactly covers the spending: nothing is withdrawn, 100% success, wealth grows at the real return", () => {
+    // Age 67, pension 2,000 × 14 = 28,000 = spending → withdrawals 0 → target 0 / 0.04 = 0 → retired in year 0.
+    const plan = { annualExpenses: 28000, currentAge: 67, statePensionMonthly: 2000, statePensionAge: 67 };
+    const result = simulateFire({ ...flat, ...plan, currentSavings: 100000, annualReturn: 5 }, fast);
+    expect(result.fireNumber).toBe(0);
+    expect(result.successRate).toBe(1);
+    expect(itemAt(result.series, 10).deterministic).toBeCloseTo(100000 * 1.05 ** 10, 6);
+    expect(itemAt(result.series, 10).p50).toBeCloseTo(100000 * 1.05 ** 10, 6);
+    // Volatility cannot make a portfolio that is never drawn on run out.
+    expect(simulateFire({ ...base, ...plan, currentSavings: 100000, retirementYears: 30 }, fast).successRate).toBe(1);
+  });
+
+  it("part-time income ending at 60 halves the withdrawals until that year", () => {
+    // Age 50, 0% return, wealth 500,000 ≥ T(0) ≈ 499,449.9 → retired in year 0.
+    // Years 1-10 (ages 50-59): 24,000 − 12,000 = 12,000; from year 11 (age 60): 24,000.
+    const result = simulateFire(
+      {
+        ...flat,
+        annualReturn: 0,
+        currentSavings: 500000,
+        currentAge: 50,
+        partTimeMonthly: 1000,
+        partTimeUntilAge: 60,
+      },
+      fast,
+    );
+    expect(result.yearsToFire.p50).toBe(0);
+    expect(itemAt(result.series, 1).deterministic).toBeCloseTo(488000, 6);
+    expect(itemAt(result.series, 10).deterministic).toBeCloseTo(380000, 6);
+    expect(itemAt(result.series, 11).deterministic).toBeCloseTo(356000, 6);
+    expect(itemAt(result.series, 12).deterministic).toBeCloseTo(332000, 6);
+  });
+
+  it("taxed withdrawals take the gross amount out of the portfolio", () => {
+    // Net 4,860 all gain → gross 6,000 a year; target 6,000 / 0.04 = 150,000 → retired in year 0.
+    const result = simulateFire(
+      { ...flat, annualExpenses: 4860, annualReturn: 0, currentSavings: 150000, withdrawalGainShare: 100 },
+      fast,
+    );
+    expect(result.fireNumber).toBeCloseTo(150000, 6);
+    expect(itemAt(result.series, 1).deterministic).toBeCloseTo(144000, 6);
+    expect(itemAt(result.series, 5).deterministic).toBeCloseTo(120000, 6);
+  });
+
+  it("retires when wealth covers that year's target, as the FIRE calculator at annual frequency", () => {
+    const plan = { currentAge: 45, statePensionMonthly: 1000, statePensionAge: 67, withdrawalGainShare: 40 };
+    const result = simulateFire({ ...base, ...plan, volatility: 0 }, fast);
+    const fire = computeFire({
+      annualExpenses: 24000,
+      currentSavings: 20000,
+      savings: 800 * 12,
+      frequency: "annual",
+      annualReturn: 5,
+      withdrawalRate: 4,
+      ...plan,
+    });
+    expect(result.fireNumber).toBe(fire.fireNumber);
+    expect(result.deterministicYearsToFire).toBe(fire.yearsToFire);
+    expect(result.yearsToFire.p50).toBe(fire.yearsToFire);
+    // The chart's target follows the year-by-year one.
+    for (const point of fire.series) expect(itemAt(result.series, point.year).target).toBe(point.target);
+  });
+
+  it("the sensitivity table replays the same plan", () => {
+    const plan = { ...base, currentAge: 45, statePensionMonthly: 1000, partTimeMonthly: 500, withdrawalGainShare: 40 };
+    const row = firstItem(withdrawalSensitivity(plan, [3.5], fast));
+    const alone = simulateFire({ ...plan, withdrawalRate: 3.5 }, fast);
+    expect(row.fireNumber).toBe(alone.fireNumber);
+    expect(row.successRate).toBe(alone.successRate);
+  });
+});

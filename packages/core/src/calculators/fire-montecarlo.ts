@@ -14,6 +14,7 @@
 import { itemAt } from "../arrays.js";
 import { finiteOr, nonNegative } from "../inputs.js";
 import { computeFire, FIRE_SEARCH_MAX_YEARS } from "./fire.js";
+import type { RetirementPlanInput } from "./fire-plan.js";
 import { HISTORICAL_RETURNS } from "../data/shiller-returns.js";
 import { mulberry32, normalGenerator, percentileSorted, type Rng } from "../random.js";
 
@@ -24,7 +25,7 @@ import { mulberry32, normalGenerator, percentileSorted, type Rng } from "../rand
  */
 export type ReturnModel = { kind: "lognormal" } | { kind: "historical"; stockShare: number };
 
-export interface MonteCarloInput {
+export interface MonteCarloInput extends RetirementPlanInput {
   annualExpenses: number;
   currentSavings: number;
   /** Monthly savings until FIRE; contributed as a lump sum at the end of each year. */
