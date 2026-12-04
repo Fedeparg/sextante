@@ -22,7 +22,7 @@ import { usePortfolioDemo, usePortfolioToday } from "@/features/portfolio/portfo
 import { asLocale } from "@/i18n/types";
 import { useCsvDownload } from "@/shared/format/use-csv-download";
 import { useFormat } from "@/shared/format/use-format";
-import { trackEvent } from "@/shared/analytics/track";
+import { trackEvent, type AnalyticsEvent } from "@/shared/analytics/track";
 import Button from "@/shared/ui/Button";
 import IncomeSection from "./IncomeSection";
 import SalesBlocks from "./SalesBlocks";
@@ -74,20 +74,23 @@ export default function RealisedGainsReport({
   );
   const [selectedYear, setSelectedYear] = useTaxYear(years, currentYear);
   const csv = useCsvDownload();
-  // The public demo has no account: nothing to save, and its views must not count as report usage.
+  // The public demo has no account: nothing to save, and using it must not count as report usage.
   const demo = usePortfolioDemo() !== null;
   // We measure whether the report is used (no figures): it decides whether it is worth investing more in it.
+  const track = (event: AnalyticsEvent) => {
+    if (!demo) trackEvent(event);
+  };
   useEffect(() => {
     if (!demo) trackEvent({ name: "tax-report-viewed" });
   }, [demo]);
 
   function changeYear(value: string) {
     setSelectedYear(Number(value));
-    trackEvent({ name: "tax-report-year-changed" });
+    track({ name: "tax-report-year-changed" });
   }
 
   function handlePrint() {
-    trackEvent({ name: "tax-report-exported", data: { format: "print" } });
+    track({ name: "tax-report-exported", data: { format: "print" } });
     window.print();
   }
   const year = report.years.find((y) => y.year === selectedYear);
@@ -117,7 +120,7 @@ export default function RealisedGainsReport({
       () => buildRealisedGainsCsv(year, realisedGainsCsvHeaders(t), locale),
       `sextante-plusvalias-${year.year}.csv`,
     );
-    if (done) trackEvent({ name: "tax-report-exported", data: { format: "csv" } });
+    if (done) track({ name: "tax-report-exported", data: { format: "csv" } });
   }
 
   function handleDownloadIncome() {
@@ -126,7 +129,7 @@ export default function RealisedGainsReport({
       () => buildIncomeCsv(incomeEvents, headers, labels, locale),
       `sextante-cobros-${selectedYear}.csv`,
     );
-    if (done) trackEvent({ name: "tax-report-exported", data: { format: "csv" } });
+    if (done) track({ name: "tax-report-exported", data: { format: "csv" } });
   }
 
   return (
