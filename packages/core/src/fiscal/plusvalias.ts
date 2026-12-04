@@ -139,6 +139,16 @@ export interface LotWalk {
 export interface WalkLotsOptions {
   /** Stores the open lots after each sale in `openAfterSale` (needed by `wash-sale.ts`). */
   trackOpenLots?: boolean;
+  /**
+   * Pieces each fund transfer in-leg inherits, by transfer id (`resolveFundTransfers`). An in-leg
+   * without an entry is a purchase at its own price and date (see `walkLots`).
+   */
+  inherited?: ReadonlyMap<string, readonly OpenLot[]>;
+}
+
+/** Transfer id of a fund transfer leg: both legs share it (the out-leg's own id if it has none). */
+export function transferIdOf(lot: TradeLot): string {
+  return lot.transferId ?? lot.id;
 }
 
 /** Amounts of a sale matched against `open` (which is consumed in the process). */
@@ -214,6 +224,19 @@ function takeFifo(open: OpenLot[], quantity: number): OpenLot[] {
   return taken;
 }
 
+/**
+ * Adds inherited pieces to the open lots in the order of their acquisition date (art. 94.1.a
+ * LIRPF: they keep the date of the units transferred), not at the end: FIFO in the destination
+ * consumes them before any later purchase. Same-date pieces go after the lots already there.
+ */
+function insertByAcquisitionDate(open: OpenLot[], pieces: readonly OpenLot[]): void {
+  for (const piece of pieces) {
+    if (!(piece.quantity > QUANTITY_EPSILON)) continue;
+    const index = open.findIndex((lot) => lot.tradedAt > piece.tradedAt);
+    open.splice(index === -1 ? open.length : index, 0, { ...piece });
+  }
+}
+
 /** Sanitised fees: non-finite or negative ones count as 0. */
 const cleanFees = (fees: number) => (Number.isFinite(fees) && fees > 0 ? fees : 0);
 
@@ -279,7 +302,25 @@ export function walkLots(lots: readonly TradeLot[], options: WalkLotsOptions = {
     if (lot.kind === "transfer_out") {
       const matched = takeFifo(open, lot.quantity);
       const quantity = matched.reduce((sum, piece) => sum + piece.quantity, 0);
-      transfers.push({ lotId: lot.id, transferId: lot.transferId ?? lot.id, tradedAt: lot.tradedAt, quantity, matched });
+      transfers.push({ lotId: lot.id, transferId: transferIdOf(lot), tradedAt: lot.tradedAt, quantity, matched });
+      continue;
+    }
+
+    if (lot.kind === "transfer_in") {
+      const pieces = options.inherited?.get(transferIdOf(lot));
+      if (pieces) {
+        insertByAcquisitionDate(open, pieces);
+      } else {
+        // Without its source history (a single position's lots), the in-leg is a purchase at its
+        // own price (the carried cost the API stores) on the transfer date. Never a bonus issue.
+        open.push({
+          lotId: lot.id,
+          tradedAt: lot.tradedAt,
+          quantity: lot.quantity,
+          price,
+          feesPerUnit: cleanFees(lot.fees) / lot.quantity,
+        });
+      }
       continue;
     }
 
