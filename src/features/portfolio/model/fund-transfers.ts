@@ -1,18 +1,29 @@
-// Fund transfers (traspasos) in the web app: which funds a position can transfer into and the
-// pieces each in-leg inherits for the sale simulation. No React.
+// Fund transfers (traspasos, art. 94.1.a LIRPF) in the web app: which funds a position can
+// transfer into and the pieces each in-leg inherits for the sale simulation. No React.
 
+import { resolveFundTransfers } from "@sextante/core/fiscal/fund-transfers";
 import type { OpenLot } from "@sextante/core/fiscal/plusvalias";
 import type { Position, PositionLot } from "@sextante/core/portfolio/types";
 
-/** Not implemented yet. */
+/**
+ * The user's other fund positions in the same currency: the API only accepts transfers between
+ * funds (`assetClass: "fund"`) and does not convert currencies. Empty if the source is not a fund.
+ */
 export function transferDestinations(source: Position, positions: readonly Position[]): Position[] {
-  void source;
-  void positions;
-  return [];
+  if (source.assetClass !== "fund") return [];
+  return positions.filter((p) => p.id !== source.id && p.assetClass === "fund" && p.currency === source.currency);
 }
 
-/** Not implemented yet. */
+/**
+ * What each transfer in-leg inherits (by transfer id), from the user's whole history
+ * (`GET /api/positions/lots`). Each position is walked as one security, as the simulation does.
+ */
 export function inheritedForSimulation(lots: readonly PositionLot[]): Map<string, OpenLot[]> {
-  void lots;
-  return new Map();
+  const byPosition = new Map<string, PositionLot[]>();
+  for (const lot of lots) {
+    const list = byPosition.get(lot.positionId);
+    if (list) list.push(lot);
+    else byPosition.set(lot.positionId, [lot]);
+  }
+  return resolveFundTransfers([...byPosition.values()]);
 }
