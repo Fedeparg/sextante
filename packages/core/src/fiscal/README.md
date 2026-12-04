@@ -197,8 +197,7 @@ date of the units transferred). Source: https://www.boe.es/buscar/act.php?id=BOE
   paragraph, as amended by Ley 11/2021), as are transfers where the money reaches the taxpayer, and
   foreign SICAVs need the conditions of art. 94.2. The API only checks that both positions are funds
   (`assetClass: "fund"`, which also covers ETFs): the UI warns that ETFs are excluded.
-- Transfers between currencies (the API rejects them) and partial transfers of a lot's fees in a
-  different currency.
+- Transfers between funds in different currencies: the API rejects them.
 
 ## `fx-reference.ts`
 
