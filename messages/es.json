@@ -1986,7 +1986,12 @@
       "title": "Cartera de ejemplo",
       "metaTitle": "Demo de la cartera: seguimiento de inversiones y plusvalías",
       "metaDescription": "Prueba la cartera de Sextante sin crear una cuenta: una cartera de ejemplo con ETF, un fondo indexado y acciones españolas y estadounidenses, con su evolución, su composición y el informe de plusvalías para la Renta.",
-      "intro": "Así se ve la cartera de Sextante con datos de ejemplo: un inversor ficticio con ETF, un fondo indexado y acciones españolas y estadounidenses en tres brókers, en euros y en dólares."
+      "intro": "Así se ve la cartera de Sextante con datos de ejemplo: un inversor ficticio con ETF, un fondo indexado y acciones españolas y estadounidenses en tres brókers, en euros y en dólares.",
+      "bannerLabel": "Datos de ejemplo",
+      "bannerBody": "Todo lo que ves es ficticio: posiciones, operaciones, precios y tipos de cambio a {date}, no datos de mercado reales.",
+      "bannerReadOnly": "Es solo de lectura: para añadir tus posiciones, importar tus operaciones, guardar un objetivo o recibir avisos necesitas una cuenta.",
+      "ctaSignUp": "Crear mi cartera gratis",
+      "ctaGuide": "Leer la guía de la cartera"
     }
   },
   "account": {
