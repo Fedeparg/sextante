@@ -20,7 +20,8 @@ import StatGrid from "@/shared/ui/StatGrid";
 
 export default function NetSalaryCalculator() {
   const t = useTranslations("calc.salario-bruto-neto");
-  const { formatEUR, formatEURCents, formatPercent } = useFormat();
+  // One money format for the whole result block (see `formatEURColumn`).
+  const { formatEURColumn, formatPercent } = useFormat();
   // Basic details
   const grossAnnual = useBoundNumberField("grossAnnual", 30000);
   const payments = useBoundOptionField<PaymentCount>("payments", "14", PAYMENT_COUNTS);
@@ -94,14 +95,14 @@ export default function NetSalaryCalculator() {
       ]}
       results={
         <StatGrid>
-          <Stat label={t("netPerPayment")} value={formatEURCents(result.netPerPayment)} highlight />
-          <Stat label={t("netAnnual")} value={formatEUR(result.netAnnual)} />
-          <Stat label={t("socialSecurity")} value={formatEUR(result.socialSecurity)} />
-          <Stat label={t("incomeTax")} value={formatEUR(result.incomeTax)} />
+          <Stat label={t("netPerPayment")} value={formatEURColumn(result.netPerPayment)} highlight />
+          <Stat label={t("netAnnual")} value={formatEURColumn(result.netAnnual)} />
+          <Stat label={t("socialSecurity")} value={formatEURColumn(result.socialSecurity)} />
+          <Stat label={t("incomeTax")} value={formatEURColumn(result.incomeTax)} />
           <Stat label={t("withholdingRate")} value={formatPercent(result.withholdingRate)} />
           <Stat label={t("totalDeductionRate")} value={formatPercent(result.totalDeductionRate)} />
-          <Stat label={t("personalMinimum")} value={formatEUR(result.personalMinimum)} />
-          <Stat label={t("taxableBase")} value={formatEUR(result.taxableBase)} />
+          <Stat label={t("personalMinimum")} value={formatEURColumn(result.personalMinimum)} />
+          <Stat label={t("taxableBase")} value={formatEURColumn(result.taxableBase)} />
         </StatGrid>
       }
     />

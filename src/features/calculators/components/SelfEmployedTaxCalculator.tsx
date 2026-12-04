@@ -23,7 +23,8 @@ type ExpenseRegime = (typeof EXPENSE_REGIMES)[number];
 
 export default function SelfEmployedTaxCalculator() {
   const t = useTranslations("calc.irpf-autonomos");
-  const { formatEUR, formatPercent } = useFormat();
+  // One money format for the whole result block (see `formatEURColumn`).
+  const { formatEURColumn, formatPercent } = useFormat();
   // Business activity details
   const income = useBoundNumberField("income", 40000);
   const expenses = useBoundNumberField("expenses", 8000);
@@ -80,17 +81,17 @@ export default function SelfEmployedTaxCalculator() {
       }
       results={
         <StatGrid columns={3}>
-          <Stat label={t("incomeTax")} value={formatEUR(result.incomeTax)} highlight />
-          <Stat label={t("grossNetIncome")} value={formatEUR(result.grossNetIncome)} />
+          <Stat label={t("incomeTax")} value={formatEURColumn(result.incomeTax)} highlight />
+          <Stat label={t("grossNetIncome")} value={formatEURColumn(result.grossNetIncome)} />
           {result.difficultExpenses > 0 && (
-            <Stat label={t("difficultExpenses")} value={formatEUR(result.difficultExpenses)} />
+            <Stat label={t("difficultExpenses")} value={formatEURColumn(result.difficultExpenses)} />
           )}
-          <Stat label={t("netIncome")} value={formatEUR(result.netIncome)} />
-          <Stat label={t("netAfterTax")} value={formatEUR(result.netAfterTax)} />
+          <Stat label={t("netIncome")} value={formatEURColumn(result.netIncome)} />
+          <Stat label={t("netAfterTax")} value={formatEURColumn(result.netAfterTax)} />
           <Stat label={t("effectiveRate")} value={formatPercent(result.effectiveRate)} />
           <Stat label={t("marginalRate")} value={formatPercent(result.marginalRate)} />
-          <Stat label={t("personalMinimum")} value={formatEUR(result.personalMinimum)} />
-          <Stat label={t("taxableBase")} value={formatEUR(result.taxableBase)} />
+          <Stat label={t("personalMinimum")} value={formatEURColumn(result.personalMinimum)} />
+          <Stat label={t("taxableBase")} value={formatEURColumn(result.taxableBase)} />
         </StatGrid>
       }
     />

@@ -20,7 +20,8 @@ import StatGrid from "@/shared/ui/StatGrid";
 
 export default function PayrollWithholdingCalculator() {
   const t = useTranslations("calc.irpf-nomina");
-  const { formatEUR, formatEURCents, formatPercent } = useFormat();
+  // One money format for the whole result block (see `formatEURColumn`).
+  const { formatEURColumn, formatPercent } = useFormat();
   // Payslip details
   const grossAnnual = useBoundNumberField("grossAnnual", 30000);
   const payments = useBoundOptionField<PaymentCount>("payments", "14", PAYMENT_COUNTS);
@@ -84,11 +85,11 @@ export default function PayrollWithholdingCalculator() {
       results={
         <StatGrid columns={3}>
           <Stat label={t("withholdingRate")} value={formatPercent(result.withholdingRate)} highlight />
-          <Stat label={t("withholdingPerPayment")} value={formatEURCents(result.withholdingPerPayment)} />
-          <Stat label={t("netPerPayment")} value={formatEURCents(result.netPerPayment)} />
-          <Stat label={t("annualWithholding")} value={formatEUR(result.annualWithholding)} />
-          <Stat label={t("socialSecurityPerPayment")} value={formatEURCents(result.socialSecurityPerPayment)} />
-          <Stat label={t("grossPerPayment")} value={formatEURCents(result.grossPerPayment)} />
+          <Stat label={t("withholdingPerPayment")} value={formatEURColumn(result.withholdingPerPayment)} />
+          <Stat label={t("netPerPayment")} value={formatEURColumn(result.netPerPayment)} />
+          <Stat label={t("annualWithholding")} value={formatEURColumn(result.annualWithholding)} />
+          <Stat label={t("socialSecurityPerPayment")} value={formatEURColumn(result.socialSecurityPerPayment)} />
+          <Stat label={t("grossPerPayment")} value={formatEURColumn(result.grossPerPayment)} />
         </StatGrid>
       }
     />
