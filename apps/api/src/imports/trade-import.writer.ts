@@ -19,7 +19,7 @@ const NAME_MAX_LENGTH = 100;
 
 /** The broker's position for that ISIN is in another currency: the trades cannot join it. */
 export class ImportCurrencyConflictError extends DomainError {
-  readonly code = 'CONFLICT';
+  readonly code = 'CURRENCY_MISMATCH';
   constructor() {
     super('La posición existente está en otra divisa');
     this.name = 'ImportCurrencyConflictError';
@@ -170,8 +170,9 @@ export function failureOf(error: unknown): ImportFailureCode {
   if (error instanceof LotAggregateError && (error.code === 'NEGATIVE_QUANTITY' || error.code === 'OVERFLOW')) {
     return error.code;
   }
+  if (error instanceof ImportCurrencyConflictError) return 'CURRENCY_MISMATCH';
   // Another import of the same file inserted a lot with the same `external_id` at the same time:
   // not an unexpected failure, importing again is enough (deduplication will complete it).
-  if (isPgError(error, PG_UNIQUE_VIOLATION) || error instanceof ImportCurrencyConflictError) return 'CONFLICT';
+  if (isPgError(error, PG_UNIQUE_VIOLATION)) return 'CONFLICT';
   return 'UNEXPECTED';
 }

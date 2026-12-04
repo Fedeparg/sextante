@@ -99,7 +99,13 @@ export type ImportParseResult = {
   warnings: ImportWarning[];
 };
 
-export type ImportFailureCode = "NEGATIVE_QUANTITY" | "OVERFLOW" | "CONFLICT" | "UNEXPECTED";
+export type ImportFailureCode =
+  | "NEGATIVE_QUANTITY"
+  | "OVERFLOW"
+  | "CONFLICT"
+  /** The broker's position for that ISIN already exists in another currency. */
+  | "CURRENCY_MISMATCH"
+  | "UNEXPECTED";
 
 /** Skipped rows by reason; counts only. */
 export type SkippedSummary = { reason: ImportSkipReason; count: number };

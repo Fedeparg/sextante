@@ -55,7 +55,7 @@ export class TradeImportPlanner {
       // An existing position in another currency cannot take these trades (amounts would mix).
       const simulation =
         current && current.currency !== group.currency
-          ? ({ ok: false, failure: 'CONFLICT' } as const)
+          ? ({ ok: false, failure: 'CURRENCY_MISMATCH' } as const)
           : simulate(currentLots, group.fresh);
 
       planned.push({
