@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import type { PriceInfo, Position } from "@sextante/core/portfolio/types";
-import { positionHasSales } from "@/features/portfolio/model/lots";
+import { positionHasSales, positionHasTransfers } from "@/features/portfolio/model/lots";
 import { usePositionIncome } from "@/features/portfolio/use-position-income";
 import { usePositionLots } from "@/features/portfolio/use-position-lots";
 import ToggleGroup from "@/shared/ui/ToggleGroup";
@@ -18,6 +18,8 @@ export { POSITION_DETAIL_TITLE_ID } from "./PositionDetailSummary";
 
 type Props = {
   position: Position;
+  /** All of the user's positions (fund transfers name and offer the other funds). */
+  positions: readonly Position[];
   /** Last known price of the instrument. */
   price: PriceInfo | undefined;
   rates: Record<string, number>;
@@ -52,7 +54,16 @@ const VIEW_LABELS = { lots: "viewLots", income: "viewIncome", sale: "viewSale" }
  * transaction; that is why the position is never touched by hand here, and after every mutation
  * the parent is asked to re-sync.
  */
-export default function PositionDetail({ position, price, rates, pricePending, onMutated, onEdit, onDeleted }: Props) {
+export default function PositionDetail({
+  position,
+  positions,
+  price,
+  rates,
+  pricePending,
+  onMutated,
+  onEdit,
+  onDeleted,
+}: Props) {
   const t = useTranslations("portfolio.lots");
   const tDetail = useTranslations("portfolio.detail");
 
@@ -82,14 +93,20 @@ export default function PositionDetail({ position, price, rates, pricePending, o
       {view !== "income" && lots.loadState === "error" && <p className="text-sm text-warning">{t("loadError")}</p>}
 
       {lots.loadState === "ready" && view === "lots" && (
-        <PositionLotsView ticker={position.ticker} currency={position.currency} lots={lots} />
+        <PositionLotsView position={position} positions={positions} lots={lots} />
       )}
       {view === "income" && <PositionIncomeView position={position} income={income} />}
       {lots.loadState === "ready" && view === "sale" && (
         <SaleSimulator position={position} lots={lots.lots} price={price} rates={rates} />
       )}
 
-      <PositionDeleteBar positionId={position.id} hasSales={hasSales} onEdit={onEdit} onDeleted={onDeleted} />
+      <PositionDeleteBar
+        positionId={position.id}
+        hasSales={hasSales}
+        hasTransfers={positionHasTransfers(lots.loadState, lots.lots) === true}
+        onEdit={onEdit}
+        onDeleted={onDeleted}
+      />
     </div>
   );
 }

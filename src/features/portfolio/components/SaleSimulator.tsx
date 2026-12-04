@@ -14,6 +14,10 @@ import { formatDecimalInput, parseDecimalInput } from "@/shared/format/number-in
 import { signedTone } from "@/shared/format/signed-tone";
 import { useFormat } from "@/shared/format/use-format";
 import type { PositionLot, PriceInfo, Position } from "@sextante/core/portfolio/types";
+import { ALL_LOTS_PATH } from "@/features/portfolio/api";
+import { inheritedForSimulation } from "@/features/portfolio/model/fund-transfers";
+import { NO_STORE } from "@/shared/api/client";
+import { useApiQuery } from "@/shared/api/use-api-query";
 import SaleMatchesTable from "./SaleMatchesTable";
 import DecimalField, { useDecimalText } from "@/shared/ui/DecimalField";
 import FormField from "@/shared/ui/FormField";
@@ -41,6 +45,11 @@ type Props = {
  * gain is shown and we say the tax cannot be estimated, instead of giving a false number, which
  * is the rule across the rest of the app.
  *
+ * FUND TRANSFERS. Units received in a transfer keep the cost and dates of the source fund's units
+ * (art. 94.1.a LIRPF), so a position with an in-leg also loads the user's whole history to know
+ * which pieces it inherited. Until that arrives (or if it fails) the in-leg counts at the cost the
+ * API carried over, on the transfer date.
+ *
  * The sale price is prefilled with the last quote CONVERTED to the position's currency; if the
  * conversion is not possible, nothing is prefilled (putting dollars into a euro cost basis would
  * give a plausible but wrong result, which is the worst thing that can happen).
@@ -50,6 +59,11 @@ export default function SaleSimulator({ position, lots, price, rates }: Props) {
   const { formatCurrency, formatSignedCurrency, formatPercent, formatQuantity, decimalSeparator } = useFormat();
 
   const currency = position.currency;
+
+  const receivesTransfers = lots.some((lot) => lot.kind === "transfer_in");
+  const history = useApiQuery<PositionLot[]>(receivesTransfers ? ALL_LOTS_PATH : null, { init: NO_STORE });
+  const allLots = history.status === "ready" ? history.data : null;
+  const inherited = useMemo(() => (allLots ? inheritedForSimulation(allLots) : undefined), [allLots]);
 
   // Last quote converted to the position's currency; `null` if not convertible.
   const suggestedPrice = useMemo(
@@ -86,8 +100,9 @@ export default function SaleSimulator({ position, lots, price, rates }: Props) {
         quantity: quantityNum,
         price: priceNum,
         fees: Number.isFinite(feesNum) ? feesNum : 0,
+        inherited,
       }),
-    [lots, quantityNum, priceNum, feesNum],
+    [lots, quantityNum, priceNum, feesNum, inherited],
   );
 
   // Gain converted to euros so `IRPF_SAVINGS_SCALE` can be applied. `null` = not convertible.

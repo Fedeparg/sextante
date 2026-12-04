@@ -102,6 +102,18 @@ export type LotPayload = {
   note?: string;
 };
 
+/** Body of `POST /api/positions/:positionId/transfers`: a fund transfer out of that position. */
+export type TransferPayload = {
+  toPositionId: string;
+  /** Units that leave the source fund. */
+  quantity: number;
+  /** Units received in the destination fund. */
+  receivedQuantity: number;
+  fees: number;
+  tradedAt: string;
+  note?: string;
+};
+
 export type PositionPayload = {
   ticker: string;
   name?: string;

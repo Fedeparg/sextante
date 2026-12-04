@@ -15,6 +15,8 @@ type Props = {
    * failed): we warn anyway, which is the safe choice.
    */
   hasSales: boolean | null;
+  /** It has fund transfers: deleting it also deletes their other side, in another fund. */
+  hasTransfers?: boolean;
   /** Opens the position's edit form. */
   onEdit: () => void;
   /** The position has been deleted. */
@@ -22,7 +24,7 @@ type Props = {
 };
 
 /** Detail footer: edit the position or delete it (with confirmation). */
-export default function PositionDeleteBar({ positionId, hasSales, onEdit, onDeleted }: Props) {
+export default function PositionDeleteBar({ positionId, hasSales, hasTransfers = false, onEdit, onDeleted }: Props) {
   const tDetail = useTranslations("portfolio.detail");
   const tList = useTranslations("portfolio.list");
   const [confirming, setConfirming] = useState(false);
@@ -54,6 +56,11 @@ export default function PositionDeleteBar({ positionId, hasSales, onEdit, onDele
           {hasSales !== false && (
             <p role="alert" className="text-xs text-warning">
               {tList("confirmDeleteWithSales")}
+            </p>
+          )}
+          {hasTransfers && (
+            <p role="alert" className="text-xs text-warning">
+              {tList("confirmDeleteWithTransfers")}
             </p>
           )}
           {deletion.status === "error" && (

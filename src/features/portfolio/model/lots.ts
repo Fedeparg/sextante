@@ -33,3 +33,14 @@ export function positionHasSales(
 ): boolean | null {
   return loadState === "ready" ? lots.some((lot) => lot.kind === "sell") : null;
 }
+
+/**
+ * Does the position have fund transfer legs? `null` while unknown, as `positionHasSales`: deleting
+ * the position also deletes the other side of each transfer, in another fund.
+ */
+export function positionHasTransfers(
+  loadState: "loading" | "ready" | "error",
+  lots: readonly PositionLot[],
+): boolean | null {
+  return loadState === "ready" ? lots.some((lot) => lot.kind === "transfer_out" || lot.kind === "transfer_in") : null;
+}
