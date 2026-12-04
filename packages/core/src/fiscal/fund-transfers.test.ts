@@ -332,3 +332,84 @@ describe("simulateSale — destination of a fund transfer", () => {
     expect(simulation?.gain).toBeCloseTo(4_756, 6);
   });
 });
+
+describe("fund transfers — inconsistent histories never make units or cost vanish", () => {
+  it("an out-leg with nothing to take still gives the destination its units, at the in-leg's own cost", () => {
+    // The source holds nothing: the 10 units received fall back to a purchase at 50 (the cost the
+    // API carried) on the transfer date, and a later sale of them is still in the report.
+    const [, destination] = walkAll(
+      [out("o", "t", 10, "2025-01-01")],
+      [
+        { ...into("i", "t", 10, "2025-01-01"), price: 50 },
+        lot({ id: "s", kind: "sell", quantity: 10, price: 60, tradedAt: "2026-01-01" }),
+      ],
+    );
+
+    // 10 × 60 − 10 × 50 = 100.
+    expect(destination?.sales.map((s) => [s.quantity, s.gain])).toEqual([[10, 100]]);
+  });
+
+  it("an oversized out-leg inherits what it matched and the rest enters at the in-leg's cost", () => {
+    // Source has 10 @ 10; the out-leg asks for 20 and 20 units come in at a carried 5, fees 10.
+    // Matched: 10 source units → 20 × 10/20 = 10 units costing 100 (dated 2020).
+    // Unmatched: the other 10 units at 5 = 50, dated on the transfer. Fees 10 over 20 units = 0.5 each.
+    const [, destination] = walkAll(
+      [lot({ id: "a", quantity: 10, price: 10, tradedAt: "2020-01-01" }), out("o", "t", 20, "2025-01-01")],
+      [{ ...into("i", "t", 20, "2025-01-01"), price: 5, fees: 10 }],
+    );
+
+    const open = destination?.open ?? [];
+    expect(open.reduce((sum, l) => sum + l.quantity, 0)).toBeCloseTo(20, 12);
+    // 100 + 50 + 10 = 160.
+    expect(open.reduce((sum, l) => sum + l.quantity * (l.price + l.feesPerUnit), 0)).toBeCloseTo(160, 9);
+    expect(open.map((l) => l.tradedAt)).toEqual(["2020-01-01", "2025-01-01"]);
+  });
+
+  it("adds the out-leg's fees to the units received, like the in-leg's", () => {
+    // 10 @ 100 = 1,000 + a fee of 15 recorded on the out-leg = 1,015.
+    const [, destination] = walkAll(
+      [
+        lot({ id: "a", quantity: 10, price: 100, tradedAt: "2020-01-01" }),
+        { ...out("o", "t", 10, "2025-01-01"), fees: 15 },
+      ],
+      [into("i", "t", 10, "2025-01-01")],
+    );
+
+    expect(destination?.open.reduce((sum, l) => sum + l.quantity * (l.price + l.feesPerUnit), 0)).toBeCloseTo(1015, 9);
+  });
+
+  it("keeps the cost of a piece too small to show", () => {
+    // 4e-10 units received (below the display tolerance) still carry the 10 × 50 = 500 of cost.
+    const [, destination] = walkAll(
+      [lot({ id: "a", quantity: 10, price: 50, tradedAt: "2020-01-01" }), out("o", "t", 10, "2025-01-01")],
+      [into("i", "t", 4e-10, "2025-01-01")],
+    );
+
+    expect(destination?.open.reduce((sum, l) => sum + l.quantity * (l.price + l.feesPerUnit), 0)).toBeCloseTo(500, 6);
+  });
+
+  it("ignores the inheritance of an in-leg dated before its out-leg (the units would exist twice)", () => {
+    // The in-leg on 2025-01-01 cannot inherit units that only leave on 2025-01-03: it is a
+    // purchase at its own price (20) instead.
+    const [, destination] = walkAll(
+      [lot({ id: "a", quantity: 10, price: 50, tradedAt: "2020-01-01" }), out("o", "t", 10, "2025-01-03")],
+      [{ ...into("i", "t", 10, "2025-01-01"), price: 20 }],
+    );
+
+    expect(destination?.open.map((l) => [l.lotId, l.tradedAt, l.price])).toEqual([["i", "2025-01-01", 20]]);
+  });
+
+  it("does not move cost between funds in different currencies", () => {
+    // EUR 1,000 must not become USD 1,000: the in-leg falls back to its own price.
+    const source = [
+      lot({ id: "a", quantity: 10, price: 100, tradedAt: "2020-01-01" }),
+      out("o", "t", 10, "2025-01-01"),
+    ];
+    const destination = [{ ...into("i", "t", 10, "2025-01-01"), price: 110 }];
+
+    const inherited = resolveFundTransfers([source, destination], ["EUR", "USD"]);
+
+    expect(inherited.has("t")).toBe(false);
+    expect(walkLots(destination, { inherited }).open.map((l) => [l.lotId, l.price])).toEqual([["i", 110]]);
+  });
+});
