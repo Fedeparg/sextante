@@ -24,3 +24,13 @@ if (typeof window.matchMedia !== "function") {
     dispatchEvent: () => false,
   });
 }
+
+// jsdom has no layout, so no `ResizeObserver` either (every supported browser has one). A no-op
+// keeps components that observe sizes mountable; a test that needs resizes stubs its own.
+if (typeof window.ResizeObserver !== "function") {
+  window.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
+}

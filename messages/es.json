@@ -64,6 +64,16 @@
     "heading": "Aprende",
     "subheading": "Guías claras sobre inversión, interés compuesto, hipotecas e independencia financiera. Pensadas para empezar de cero.",
     "empty": "Todavía no hay artículos publicados.",
+    "startHere": {
+      "title": "Empieza aquí",
+      "intro": "Si es tu primera vez, lee estas guías en orden: de organizar tu dinero a saber cuánto necesitas para vivir de tus inversiones."
+    },
+    "search": {
+      "label": "Buscar en las guías",
+      "placeholder": "Busca un tema: inflación, hipoteca, FIRE…",
+      "results": "{count, plural, =0 {Ninguna guía coincide con tu búsqueda.} one {# guía coincide con tu búsqueda.} other {# guías coinciden con tu búsqueda.}}",
+      "matchedHeading": "Sección: {heading}"
+    },
     "level": {
       "basico": "Básico",
       "intermedio": "Intermedio",
@@ -254,6 +264,8 @@
     "label": "Comunidad autónoma",
     "help": "Cada comunidad de régimen común aprueba su propia escala autonómica del IRPF y puede subir el mínimo personal y familiar, así que el resultado cambia bastante según dónde residas. Escalas del ejercicio 2025, vigentes también en 2026. Si no indicas comunidad se aplica la escala supletoria del art. 65 LIRPF, la misma que rige en Ceuta y Melilla. No se incluyen las deducciones autonómicas.",
     "none": "Sin especificar (escala supletoria)",
+    "prompt": "Elige tu comunidad autónoma para ver tu cifra: sin elegirla, el resultado usa la escala supletoria del Estado, que puede no coincidir con la de tu comunidad.",
+    "unsupportedNote": "No se aplica si resides en el País Vasco o Navarra (tienen su propio IRPF foral, no modelado) ni en Ceuta y Melilla (no se modela su deducción del 60 % de la cuota).",
     "name": {
       "andalucia": "Andalucía",
       "aragon": "Aragón",
@@ -1249,6 +1261,11 @@
     }
   },
   "calculator": {
+    "summary": {
+      "label": "Resultado",
+      "jump": "Ver el detalle del resultado",
+      "results": "Resultado completo"
+    },
     "share": {
       "title": "Comparte o guarda este cálculo",
       "copyLink": "Copiar enlace",

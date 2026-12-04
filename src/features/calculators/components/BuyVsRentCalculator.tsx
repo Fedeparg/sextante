@@ -56,6 +56,7 @@ export default function BuyVsRentCalculator() {
     <CalculatorLayout
       layout="grid"
       notice={<Notice variant="info">{t("note")}</Notice>}
+      summary={verdict}
       inputs={
         <>
           <NumField field={purchasePrice} step={5000} />

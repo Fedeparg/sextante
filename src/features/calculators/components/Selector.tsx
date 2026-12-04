@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { normalizeForSearch as normalize } from "@/shared/search/normalize";
 
 export type SelectorItem = {
   slug: string;
@@ -16,15 +17,6 @@ type Props = {
   items: SelectorItem[];
   categories: { id: string; label: string }[];
 };
-
-// Normalises so the search ignores accents ("hipoteca" ~ "hipotéca").
-// NFD splits each letter from its diacritic; we then drop the combining range
-// (U+0300–U+036F).
-const normalize = (s: string): string =>
-  s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
 
 export default function Selector({ items, categories }: Props) {
   const t = useTranslations("selector");
