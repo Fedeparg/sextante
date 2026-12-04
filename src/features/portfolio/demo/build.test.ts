@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SUPPORTED_CURRENCIES } from "@sextante/core/contracts";
 import { addDays } from "@sextante/core/dates";
 import { referenceRateOn } from "@sextante/core/fiscal/fx-reference";
+import { buildRealisedGainsReport } from "@sextante/core/fiscal/realised-gains";
 import { aggregatePortfolio } from "@sextante/core/portfolio/aggregate";
 
 import { buildDemoPortfolio } from "./build";
@@ -56,6 +57,11 @@ describe("buildDemoPortfolio", () => {
         expect(referenceRateOn(demo.realisedGains.rates, position.currency, lot.tradedAt)).not.toBeNull();
       }
     }
+  });
+
+  it("has sales in more than one tax year, so the report's year selector has a choice", () => {
+    const report = buildRealisedGainsReport(demo.realisedGains.positions, demo.realisedGains.rates);
+    expect(report.years.map((year) => year.year).sort()).toEqual([2024, 2025]);
   });
 
   it("serves a daily history up to the day before the as-of date, with no gaps", () => {

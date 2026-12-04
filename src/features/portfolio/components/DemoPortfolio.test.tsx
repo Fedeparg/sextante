@@ -188,7 +188,7 @@ describe("DemoPortfolio", () => {
     renderWithIntl(<DemoPortfolio />);
 
     const taxReport = screen.getByRole("region", { name: "Declaración de la Renta" });
-    fireEvent.change(within(taxReport).getByRole("combobox", { name: "Ejercicio" }), { target: { value: "2026" } });
+    fireEvent.change(within(taxReport).getByRole("combobox", { name: "Ejercicio" }), { target: { value: "2024" } });
     fireEvent.click(within(taxReport).getByRole("button", { name: "Imprimir o guardar en PDF" }));
 
     expect(track).not.toHaveBeenCalled();
