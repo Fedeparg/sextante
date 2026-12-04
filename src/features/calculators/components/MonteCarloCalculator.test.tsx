@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getFormatters } from "@/shared/format/format";
 import { renderWithIntl } from "@/test/render";
@@ -52,6 +52,20 @@ describe("MonteCarloCalculator: one rate, one success probability", () => {
 
     const texts = MESSAGES[locale].calc["simulador-montecarlo"];
     const rateLabel = getFormatters(locale).formatPercent(rate);
+    expect(tableSuccess(rateLabel)).toBe(headlineSuccess(texts.successRate));
+  });
+});
+
+describe("MonteCarloCalculator: the chosen rate always has a table row", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/calculadoras/simulador-montecarlo?withdrawalRate=3.8");
+  });
+
+  it.each(["es", "en"] as const)("in %s, a rate outside the preset list gets its own row", (locale) => {
+    renderMonteCarlo(locale);
+
+    const texts = MESSAGES[locale].calc["simulador-montecarlo"];
+    const rateLabel = getFormatters(locale).formatPercent(3.8);
     expect(tableSuccess(rateLabel)).toBe(headlineSuccess(texts.successRate));
   });
 });
