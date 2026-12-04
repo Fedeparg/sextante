@@ -122,7 +122,8 @@ describe("DemoPortfolio", () => {
     const { container } = renderWithIntl(<DemoPortfolio />);
 
     const positions = screen.getByRole("region", { name: "Posiciones" });
-    for (const position of demo.positions) {
+    // The list opens on the open positions; the closed one (Inditex) sits behind the filter.
+    for (const position of demo.positions.filter((p) => p.quantity > 0)) {
       expect(within(positions).getAllByText(position.name ?? position.ticker).length).toBeGreaterThan(0);
       // A row does not open the detail panel: it would load the trades from the API and offer
       // editing, deleting and recording trades.

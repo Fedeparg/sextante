@@ -108,6 +108,20 @@ export const DEMO_HOLDINGS: readonly DemoHolding[] = [
     ],
   },
   {
+    // Bought and sold in full: a closed position, and a sale in a second tax year (2024).
+    id: "demo-inditex",
+    ticker: "ITX.MC",
+    name: "Inditex",
+    broker: "MyInvestor",
+    currency: "EUR",
+    assetClass: "stock",
+    trades: [buy("2022-03-08", 60, 21.5, 3), sell("2024-05-15", 60, 44.8, 3)],
+    anchors: [
+      ["2023-06-14", 33.6],
+      [DEMO_AS_OF, 52.4],
+    ],
+  },
+  {
     id: "demo-apple",
     ticker: "AAPL",
     name: "Apple",
