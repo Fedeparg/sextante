@@ -137,7 +137,7 @@ Day-to-day commands (each package is checked on its own; CI runs all of them):
 Backend details (modules, migrations, tests): [`apps/api/README.md`](apps/api/README.md).
 Self-hosting with Docker Compose, secrets, encrypted backups and analytics:
 [`docs/DEPLOY.md`](docs/DEPLOY.md). What was built and what was decided not to build:
-[`ROADMAP.md`](ROADMAP.md).
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## License
 

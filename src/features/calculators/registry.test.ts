@@ -96,7 +96,7 @@ describe("portfolio goal", () => {
 
 // The public docs quote the catalogue size; a new calculator that forgets them leaves them stale.
 describe("registry: documented calculator count", () => {
-  it.each(["README.md", "ROADMAP.md"])("%s quotes the number of calculators in the registry", (doc) => {
+  it.each(["README.md", "docs/ROADMAP.md"])("%s quotes the number of calculators in the registry", (doc) => {
     const counts = [...readFileSync(path.join(ROOT, doc), "utf8").matchAll(/\*\*(\d+) calculators\*\*/g)].map(([, n]) =>
       Number(n),
     );
