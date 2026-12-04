@@ -83,7 +83,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # No step pushes or fetches: keep the job token out of .git/config.
+          # No step pushes, and the migration guard fetches the PR base anonymously (the
+          # repository is public): keep the job token out of .git/config.
           persist-credentials: false
 
       - name: Install pnpm
@@ -107,6 +108,21 @@ jobs:
           pnpm --filter @sextante/api exec drizzle-kit generate
           git diff --exit-code -- apps/api/drizzle
           test -z "$(git status --porcelain -- apps/api/drizzle)"
+
+      # Applied migrations are immutable: production has already run them, so editing, renaming or
+      # deleting one makes the deployed database diverge from the files. Changes go in a new migration.
+      - name: Applied migrations are untouched
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          changed="$(git diff --name-only --diff-filter=MDR "$BASE_SHA" HEAD -- 'apps/api/drizzle/*.sql')"
+          if [ -n "$changed" ]; then
+            echo "::error::These applied migrations were modified, renamed or deleted:"
+            echo "$changed"
+            exit 1
+          fi
 
       - name: Typecheck
         run: pnpm --filter @sextante/api typecheck

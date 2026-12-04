@@ -3,6 +3,10 @@
 // ±Infinity, and with all of them at once, none throws; and with finite inputs (0 / negative)
 // every output figure is finite.
 
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 import { computeEarlyRepayment } from "./amortizacion-anticipada.js";
 import { computeRetirement } from "./ahorro-jubilacion.js";
@@ -292,6 +296,21 @@ function nonFinitePaths(value: unknown, prefix = ""): string[] {
 
 const FINITE_EDGES = [0, -1, -100] as const;
 const NON_FINITE_EDGES = [Number.NaN, Infinity, -Infinity] as const;
+
+/** Calculators whose edge cases live in a dedicated `describe` below instead of `CASES`. */
+const DEDICATED_SUITES = new Set(["tarjeta-credito"]);
+
+describe("coverage", () => {
+  it("every calculator module (one exporting a `compute*`/`simulate*` function) is in the table", () => {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const calculators = readdirSync(dir)
+      .filter((file) => file.endsWith(".ts") && !/\.(test|schema|characterization|property)\.ts$/.test(file))
+      .filter((file) => /^export function (compute|simulate)[A-Z]/m.test(readFileSync(path.join(dir, file), "utf8")))
+      .map((file) => file.replace(/\.ts$/, ""));
+    const covered = new Set([...CASES.map((c) => c.name), ...DEDICATED_SUITES]);
+    expect(calculators.filter((name) => !covered.has(name))).toEqual([]);
+  });
+});
 
 describe("non-finite detector", () => {
   it("finds any deeply nested non-finite number and respects null", () => {
