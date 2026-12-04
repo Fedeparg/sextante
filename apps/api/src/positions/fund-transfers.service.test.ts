@@ -279,8 +279,9 @@ describe('FundTransfersService (Postgres integration)', () => {
       const primed: [string, string][] = [];
       const stack = buildPositionsStack(db, {
         prices: stub<PriceHistoryService>({
-          primeSymbol: async (ticker: string, currency: string) => {
+          primeSymbol: (ticker: string, currency: string) => {
             primed.push([ticker, currency]);
+            return Promise.resolve();
           },
         }),
       });
