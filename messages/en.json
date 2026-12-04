@@ -265,7 +265,7 @@
     "help": "Every common-regime region approves its own regional income-tax scale and may raise the personal and family minimum, so the result changes noticeably depending on where you live. 2025 scales, still in force for 2026. Leave it unset and the supplementary scale of art. 65 LIRPF applies, the same one that governs Ceuta and Melilla. Regional deductions are not included.",
     "none": "Not specified (supplementary scale)",
     "prompt": "Pick your region to see your figure: without one, the result uses the state's supplementary scale, which may differ from your region's.",
-    "unsupportedNote": "If you live in the Basque Country or Navarre (foral regime) or in Ceuta and Melilla, this calculation does not apply to you.",
+    "unsupportedNote": "It does not apply if you live in the Basque Country or Navarre (they have their own foral income tax, not modelled) or in Ceuta and Melilla (their 60% tax deduction is not modelled).",
     "name": {
       "andalucia": "Andalusia",
       "aragon": "Aragon",
