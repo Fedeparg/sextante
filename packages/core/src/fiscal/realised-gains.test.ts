@@ -493,4 +493,24 @@ describe("buildRealisedGainsReport — fund transfers and the two-month rule", (
 
     expect(saleOf(report, "s")?.deferredLoss).toBe(-400);
   });
+
+  it("a transfer that arrives BEFORE the loss does not defer it when the sale takes the received units (pending the adviser)", () => {
+    // Reviewer's M2d. A: 10 @ 100 (2024). C sends 5 units bought @ 100 in 2020 into A on
+    // 2025-02-01. A sells 10 @ 60 on 2025-03-15. FIFO by original date sells the 5 received units
+    // (2020) and 5 of the 2024 lot: loss 10 × 60 − 10 × 100 = −400. Only units still held after the
+    // sale can block, and the received ones were sold: nothing is deferred. A direct buy of 5 on
+    // 2025-02-01 would be newer than the units sold and would defer −200. Flagged for the adviser.
+    const fromC = (id: string, kind: "transfer_out" | "transfer_in") =>
+      lot({ id, kind, transferId: "tc", quantity: 5, price: 0, tradedAt: "2025-02-01" });
+    const report = build([
+      position({ id: "c", lots: [buy("c1", 5, 100, "2020-01-02"), fromC("oc", "transfer_out")] }),
+      position({
+        id: "a",
+        lots: [buy("a1", 10, 100, "2024-01-02"), fromC("ia", "transfer_in"), sell("s", 10, 60, "2025-03-15")],
+      }),
+    ]);
+
+    expect(saleOf(report, "s")?.gain).toBeCloseTo(-400, 9);
+    expect(saleOf(report, "s")?.deferredLoss).toBe(0);
+  });
 });

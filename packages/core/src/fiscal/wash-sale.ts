@@ -260,12 +260,14 @@ interface WashSaleRun {
 }
 
 /**
- * The acquisitions that can block a loss: purchases (not bonus issues) and, as an
- * interpretation pending the tax adviser, the units received by a fund transfer on the transfer
- * date. Art. 94.1.a keeps their original date for the gain, but art. 33.5 asks whether
- * homogeneous units were acquired in the window, and in a transfer they are subscribed then. No
- * DGT ruling either way: the conservative reading is applied. Inherited pieces block one by one,
- * so the units that block are the same ones whose sale releases the loss.
+ * The acquisitions that can block a loss: purchases (not bonus issues) and, as an interpretation
+ * pending the tax adviser, each piece a fund transfer brings in, as an acquisition on the transfer
+ * date (art. 33.5 asks whether homogeneous units were acquired in the window; in a transfer they
+ * are subscribed then). Inherited pieces block one by one, so the units that block are the same
+ * ones whose sale releases the loss. Effect: a transfer that arrives after a loss sale defers it
+ * like a direct repurchase; one that arrives BEFORE the sale keeps the units' original dates for
+ * FIFO, so the sale usually takes them first and they do not block it (only units still held after
+ * a sale block). That second case favours the taxpayer and is flagged for the adviser (README).
  */
 function acquisitionsOf(
   ordered: readonly TradeLot[],

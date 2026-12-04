@@ -184,26 +184,38 @@ date of the units transferred). Source: https://www.boe.es/buscar/act.php?id=BOE
   found; the CNMV notes that a transfer may carry the source fund's reimbursement fee and the
   destination's subscription fee
   (https://www.cnmv.es/DocPortal/Publicaciones/Fichas/TraspasosEntreFondosDeInversion.pdf).
-- **Inconsistent histories never lose units or cost:** if the out-leg matched fewer units than it
+- **Inconsistent histories never lose units or cost** (deferred losses: see the two-month rule
+  below): if the out-leg matched fewer units than it
   asked for, the in-leg's units for the unmatched share enter at the in-leg's own price (the cost
   the API carried) on the transfer date; a transfer between currencies, or an in-leg dated before
   its out-leg, is not resolved (the in-leg is a purchase at its own price). Pieces are never
   dropped for being small.
 - **Two-month rule (two interpretations, pending review by the tax adviser; no DGT ruling found
   either way):**
-  - _Units received count as an acquisition on the transfer date._ Art. 94.1.a keeps their
+  - _Units received block a loss that comes before the transfer._ Art. 94.1.a keeps their
     original date for the gain, but art. 33.5.f/g asks whether homogeneous units were acquired in
     the window around a loss, and in a transfer units of the destination are in fact subscribed
-    then. The conservative reading is applied: a transfer into a fund within two months of a loss
-    on that fund defers the loss, as a direct repurchase would (`wash-sale.ts`, `acquisitionsOf`).
-    The more favourable reading (only the original dates count) would let a round trip through
-    another fund sidestep the rule.
+    then. What the code does (`wash-sale.ts`, `acquisitionsOf`): each received piece is an
+    acquisition on the transfer date. When the transfer arrives **after** the loss sale (within two
+    months), it defers the loss as a direct repurchase would. When the transfer arrives **before**
+    the loss sale, the received units keep their original date for FIFO, so the sale usually takes
+    them first and, since only units still held after a sale can block it, they do not defer the
+    loss; a direct purchase on that date would usually be newer than the units sold and would defer
+    it. **This "transfer before the loss" case favours the taxpayer and is flagged for the tax
+    adviser** (test "a transfer that arrives BEFORE the loss…" in `realised-gains.test.ts`).
   - _A deferred loss travels with the units that block it._ When units that block a loss are
     transferred, the loss (pro rata to the units moved) moves to the destination pieces and is
     integrated when the destination sells them (art. 33.5, last paragraph: «a medida que se
     transmitan los valores o participaciones que permanezcan en el patrimonio», read with art.
     94.1.a, under which they remain the same units). On a partial transfer the source keeps its
-    share (`computeWashSalesAcross`). A deferred loss is never dropped.
+    share (`computeWashSalesAcross`). This holds for every transfer the core resolves. For one it
+    does not resolve (an out-leg without its in-leg, a transfer between currencies, an in-leg dated
+    before its out-leg; the API persists none of them), the loss its units carried away is not
+    integrated anywhere. The report can meet an orphan out-leg for one render if a transfer that
+    opens a new fund lands between its two reads (positions, then lots).
+  - **Performance (known limit):** `computeWashSalesAcross` re-runs the source's two-month walk
+    once per out-leg. Without transfers nothing changes; with thousands of lots and hundreds of
+    transfers the report takes seconds (measured: 5,000 lots and 200 transfers ≈ 4.5 s).
   - The window stays at two months for every fund. Art. 33.5.g sets one year for securities not
     admitted to trading, which is the usual case of a transferable fund: a known deviation of the
     whole wash-sale engine (see `wash-sale.ts`), not of transfers.

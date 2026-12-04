@@ -289,7 +289,7 @@ describe("fund transfers — edge cases", () => {
 });
 
 describe("fund transfers and the two-month rule", () => {
-  it("units received in a transfer count as an acquisition on the transfer date (interpretation)", () => {
+  it("units received after a loss sale block it like a repurchase (interpretation)", () => {
     // INTERPRETATION, pending the tax adviser: art. 33.5.f LIRPF asks whether homogeneous units
     // were acquired in the two months around a loss. In a traspaso, units of the destination are
     // in fact subscribed then, even if art. 94.1.a keeps their original date for the gain. No DGT
