@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { computeFundCost } from '@sextante/core/calculators/comisiones-fondos';
-import { computeFire } from '@sextante/core/calculators/fire';
+import { computeFire, type FireInput } from '@sextante/core/calculators/fire';
 import { computeEmergencyFund, type EmergencyFundInput } from '@sextante/core/calculators/fondo-emergencia';
 import { computeMortgage } from '@sextante/core/calculators/hipoteca';
 import { computeDebtPayoff, type DebtPayoffInput } from '@sextante/core/calculators/plan-pago-deudas';
@@ -87,8 +87,15 @@ describe('CALCULATORS', () => {
       partTimeUntilAge: 55,
       withdrawalGainShare: 50,
     };
-    const fire = SAMPLES['independencia-financiera'];
-    expect(runCalculator('independencia-financiera', { ...fire, ...plan })).toEqual(computeFire({ ...fire, ...plan }));
+    const fire: FireInput = {
+      annualExpenses: 24_000,
+      currentSavings: 100_000,
+      savings: 1500,
+      annualReturn: 5,
+      withdrawalRate: 4,
+      ...plan,
+    };
+    expect(runCalculator('independencia-financiera', fire)).toEqual(computeFire(fire));
 
     const input: MonteCarloInput = {
       annualExpenses: 24_000,
