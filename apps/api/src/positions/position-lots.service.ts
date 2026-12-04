@@ -3,6 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm';
 import { firstItem } from '@sextante/core/arrays';
 
+import { retryOnDeadlock } from '../common/pg-error.js';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import { positionLots, positions, type PositionLot } from '../db/schema.js';
 import type { CreatePositionLotDto } from './dto/create-position-lot.dto.js';
@@ -85,28 +86,30 @@ export class PositionLotsService {
   async create(userId: string, positionId: string, dto: CreatePositionLotDto): Promise<PositionLotResponse> {
     // Positions that receive a fund transfer from this one: their carried cost may change.
     const affected = new Set<string>();
-    const created = await this.db.transaction(async (tx) => {
-      await findOwnedPosition(tx, userId, positionId);
+    const created = await retryOnDeadlock(() =>
+      this.db.transaction(async (tx) => {
+        await findOwnedPosition(tx, userId, positionId);
 
-      const row = firstItem(
-        await tx
-          .insert(positionLots)
-          .values({
-            positionId,
-            userId,
-            kind: dto.kind,
-            quantity: dto.quantity.toString(),
-            price: dto.price.toString(),
-            fees: (dto.fees ?? 0).toString(),
-            tradedAt: dto.tradedAt,
-            note: dto.note || null,
-          })
-          .returning(),
-      );
+        const row = firstItem(
+          await tx
+            .insert(positionLots)
+            .values({
+              positionId,
+              userId,
+              kind: dto.kind,
+              quantity: dto.quantity.toString(),
+              price: dto.price.toString(),
+              fees: (dto.fees ?? 0).toString(),
+              tradedAt: dto.tradedAt,
+              note: dto.note || null,
+            })
+            .returning(),
+        );
 
-      await this.recompute(tx, positionId, affected);
-      return toPositionLotResponse(row);
-    });
+        await this.recompute(tx, positionId, affected);
+        return toPositionLotResponse(row);
+      }),
+    );
     this.emitLotChanged(userId, positionId);
     for (const other of affected) this.emitLotChanged(userId, other);
     return created;
@@ -122,59 +125,61 @@ export class PositionLotsService {
     let previousDate: string | undefined;
     let changed = true;
     const affected = new Set<string>();
-    const updated = await this.db.transaction(async (tx) => {
-      await findOwnedPosition(tx, userId, positionId);
-      const current = await this.findLot(tx, positionId, lotId);
-      if (isTransferLeg(current)) {
-        throw new ConflictException({
-          code: 'TRANSFER_LEG',
-          message: 'Un traspaso no se edita: bórralo y regístralo de nuevo',
-        });
-      }
-      // Moving a lot to a later date empties the range [old, new) and its `updatedAt` only reaches
-      // from the new date on: the old date is reported too.
-      if (dto.tradedAt !== undefined && dto.tradedAt !== current.tradedAt) previousDate = current.tradedAt;
+    const updated = await retryOnDeadlock(() =>
+      this.db.transaction(async (tx) => {
+        await findOwnedPosition(tx, userId, positionId);
+        const current = await this.findLot(tx, positionId, lotId);
+        if (isTransferLeg(current)) {
+          throw new ConflictException({
+            code: 'TRANSFER_LEG',
+            message: 'Un traspaso no se edita: bórralo y regístralo de nuevo',
+          });
+        }
+        // Moving a lot to a later date empties the range [old, new) and its `updatedAt` only reaches
+        // from the new date on: the old date is reported too.
+        if (dto.tradedAt !== undefined && dto.tradedAt !== current.tradedAt) previousDate = current.tradedAt;
 
-      // No real change means no write: touching `updatedAt` would invalidate real captures (see
-      // `staleSnapshotDates`) over a cosmetic edit.
-      const next = {
-        kind: dto.kind ?? current.kind,
-        quantity: dto.quantity !== undefined ? dto.quantity.toString() : current.quantity,
-        price: dto.price !== undefined ? dto.price.toString() : current.price,
-        fees: dto.fees !== undefined ? dto.fees.toString() : current.fees,
-        tradedAt: dto.tradedAt ?? current.tradedAt,
-        note: dto.note !== undefined ? dto.note || null : current.note,
-      };
-      if (
-        next.kind === current.kind &&
-        sameAmount(next.quantity, current.quantity) &&
-        sameAmount(next.price, current.price) &&
-        sameAmount(next.fees, current.fees) &&
-        next.tradedAt === current.tradedAt &&
-        next.note === current.note
-      ) {
-        changed = false;
-        return toPositionLotResponse(current);
-      }
-
-      const [row] = await tx
-        .update(positionLots)
-        .set({
+        // No real change means no write: touching `updatedAt` would invalidate real captures (see
+        // `staleSnapshotDates`) over a cosmetic edit.
+        const next = {
           kind: dto.kind ?? current.kind,
           quantity: dto.quantity !== undefined ? dto.quantity.toString() : current.quantity,
           price: dto.price !== undefined ? dto.price.toString() : current.price,
           fees: dto.fees !== undefined ? dto.fees.toString() : current.fees,
           tradedAt: dto.tradedAt ?? current.tradedAt,
           note: dto.note !== undefined ? dto.note || null : current.note,
-          updatedAt: new Date(),
-        })
-        .where(this.ownedLot(userId, positionId, lotId))
-        .returning();
-      if (!row) throw lotNotFound();
+        };
+        if (
+          next.kind === current.kind &&
+          sameAmount(next.quantity, current.quantity) &&
+          sameAmount(next.price, current.price) &&
+          sameAmount(next.fees, current.fees) &&
+          next.tradedAt === current.tradedAt &&
+          next.note === current.note
+        ) {
+          changed = false;
+          return toPositionLotResponse(current);
+        }
 
-      await this.recompute(tx, positionId, affected);
-      return toPositionLotResponse(row);
-    });
+        const [row] = await tx
+          .update(positionLots)
+          .set({
+            kind: dto.kind ?? current.kind,
+            quantity: dto.quantity !== undefined ? dto.quantity.toString() : current.quantity,
+            price: dto.price !== undefined ? dto.price.toString() : current.price,
+            fees: dto.fees !== undefined ? dto.fees.toString() : current.fees,
+            tradedAt: dto.tradedAt ?? current.tradedAt,
+            note: dto.note !== undefined ? dto.note || null : current.note,
+            updatedAt: new Date(),
+          })
+          .where(this.ownedLot(userId, positionId, lotId))
+          .returning();
+        if (!row) throw lotNotFound();
+
+        await this.recompute(tx, positionId, affected);
+        return toPositionLotResponse(row);
+      }),
+    );
     if (changed) this.emitLotChanged(userId, positionId, previousDate);
     for (const other of affected) this.emitLotChanged(userId, other, previousDate);
     return updated;
@@ -187,24 +192,26 @@ export class PositionLotsService {
   async remove(userId: string, positionId: string, lotId: string): Promise<void> {
     const affected = new Set<string>();
     // A deleted lot leaves no timestamp behind: its trade date is reported instead.
-    const removedDate = await this.db.transaction(async (tx) => {
-      await findOwnedPosition(tx, userId, positionId);
-      const lot = await this.findLot(tx, positionId, lotId);
-      if (isTransferLeg(lot)) {
-        const outId = lot.kind === 'transfer_out' ? lot.id : (lot.transferSourceLotId ?? lot.id);
-        const touched = await this.deleteTransfers(tx, userId, [outId]);
-        for (const id of touched) await this.recompute(tx, id, affected);
-        for (const id of touched) if (id !== positionId) affected.add(id);
+    const removedDate = await retryOnDeadlock(() =>
+      this.db.transaction(async (tx) => {
+        await findOwnedPosition(tx, userId, positionId);
+        const lot = await this.findLot(tx, positionId, lotId);
+        if (isTransferLeg(lot)) {
+          const outId = lot.kind === 'transfer_out' ? lot.id : (lot.transferSourceLotId ?? lot.id);
+          const touched = await this.deleteTransfers(tx, userId, [outId]);
+          for (const id of touched) await this.recompute(tx, id, affected);
+          for (const id of touched) if (id !== positionId) affected.add(id);
+          return lot.tradedAt;
+        }
+        const deleted = await tx
+          .delete(positionLots)
+          .where(this.ownedLot(userId, positionId, lotId))
+          .returning({ id: positionLots.id });
+        if (deleted.length === 0) throw lotNotFound();
+        await this.recompute(tx, positionId, affected);
         return lot.tradedAt;
-      }
-      const deleted = await tx
-        .delete(positionLots)
-        .where(this.ownedLot(userId, positionId, lotId))
-        .returning({ id: positionLots.id });
-      if (deleted.length === 0) throw lotNotFound();
-      await this.recompute(tx, positionId, affected);
-      return lot.tradedAt;
-    });
+      }),
+    );
     this.emitLotChanged(userId, positionId, removedDate);
     for (const other of affected) if (other !== positionId) this.emitLotChanged(userId, other, removedDate);
   }

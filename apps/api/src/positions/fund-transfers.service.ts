@@ -4,7 +4,7 @@ import { inArray } from 'drizzle-orm';
 import { firstItem } from '@sextante/core/arrays';
 
 import { DomainError } from '../common/domain-error.js';
-import { isPgError, PG_UNIQUE_VIOLATION } from '../common/pg-error.js';
+import { isPgError, PG_UNIQUE_VIOLATION, retryOnDeadlock } from '../common/pg-error.js';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import { positionLots } from '../db/schema.js';
 import type { CreateFundTransferDto } from './dto/create-fund-transfer.dto.js';
@@ -64,8 +64,8 @@ export class FundTransfersService {
   async create(userId: string, sourceId: string, dto: CreateFundTransferDto): Promise<FundTransferResponse> {
     // Set inside the transaction callback (a holder, so the compiler does not narrow it to `null`).
     const opened: { fund: { ticker: string; currency: string } | null } = { fund: null };
-    const transfer = await this.db
-      .transaction(async (tx) => {
+    const transfer = await retryOnDeadlock(() =>
+      this.db.transaction(async (tx) => {
         const source = await findOwnedPosition(tx, userId, sourceId);
         if (source.assetClass !== 'fund') {
           throw new FundTransferError('NOT_A_FUND', 'Solo se puede traspasar entre posiciones de tipo fondo');
@@ -140,14 +140,14 @@ export class FundTransfersService {
           outLeg: toPositionLotResponse(out ?? outLeg, destination.id),
           inLeg: toPositionLotResponse(into ?? inLeg, source.id),
         };
-      })
-      .catch((error: unknown) => {
-        // A concurrent creation of the same fund slipped past the duplicate check.
-        if (isPgError(error, PG_UNIQUE_VIOLATION)) {
-          throw new ConflictException({ code: 'DUPLICATE', message: 'Ya tienes este fondo en este bróker' });
-        }
-        throw error;
-      });
+      }),
+    ).catch((error: unknown) => {
+      // A concurrent creation of the same fund slipped past the duplicate check.
+      if (isPgError(error, PG_UNIQUE_VIOLATION)) {
+        throw new ConflictException({ code: 'DUPLICATE', message: 'Ya tienes este fondo en este bróker' });
+      }
+      throw error;
+    });
 
     if (opened.fund) {
       // As `PositionsService.create`: the price on the fly, outside the transaction, fault-tolerant.
