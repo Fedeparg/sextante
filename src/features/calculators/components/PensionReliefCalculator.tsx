@@ -17,7 +17,8 @@ import { useInputs } from "./use-inputs";
 
 export default function PensionReliefCalculator() {
   const t = useTranslations("calc.desgravacion-plan-pensiones");
-  const { formatEUR, formatPercent } = useFormat();
+  // One money format for the whole result block, as in the other IRPF calculators.
+  const { formatEURColumn, formatPercent } = useFormat();
   const grossAnnual = useBoundNumberField("grossAnnual", 40000);
   const contribution = useBoundNumberField("contribution", 1500);
   const employerContribution = useBoundNumberField("employerContribution", 0);
@@ -42,15 +43,17 @@ export default function PensionReliefCalculator() {
         <>
           <RegionPrompt value={region.value} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Stat label={t("taxSaving")} value={formatEUR(result.taxSaving)} highlight />
-            <Stat label={t("appliedContribution")} value={formatEUR(result.appliedContribution)} />
-            <Stat label={t("netCost")} value={formatEUR(result.netCost)} />
+            <Stat label={t("taxSaving")} value={formatEURColumn(result.taxSaving)} highlight />
+            <Stat label={t("appliedContribution")} value={formatEURColumn(result.appliedContribution)} />
+            <Stat label={t("netCost")} value={formatEURColumn(result.netCost)} />
             <Stat label={t("savingRate")} value={formatPercent(result.savingRate)} />
-            {result.excess > 0 && <Stat label={t("excess")} value={formatEUR(result.excess)} />}
+            {result.excess > 0 && <Stat label={t("excess")} value={formatEURColumn(result.excess)} />}
             {result.employerApplied > 0 && (
-              <Stat label={t("employerApplied")} value={formatEUR(result.employerApplied)} />
+              <Stat label={t("employerApplied")} value={formatEURColumn(result.employerApplied)} />
             )}
-            {result.employerApplied > 0 && <Stat label={t("totalApplied")} value={formatEUR(result.totalApplied)} />}
+            {result.employerApplied > 0 && (
+              <Stat label={t("totalApplied")} value={formatEURColumn(result.totalApplied)} />
+            )}
           </div>
         </>
       }
