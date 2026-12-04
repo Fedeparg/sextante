@@ -7,6 +7,7 @@ import { FISCAL_YEAR_LABEL } from "@sextante/core/fiscal/brackets";
 import { CONTRACT_TYPES, PAYMENT_COUNTS, type ContractType, type PaymentCount } from "@sextante/core/fiscal/irpf";
 import { SELECTABLE_REGIONS, toSupportedRegion, type RegionSelection } from "@sextante/core/fiscal/regions";
 import { useFormat } from "@/shared/format/use-format";
+import RegionPrompt from "./RegionPrompt";
 import RegionSelectField from "./RegionSelectField";
 import SelectField from "@/shared/ui/SelectField";
 import Stat from "@/shared/ui/Stat";
@@ -94,16 +95,19 @@ export default function NetSalaryCalculator() {
         },
       ]}
       results={
-        <StatGrid>
-          <Stat label={t("netPerPayment")} value={formatEURColumn(result.netPerPayment)} highlight />
-          <Stat label={t("netAnnual")} value={formatEURColumn(result.netAnnual)} />
-          <Stat label={t("socialSecurity")} value={formatEURColumn(result.socialSecurity)} />
-          <Stat label={t("incomeTax")} value={formatEURColumn(result.incomeTax)} />
-          <Stat label={t("withholdingRate")} value={formatPercent(result.withholdingRate)} />
-          <Stat label={t("totalDeductionRate")} value={formatPercent(result.totalDeductionRate)} />
-          <Stat label={t("personalMinimum")} value={formatEURColumn(result.personalMinimum)} />
-          <Stat label={t("taxableBase")} value={formatEURColumn(result.taxableBase)} />
-        </StatGrid>
+        <>
+          <RegionPrompt value={region.value} />
+          <StatGrid>
+            <Stat label={t("netPerPayment")} value={formatEURColumn(result.netPerPayment)} highlight />
+            <Stat label={t("netAnnual")} value={formatEURColumn(result.netAnnual)} />
+            <Stat label={t("socialSecurity")} value={formatEURColumn(result.socialSecurity)} />
+            <Stat label={t("incomeTax")} value={formatEURColumn(result.incomeTax)} />
+            <Stat label={t("withholdingRate")} value={formatPercent(result.withholdingRate)} />
+            <Stat label={t("totalDeductionRate")} value={formatPercent(result.totalDeductionRate)} />
+            <Stat label={t("personalMinimum")} value={formatEURColumn(result.personalMinimum)} />
+            <Stat label={t("taxableBase")} value={formatEURColumn(result.taxableBase)} />
+          </StatGrid>
+        </>
       }
     />
   );

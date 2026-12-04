@@ -7,6 +7,7 @@ import { FISCAL_YEAR_LABEL } from "@sextante/core/fiscal/brackets";
 import { CONTRACT_TYPES, PAYMENT_COUNTS, type ContractType, type PaymentCount } from "@sextante/core/fiscal/irpf";
 import { SELECTABLE_REGIONS, toSupportedRegion, type RegionSelection } from "@sextante/core/fiscal/regions";
 import { useFormat } from "@/shared/format/use-format";
+import RegionPrompt from "./RegionPrompt";
 import RegionSelectField from "./RegionSelectField";
 import SelectField from "@/shared/ui/SelectField";
 import Stat from "@/shared/ui/Stat";
@@ -83,14 +84,17 @@ export default function PayrollWithholdingCalculator() {
         </>
       }
       results={
-        <StatGrid columns={3}>
-          <Stat label={t("withholdingRate")} value={formatPercent(result.withholdingRate)} highlight />
-          <Stat label={t("withholdingPerPayment")} value={formatEURColumn(result.withholdingPerPayment)} />
-          <Stat label={t("netPerPayment")} value={formatEURColumn(result.netPerPayment)} />
-          <Stat label={t("annualWithholding")} value={formatEURColumn(result.annualWithholding)} />
-          <Stat label={t("socialSecurityPerPayment")} value={formatEURColumn(result.socialSecurityPerPayment)} />
-          <Stat label={t("grossPerPayment")} value={formatEURColumn(result.grossPerPayment)} />
-        </StatGrid>
+        <>
+          <RegionPrompt value={region.value} />
+          <StatGrid columns={3}>
+            <Stat label={t("withholdingRate")} value={formatPercent(result.withholdingRate)} highlight />
+            <Stat label={t("withholdingPerPayment")} value={formatEURColumn(result.withholdingPerPayment)} />
+            <Stat label={t("netPerPayment")} value={formatEURColumn(result.netPerPayment)} />
+            <Stat label={t("annualWithholding")} value={formatEURColumn(result.annualWithholding)} />
+            <Stat label={t("socialSecurityPerPayment")} value={formatEURColumn(result.socialSecurityPerPayment)} />
+            <Stat label={t("grossPerPayment")} value={formatEURColumn(result.grossPerPayment)} />
+          </StatGrid>
+        </>
       }
     />
   );

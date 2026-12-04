@@ -6,6 +6,7 @@ import { computeSelfEmployedTax } from "@sextante/core/calculators/irpf-autonomo
 import { FISCAL_YEAR_LABEL } from "@sextante/core/fiscal/brackets";
 import { SELECTABLE_REGIONS, toSupportedRegion, type RegionSelection } from "@sextante/core/fiscal/regions";
 import { useFormat } from "@/shared/format/use-format";
+import RegionPrompt from "./RegionPrompt";
 import RegionSelectField from "./RegionSelectField";
 import SelectField from "@/shared/ui/SelectField";
 import Stat from "@/shared/ui/Stat";
@@ -80,19 +81,22 @@ export default function SelfEmployedTaxCalculator() {
         </>
       }
       results={
-        <StatGrid columns={3}>
-          <Stat label={t("incomeTax")} value={formatEURColumn(result.incomeTax)} highlight />
-          <Stat label={t("grossNetIncome")} value={formatEURColumn(result.grossNetIncome)} />
-          {result.difficultExpenses > 0 && (
-            <Stat label={t("difficultExpenses")} value={formatEURColumn(result.difficultExpenses)} />
-          )}
-          <Stat label={t("netIncome")} value={formatEURColumn(result.netIncome)} />
-          <Stat label={t("netAfterTax")} value={formatEURColumn(result.netAfterTax)} />
-          <Stat label={t("effectiveRate")} value={formatPercent(result.effectiveRate)} />
-          <Stat label={t("marginalRate")} value={formatPercent(result.marginalRate)} />
-          <Stat label={t("personalMinimum")} value={formatEURColumn(result.personalMinimum)} />
-          <Stat label={t("taxableBase")} value={formatEURColumn(result.taxableBase)} />
-        </StatGrid>
+        <>
+          <RegionPrompt value={region.value} />
+          <StatGrid columns={3}>
+            <Stat label={t("incomeTax")} value={formatEURColumn(result.incomeTax)} highlight />
+            <Stat label={t("grossNetIncome")} value={formatEURColumn(result.grossNetIncome)} />
+            {result.difficultExpenses > 0 && (
+              <Stat label={t("difficultExpenses")} value={formatEURColumn(result.difficultExpenses)} />
+            )}
+            <Stat label={t("netIncome")} value={formatEURColumn(result.netIncome)} />
+            <Stat label={t("netAfterTax")} value={formatEURColumn(result.netAfterTax)} />
+            <Stat label={t("effectiveRate")} value={formatPercent(result.effectiveRate)} />
+            <Stat label={t("marginalRate")} value={formatPercent(result.marginalRate)} />
+            <Stat label={t("personalMinimum")} value={formatEURColumn(result.personalMinimum)} />
+            <Stat label={t("taxableBase")} value={formatEURColumn(result.taxableBase)} />
+          </StatGrid>
+        </>
       }
     />
   );
