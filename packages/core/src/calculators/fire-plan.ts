@@ -47,8 +47,8 @@ export const DEFAULT_CURRENT_AGE = 35;
  * that), art. 205.1.a LGSS. Source: Seguridad Social, "Jubilación ordinaria" (seg-social.es).
  */
 export const DEFAULT_STATE_PENSION_AGE = 67;
-/** Part-time work bridges to the pension by default (Barista FIRE). */
-export const DEFAULT_PART_TIME_UNTIL_AGE = DEFAULT_STATE_PENSION_AGE;
+/** Part-time work bridges to the pension by default (Barista FIRE): the same age as `DEFAULT_STATE_PENSION_AGE`. */
+export const DEFAULT_PART_TIME_UNTIL_AGE = 67;
 /**
  * Contributory retirement pensions are paid in 14 instalments: 12 monthly plus the June and November
  * extras (RD 1647/1997; Revista de la Seguridad Social, 10/06/2022). Occupational-accident pensions,

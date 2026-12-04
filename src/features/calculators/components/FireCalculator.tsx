@@ -79,7 +79,7 @@ export default function FireCalculator() {
             <Stat label={t("fireNumber")} value={formatEUR(result.fireNumber)} highlight />
             <Stat label={t("yearsToFire")} value={yearsLabel} />
           </div>
-          {retirement.active && <p className="text-sm text-muted">{t("planTargetNote")}</p>}
+          {retirement.hasIncome && <p className="text-sm text-muted">{t("planTargetNote")}</p>}
 
           <GrowthCharts
             series={result.series}

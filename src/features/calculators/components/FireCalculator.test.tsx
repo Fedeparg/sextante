@@ -5,6 +5,7 @@ import { computeFire, type FireInput } from "@sextante/core/calculators/fire";
 // A test is never bundled: importing the server-only zod schema here keeps zod out of the client.
 // eslint-disable-next-line no-restricted-imports -- checks saved scenarios against the MCP input schema
 import { fireSchema } from "@sextante/core/calculators/fire.schema";
+import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getFormatters } from "@/shared/format/format";
@@ -50,8 +51,12 @@ const texts = es.calc["independencia-financiera"];
 
 /** Exposes the calculator state that the scenario panel saves and applies. */
 let state: ReturnType<typeof useCalculatorState> | null = null;
+const captureState = (current: ReturnType<typeof useCalculatorState>) => {
+  state = current;
+};
 function StateProbe() {
-  state = useCalculatorState();
+  const current = useCalculatorState();
+  useEffect(() => captureState(current));
   return null;
 }
 

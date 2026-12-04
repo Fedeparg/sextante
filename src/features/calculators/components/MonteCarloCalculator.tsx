@@ -4,6 +4,7 @@ import { useDeferredValue, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { firstItem, lastItem } from "@sextante/core/arrays";
 import {
+  classicTargetSuccessRate,
   MAX_RETIREMENT_YEARS,
   MAX_VOLATILITY,
   SENSITIVITY_RATES,
@@ -114,6 +115,9 @@ export default function MonteCarloCalculator() {
     const chosen = { rate: inputs.withdrawalRate, fireNumber: result.fireNumber, successRate: result.successRate };
     return [...presets, chosen].sort((a, b) => a.rate - b.rate);
   }, [inputs, result]);
+  // Only with a plan: the success of waiting for the classic target, on the headline's lives.
+  const planActive = retirement.active;
+  const classicSuccess = useMemo(() => (planActive ? classicTargetSuccessRate(inputs) : null), [inputs, planActive]);
 
   const { p10, p50, p90 } = result.yearsToFire;
   const medianLabel = p50 === null ? t("notReached") : p50 === 0 ? t("alreadyFree") : t("years", { years: p50 });
@@ -171,7 +175,11 @@ export default function MonteCarloCalculator() {
             <Stat label={t("medianYears")} value={medianLabel} />
             <Stat label={t("reachRate")} value={formatPercent(result.reachRate * 100)} />
             <Stat label={t("survivalRate")} value={formatPercent(result.survivalRate * 100)} />
+            {classicSuccess !== null && (
+              <Stat label={t("classicSuccess")} value={formatPercent(classicSuccess * 100)} />
+            )}
           </div>
+          {classicSuccess !== null && <p className="text-sm text-muted">{t("planNote")}</p>}
 
           <p className="text-sm text-muted">
             {rangeLabel && <>{rangeLabel} </>}

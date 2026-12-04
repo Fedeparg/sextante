@@ -27,10 +27,6 @@ const DYNAMIC_PREFIXES: readonly string[] = [
   "region.name.",
   "region.reason.",
   "calc.simulador-montecarlo.models.",
-  // Retirement-plan selects (`RetirementPlanFields`): t(`withdrawalTaxModes.${mode}`), t(`spendingRules.${rule}`).
-  "calc.independencia-financiera.withdrawalTaxModes.",
-  "calc.simulador-montecarlo.withdrawalTaxModes.",
-  "calc.simulador-montecarlo.spendingRules.",
   "calc.salud-financiera.questions.",
   "calc.salud-financiera.category.",
   "calc.salud-financiera.advice.",
