@@ -98,6 +98,7 @@ export class PositionLotsService {
     const affected = new Set<string>();
     const created = await retryOnDeadlock(() =>
       this.db.transaction(async (tx) => {
+        affected.clear(); // a retried attempt starts from scratch
         await findOwnedPosition(tx, userId, positionId);
 
         const row = firstItem(
@@ -137,6 +138,10 @@ export class PositionLotsService {
     const affected = new Set<string>();
     const updated = await retryOnDeadlock(() =>
       this.db.transaction(async (tx) => {
+        // A retried attempt starts from scratch (see `retryOnDeadlock`).
+        affected.clear();
+        previousDate = undefined;
+        changed = true;
         await findOwnedPosition(tx, userId, positionId);
         const current = await this.findLot(tx, positionId, lotId);
         if (isTransferLeg(current)) {
@@ -204,6 +209,7 @@ export class PositionLotsService {
     // A deleted lot leaves no timestamp behind: its trade date is reported instead.
     const removedDate = await retryOnDeadlock(() =>
       this.db.transaction(async (tx) => {
+        affected.clear(); // a retried attempt starts from scratch
         await findOwnedPosition(tx, userId, positionId);
         const lot = await this.findLot(tx, positionId, lotId);
         if (isTransferLeg(lot)) {

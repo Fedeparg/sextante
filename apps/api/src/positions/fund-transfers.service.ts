@@ -66,6 +66,7 @@ export class FundTransfersService {
     const opened: { fund: { ticker: string; currency: string } | null } = { fund: null };
     const transfer = await retryOnDeadlock(() =>
       this.db.transaction(async (tx) => {
+        opened.fund = null; // a retried attempt starts from scratch
         // Ownership first (404), then the row locks in id order, then the checks on the locked rows:
         // a concurrent currency or class change commits before them or waits for this transfer.
         await findOwnedPosition(tx, userId, sourceId);
