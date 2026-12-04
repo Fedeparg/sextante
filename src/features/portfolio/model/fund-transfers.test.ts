@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Position, PositionLot } from "@sextante/core/portfolio/types";
-import { inheritedForSimulation, transferDestinations } from "./fund-transfers";
+import { hasFundTransfers, inheritedForSimulation, transferDestinations } from "./fund-transfers";
 
 const position = (overrides: Partial<Position> & Pick<Position, "id">): Position => ({
   ticker: overrides.id.toUpperCase(),
@@ -63,5 +63,15 @@ describe("inheritedForSimulation", () => {
     expect(inherited.get("o")).toEqual([
       { lotId: "i:b", tradedAt: "2020-01-01", quantity: 20, price: 25, feesPerUnit: 0 },
     ]);
+  });
+});
+
+describe("hasFundTransfers", () => {
+  it("tells whether any position of the report has a transfer leg", () => {
+    const withLots = (kinds: PositionLot["kind"][]) => ({
+      lots: kinds.map((kind, i) => lot({ id: `l${i}`, positionId: "p", kind })),
+    });
+    expect(hasFundTransfers([withLots(["buy"]), withLots(["transfer_in"])])).toBe(true);
+    expect(hasFundTransfers([withLots(["buy", "sell"])])).toBe(false);
   });
 });
