@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { Position, PositionLot } from "@sextante/core/portfolio/types";
-import { hasFundTransfers, inheritedForSimulation, transferDestinations } from "./fund-transfers";
+import {
+  hasFundTransfers,
+  inheritedForSimulation,
+  inheritedUnavailable,
+  transferDestinations,
+} from "./fund-transfers";
 
 const position = (overrides: Partial<Position> & Pick<Position, "id">): Position => ({
   ticker: overrides.id.toUpperCase(),
@@ -73,5 +78,14 @@ describe("hasFundTransfers", () => {
     });
     expect(hasFundTransfers([withLots(["buy"]), withLots(["transfer_in"])])).toBe(true);
     expect(hasFundTransfers([withLots(["buy", "sell"])])).toBe(false);
+  });
+});
+
+describe("inheritedUnavailable", () => {
+  it("is true only when a position received a transfer and the whole history failed to load", () => {
+    expect(inheritedUnavailable(true, "error")).toBe(true);
+    expect(inheritedUnavailable(true, "loading")).toBe(false);
+    expect(inheritedUnavailable(true, "ready")).toBe(false);
+    expect(inheritedUnavailable(false, "error")).toBe(false);
   });
 });
