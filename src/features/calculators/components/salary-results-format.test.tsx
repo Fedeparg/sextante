@@ -9,6 +9,7 @@ import es from "../../../../messages/es.json";
 
 import CalculatorStateProvider from "./CalculatorState";
 import NetSalaryCalculator from "./NetSalaryCalculator";
+import PensionReliefCalculator from "./PensionReliefCalculator";
 import PayrollWithholdingCalculator from "./PayrollWithholdingCalculator";
 import SelfEmployedTaxCalculator from "./SelfEmployedTaxCalculator";
 
@@ -27,7 +28,7 @@ const MONEY: Record<Locale, RegExp> = {
 };
 
 type Case = {
-  slug: "salario-bruto-neto" | "irpf-nomina" | "irpf-autonomos";
+  slug: "salario-bruto-neto" | "irpf-nomina" | "irpf-autonomos" | "desgravacion-plan-pensiones";
   Component: ComponentType;
   /** Message keys of the money stats (percentages are left out). */
   moneyKeys: (texts: Record<string, unknown>) => string[];
@@ -71,6 +72,12 @@ const CASES: readonly Case[] = [
       "personalMinimum",
       "taxableBase",
     ),
+  },
+  {
+    // The fourth IRPF calculator: same region prompt, same money format.
+    slug: "desgravacion-plan-pensiones",
+    Component: PensionReliefCalculator,
+    moneyKeys: pick("taxSaving", "appliedContribution", "netCost"),
   },
 ];
 
