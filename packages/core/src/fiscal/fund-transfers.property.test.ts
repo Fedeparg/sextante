@@ -105,3 +105,101 @@ describe("fund transfers — properties", () => {
     );
   });
 });
+
+/** A destination fund with its own buys (2020-2026) around the scenario's transfer, then a sale of everything in 2027. */
+const withDestinationBuys = scenario.chain((s) =>
+  fc
+    .array(
+      fc.record({
+        quantity: fc.double({ min: 0.001, max: 1000, noNaN: true }),
+        price: fc.double({ min: 1, max: 1000, noNaN: true }),
+        day: fc.integer({ min: 0, max: 7 * 365 - 1 }),
+      }),
+      { maxLength: 6 },
+    )
+    .map((buys) => {
+      const own: TradeLot[] = buys.map((b, i) => ({
+        id: `d${i}`,
+        kind: "buy",
+        quantity: b.quantity,
+        price: b.price,
+        fees: 0,
+        tradedAt: dateOf(b.day),
+      }));
+      const held = own.reduce((sum, l) => sum + l.quantity, 0) + s.unitsIn;
+      const sale: TradeLot = { id: "sell", kind: "sell", quantity: held, price: 1, fees: 0, tradedAt: "2027-06-01" };
+      return { ...s, destination: [...s.destination, ...own, sale] };
+    }),
+);
+
+describe("fund transfers — date and order properties", () => {
+  it("every inherited piece carries the date of a source purchase, never the transfer date", () => {
+    fc.assert(
+      fc.property(scenario, ({ source, destination }) => {
+        const dates = new Set(source.filter((l) => l.kind === "buy").map((l) => l.tradedAt));
+        const pieces = resolveFundTransfers([source, destination]).get("t") ?? [];
+        return pieces.length > 0 && pieces.every((p) => dates.has(p.tradedAt));
+      }),
+      PROPERTY_PARAMS,
+    );
+  });
+
+  it("a later sale of the destination consumes its lots in acquisition-date order", () => {
+    fc.assert(
+      fc.property(withDestinationBuys, ({ source, destination }) => {
+        const inherited = resolveFundTransfers([source, destination]);
+        const sale = walkLots(destination, { inherited }).sales.at(-1);
+        const dates = (sale?.matched ?? []).map((m) => m.tradedAt);
+        return dates.every((date, i) => i === 0 || (dates[i - 1] ?? "") <= date);
+      }),
+      PROPERTY_PARAMS,
+    );
+  });
+
+  it("a chain A → B → C keeps the total cost", () => {
+    fc.assert(
+      fc.property(scenario, fc.double({ min: 0.001, max: 5000, noNaN: true }), ({ source, destination }, unitsC) => {
+        const received = destination.reduce((sum, l) => sum + l.quantity, 0);
+        const b = [
+          ...destination,
+          {
+            id: "outB",
+            kind: "transfer_out" as const,
+            transferId: "t2",
+            quantity: received,
+            price: 0,
+            fees: 0,
+            tradedAt: "2026-01-01",
+          },
+        ];
+        const c: TradeLot[] = [
+          {
+            id: "inC",
+            kind: "transfer_in",
+            transferId: "t2",
+            quantity: unitsC,
+            price: 0,
+            fees: 0,
+            tradedAt: "2026-01-01",
+          },
+        ];
+        const inherited = resolveFundTransfers([source, b, c]);
+        const inA = cost(walkLots(source).transfers.flatMap((t) => t.matched));
+        const feesIn = destination.reduce((sum, l) => sum + l.fees, 0);
+        return close(cost(walkLots(c, { inherited }).open), inA + feesIn);
+      }),
+      PROPERTY_PARAMS,
+    );
+  });
+
+  it("a history without transfers walks exactly as without the option", () => {
+    fc.assert(
+      fc.property(scenario, ({ source }) => {
+        const plain = source.filter((l) => l.kind === "buy");
+        const inherited = resolveFundTransfers([plain]);
+        return JSON.stringify(walkLots(plain, { inherited })) === JSON.stringify(walkLots(plain));
+      }),
+      PROPERTY_PARAMS,
+    );
+  });
+});
