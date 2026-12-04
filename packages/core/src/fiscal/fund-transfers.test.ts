@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveFundTransfers } from "./fund-transfers.js";
 import { walkLots, type TradeLot } from "./plusvalias.js";
+import { computeWashSales } from "./wash-sale.js";
 
 /** Short lot builder: tests only set what they care about. */
 function lot(overrides: Partial<TradeLot> & Pick<TradeLot, "id">): TradeLot {
@@ -283,5 +284,26 @@ describe("fund transfers — edge cases", () => {
     // 100 / 3 = 33.333… each; the last piece takes the remainder.
     const units = destination?.open.reduce((sum, o) => sum + o.quantity, 0);
     expect(units).toBeCloseTo(100, 12);
+  });
+});
+
+describe("fund transfers and the two-month rule", () => {
+  it("units received in a transfer are not a repurchase that defers an earlier loss", () => {
+    // Art. 33.5.f LIRPF looks at acquisitions in the two months around a loss. The units received
+    // keep the acquisition date of the source units (art. 94.1.a), so they are not acquired then.
+    const fundX = [
+      lot({ id: "b", quantity: 10, price: 100, tradedAt: "2024-01-01" }),
+      lot({ id: "s", kind: "sell", quantity: 10, price: 80, tradedAt: "2025-07-01" }),
+      into("i", "t", 10, "2025-07-10"),
+    ];
+    const securities = [
+      [lot({ id: "a", quantity: 10, price: 50, tradedAt: "2020-01-01" }), out("o", "t", 10, "2025-07-10")],
+      fundX,
+    ];
+    const inherited = resolveFundTransfers(securities);
+    const walk = walkLots(fundX, { trackOpenLots: true, inherited });
+
+    // Loss 10 × 80 − 10 × 100 = −200, fully computable.
+    expect(computeWashSales(fundX, walk).get("s")?.deferredLoss).toBe(0);
   });
 });
