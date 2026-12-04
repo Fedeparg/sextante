@@ -380,3 +380,59 @@ describe("simulateFire — retirement plan (other income and tax)", () => {
     expect(row.successRate).toBe(alone.successRate);
   });
 });
+
+describe("simulateFire — flexible spending (guardrail)", () => {
+  // 0% return and no volatility: the portfolio only falls by what is withdrawn.
+  // Spending 10,000 at a 10% rate → target 100,000 = wealth → retired in year 0, peak 100,000.
+  const draining: MonteCarloInput = {
+    ...base,
+    annualExpenses: 10000,
+    currentSavings: 100000,
+    monthlySavings: 0,
+    annualReturn: 0,
+    volatility: 0,
+    withdrawalRate: 10,
+    retirementYears: 15,
+  };
+
+  it("cuts the spending in the years that start more than the trigger below the peak", () => {
+    // Year 1 starts at 100,000 and year 2 at 90,000: within 15% of the peak, full 10,000.
+    // Year 3 starts at 80,000 < 85,000: spend 50% less (5,000) → 75,000; and so on, 5,000 a year.
+    const result = simulateFire({ ...draining, guardrailCut: 50, guardrailDrawdown: 15 }, fast);
+    expect(itemAt(result.series, 1).deterministic).toBe(90000);
+    expect(itemAt(result.series, 2).deterministic).toBe(80000);
+    expect(itemAt(result.series, 3).deterministic).toBe(75000);
+    expect(itemAt(result.series, 4).deterministic).toBe(70000);
+    // 80,000 / 5,000 = 16 more years: it lasts the 15 years of retirement. Without the cut, 10.
+    expect(result.successRate).toBe(1);
+    expect(simulateFire(draining, fast).successRate).toBe(0);
+  });
+
+  it("a 0% cut is fixed spending, the default", () => {
+    expect(simulateFire({ ...base, guardrailCut: 0, guardrailDrawdown: 10 }, fast)).toEqual(simulateFire(base, fast));
+  });
+
+  it("measures the drawdown from the highest wealth since retiring, not from the start", () => {
+    // Growing at 5% while withdrawing 1%: the peak keeps rising and the portfolio never falls below it.
+    const growing = { ...draining, annualExpenses: 1000, annualReturn: 5, withdrawalRate: 1 };
+    const result = simulateFire({ ...growing, guardrailCut: 50, guardrailDrawdown: 1 }, fast);
+    expect(result.series).toEqual(simulateFire(growing, fast).series);
+  });
+
+  it("cuts the spending, not the other income: part-time work then covers all of it", () => {
+    // Spending 24,000, part-time 12,000 until 60; halved spending 12,000 − 12,000 = 0 withdrawn.
+    // Start with exactly the target for retiring today, so the life is retired in year 0.
+    const plan = { ...draining, annualExpenses: 24000, withdrawalRate: 4, currentAge: 40, partTimeMonthly: 1000 };
+    const start = simulateFire(plan, fast).fireNumber;
+    const result = simulateFire({ ...plan, currentSavings: start, guardrailCut: 50, guardrailDrawdown: 0 }, fast);
+    // Year 1 at the peak: full 12,000. Year 2 below the peak: 0 withdrawn.
+    expect(itemAt(result.series, 1).deterministic).toBeCloseTo(start - 12000, 6);
+    expect(itemAt(result.series, 2).deterministic).toBeCloseTo(start - 12000, 6);
+  });
+
+  it("the sensitivity table replays the same guardrail", () => {
+    const flexible = { ...base, guardrailCut: 20, guardrailDrawdown: 25 };
+    const row = firstItem(withdrawalSensitivity(flexible, [3.5], fast));
+    expect(row.successRate).toBe(simulateFire({ ...flexible, withdrawalRate: 3.5 }, fast).successRate);
+  });
+});

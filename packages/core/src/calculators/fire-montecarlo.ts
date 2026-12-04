@@ -38,6 +38,8 @@ export interface MonteCarloInput extends RetirementPlanInput {
   withdrawalRate: number;
   retirementYears: number;
   returnModel?: ReturnModel;
+  guardrailCut?: number;
+  guardrailDrawdown?: number;
 }
 
 export interface MonteCarloOptions {
