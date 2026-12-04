@@ -29,9 +29,7 @@ export function registerCalculatorTools(server: McpServer, runner: ToolRunner): 
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ category, slug }) =>
-      runner.run('list_calculators', () =>
-        Promise.resolve(jsonResult(listCalculators({ category, slug }), { compact: true })),
-      ),
+      runner.run('list_calculators', () => Promise.resolve(jsonResult(listCalculators({ category, slug })))),
   );
 
   server.registerTool(

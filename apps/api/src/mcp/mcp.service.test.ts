@@ -489,7 +489,7 @@ describe('McpService', () => {
 
     // The "at least one field" rule of PATCH /api/income/:id: REST rejects it and so does MCP.
     expect(updateIncomeSchema.safeParse({}).success).toBe(false);
-    const empty = await call('update_income', { id: 'i1' });
+    const empty = await call('update_income', { id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f' });
     expect(empty.isError).toBe(true);
     expect(JSON.stringify(empty.content)).toContain('no hay ningún campo que actualizar');
 
@@ -506,8 +506,10 @@ describe('McpService', () => {
     expect(income.create).not.toHaveBeenCalled();
 
     // Valid input does reach the service, already normalised by the schema.
-    expect((await call('update_income', { id: 'i1', gross: 10 })).isError).toBeFalsy();
-    expect(income.update).toHaveBeenCalledWith(USER, 'i1', { gross: 10 });
+    expect(
+      (await call('update_income', { id: '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f', gross: 10 })).isError,
+    ).toBeFalsy();
+    expect(income.update).toHaveBeenCalledWith(USER, '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f', { gross: 10 });
   });
 
   it('forwards domain errors with their code, just like REST', async () => {

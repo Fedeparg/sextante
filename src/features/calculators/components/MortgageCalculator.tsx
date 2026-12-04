@@ -1,33 +1,34 @@
 "use client";
 
 import { useMemo } from "react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { computeMortgage, type MortgageYearPoint } from "@sextante/core/calculators/hipoteca";
 import { useFormat } from "@/shared/format/use-format";
-import NumberField from "@/shared/ui/NumberField";
 import Stat from "@/shared/ui/Stat";
 import ChartDataTable, { type ChartTableColumn } from "@/shared/charts/ChartDataTable";
-import ChartTooltip from "@/shared/charts/ChartTooltip";
 import BreakdownDonut from "@/shared/charts/BreakdownDonut";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField } from "./CalculatorState";
+import { useBoundNumberField } from "./CalculatorState";
+import NumField from "./NumField";
+import { useInputs } from "./use-inputs";
+
+// Recharts loads after hydration; the fixed-height box holds the space meanwhile (see `TimeSeriesPlot`).
+const MortgageSchedulePlot = dynamic(() => import("./MortgageSchedulePlot"), { ssr: false });
 
 export default function MortgageCalculator() {
   const t = useTranslations("calc.hipoteca-fija");
-  const { formatCompactEUR, formatEUR, formatEURCents, formatNumber, formatPercent } = useFormat();
+  const { formatEUR, formatEURCents, formatNumber, formatPercent } = useFormat();
   const tc = useTranslations("chart");
 
-  const [principal, setPrincipal] = useNumberField("principal", 180000);
-  const [annualRate, setAnnualRate] = useNumberField("annualRate", 3);
-  const [years, setYears] = useNumberField("years", 30);
-  const [openingFeeRate, setOpeningFeeRate] = useNumberField("openingFeeRate", 0.5);
-  const [annualInsurance, setAnnualInsurance] = useNumberField("annualInsurance", 300);
+  const principal = useBoundNumberField("principal", 180000);
+  const annualRate = useBoundNumberField("annualRate", 3);
+  const years = useBoundNumberField("years", 30);
+  const openingFeeRate = useBoundNumberField("openingFeeRate", 0.5);
+  const annualInsurance = useBoundNumberField("annualInsurance", 300);
 
-  const result = useMemo(
-    () => computeMortgage({ principal, annualRate, years, openingFeeRate, annualInsurance }),
-    [principal, annualRate, years, openingFeeRate, annualInsurance],
-  );
+  const inputs = useInputs({ principal, annualRate, years, openingFeeRate, annualInsurance });
+  const result = useMemo(() => computeMortgage(inputs), [inputs]);
 
   // Text alternative for the amortisation schedule (see `ChartDataTable`).
   const scheduleColumns: ChartTableColumn<MortgageYearPoint>[] = [
@@ -42,45 +43,11 @@ export default function MortgageCalculator() {
       layout="sidebar"
       inputs={
         <>
-          <NumberField
-            label={t("principal")}
-            value={principal}
-            onChange={setPrincipal}
-            step={5000}
-            help={t("help.principal")}
-          />
-          <NumberField
-            label={t("annualRate")}
-            value={annualRate}
-            onChange={setAnnualRate}
-            step={0.1}
-            max={100}
-            help={t("help.annualRate")}
-          />
-          <NumberField
-            label={t("years")}
-            value={years}
-            onChange={setYears}
-            step={1}
-            min={1}
-            max={40}
-            help={t("help.years")}
-          />
-          <NumberField
-            label={t("openingFeeRate")}
-            value={openingFeeRate}
-            onChange={setOpeningFeeRate}
-            step={0.1}
-            max={100}
-            help={t("help.openingFeeRate")}
-          />
-          <NumberField
-            label={t("annualInsurance")}
-            value={annualInsurance}
-            onChange={setAnnualInsurance}
-            step={50}
-            help={t("help.annualInsurance")}
-          />
+          <NumField field={principal} step={5000} />
+          <NumField field={annualRate} step={0.1} max={100} />
+          <NumField field={years} step={1} min={1} max={40} />
+          <NumField field={openingFeeRate} step={0.1} max={100} />
+          <NumField field={annualInsurance} step={50} />
         </>
       }
       results={
@@ -102,25 +69,7 @@ export default function MortgageCalculator() {
               role="img"
               aria-label={tc("imageLabel", { title: t("chartTitle") })}
             >
-              <ResponsiveContainer>
-                <ComposedChart data={result.schedule} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="year" tick={{ fontSize: 12, fill: "var(--muted)" }} />
-                  <YAxis tick={{ fontSize: 12, fill: "var(--muted)" }} tickFormatter={formatCompactEUR} width={70} />
-                  <Tooltip content={<ChartTooltip labelPrefix={tc("axisYear")} />} />
-                  <Legend />
-                  <Bar dataKey="principalPaid" name={t("seriesPrincipal")} stackId="cuota" fill="var(--brand)" />
-                  <Bar dataKey="interestPaid" name={t("seriesInterest")} stackId="cuota" fill="var(--accent)" />
-                  <Line
-                    type="monotone"
-                    dataKey="balance"
-                    name={t("seriesBalance")}
-                    stroke="var(--muted)"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
+              <MortgageSchedulePlot schedule={result.schedule} />
             </div>
 
             <ChartDataTable title={t("chartTitle")} columns={scheduleColumns} rows={result.schedule} />
@@ -130,7 +79,7 @@ export default function MortgageCalculator() {
             title={t("donutTitle")}
             centerLabel={t("donutCenter")}
             data={[
-              { name: t("seriesPrincipal"), value: principal, color: "var(--brand)" },
+              { name: t("seriesPrincipal"), value: inputs.principal, color: "var(--brand)" },
               { name: t("seriesInterest"), value: result.totalInterest, color: "var(--accent)" },
             ]}
           />

@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SchedulerRegistry } from '@nestjs/schedule';
-import { and, eq, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, notExists, or, sql, type SQL } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 
 import type { Env } from '../config/env.js';
 import { DRIZZLE, type Database } from '../db/database.module.js';
@@ -114,35 +115,11 @@ export class DataRetentionJob implements OnModuleInit {
   }
 
   private reapExpiredAuthCodes(now: Date): Promise<number> {
-    const where = lt(oauthAuthCodes.expiresAt, now);
-    return this.deleteInBatches(() =>
-      this.db
-        .delete(oauthAuthCodes)
-        .where(
-          inArray(
-            oauthAuthCodes.codeHash,
-            this.db
-              .select({ key: oauthAuthCodes.codeHash })
-              .from(oauthAuthCodes)
-              .where(where)
-              .limit(RETENTION_BATCH_SIZE),
-          ),
-        ),
-    );
+    return this.reapInBatches(oauthAuthCodes, oauthAuthCodes.codeHash, lt(oauthAuthCodes.expiresAt, now));
   }
 
   private reapExpiredTokens(now: Date): Promise<number> {
-    const where = lt(oauthTokens.expiresAt, now);
-    return this.deleteInBatches(() =>
-      this.db
-        .delete(oauthTokens)
-        .where(
-          inArray(
-            oauthTokens.tokenHash,
-            this.db.select({ key: oauthTokens.tokenHash }).from(oauthTokens).where(where).limit(RETENTION_BATCH_SIZE),
-          ),
-        ),
-    );
+    return this.reapInBatches(oauthTokens, oauthTokens.tokenHash, lt(oauthTokens.expiresAt, now));
   }
 
   /**
@@ -156,30 +133,12 @@ export class DataRetentionJob implements OnModuleInit {
       lt(loginTokens.createdAt, cutoff),
       or(lt(loginTokens.expiresAt, now), sql`${loginTokens.consumedAt} is not null`),
     );
-    return this.deleteInBatches(() =>
-      this.db
-        .delete(loginTokens)
-        .where(
-          inArray(
-            loginTokens.id,
-            this.db.select({ key: loginTokens.id }).from(loginTokens).where(where).limit(RETENTION_BATCH_SIZE),
-          ),
-        ),
-    );
+    return this.reapInBatches(loginTokens, loginTokens.id, where);
   }
 
   private reapAuditLog(now: Date): Promise<number> {
     const where = lt(mcpAuditLog.createdAt, this.cutoff(now, 'MCP_AUDIT_RETENTION_DAYS'));
-    return this.deleteInBatches(() =>
-      this.db
-        .delete(mcpAuditLog)
-        .where(
-          inArray(
-            mcpAuditLog.id,
-            this.db.select({ key: mcpAuditLog.id }).from(mcpAuditLog).where(where).limit(RETENTION_BATCH_SIZE),
-          ),
-        ),
-    );
+    return this.reapInBatches(mcpAuditLog, mcpAuditLog.id, where);
   }
 
   /**
@@ -210,27 +169,20 @@ export class DataRetentionJob implements OnModuleInit {
           .where(eq(oauthTokens.clientId, oauthClients.clientId)),
       ),
     );
-    return this.deleteInBatches(() =>
-      this.db
-        .delete(oauthClients)
-        .where(
-          inArray(
-            oauthClients.clientId,
-            this.db.select({ key: oauthClients.clientId }).from(oauthClients).where(where).limit(RETENTION_BATCH_SIZE),
-          ),
-        ),
-    );
+    return this.reapInBatches(oauthClients, oauthClients.clientId, where);
   }
 
   /**
-   * Repeats a batch `DELETE` until it deletes fewer than `RETENTION_BATCH_SIZE` rows. It counts
-   * with the `count` that postgres-js returns, without `RETURNING` (which would fetch the keys only
-   * to count them).
+   * Deletes the rows of `table` that match `where`, `RETENTION_BATCH_SIZE` keys (`key`) per
+   * `DELETE`, until a batch deletes fewer. It counts with the `count` that postgres-js returns,
+   * without `RETURNING` (which would fetch the keys only to count them).
    */
-  private async deleteInBatches(deleteBatch: () => PromiseLike<{ count: number }>): Promise<number> {
+  private async reapInBatches(table: PgTable, key: PgColumn, where: SQL | undefined): Promise<number> {
     let total = 0;
     for (;;) {
-      const { count } = await deleteBatch();
+      const { count } = await this.db
+        .delete(table)
+        .where(inArray(key, this.db.select({ key }).from(table).where(where).limit(RETENTION_BATCH_SIZE)));
       total += count;
       if (count < RETENTION_BATCH_SIZE) return total;
     }

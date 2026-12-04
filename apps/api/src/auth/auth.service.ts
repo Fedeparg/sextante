@@ -9,6 +9,7 @@ import { DRIZZLE, type Database } from '../db/database.module.js';
 import { loginTokens, users, type User } from '../db/schema.js';
 import { EMAIL_SERVICE, type EmailService } from '../email/email.service.js';
 import type { EmailLocale } from '../email/templates/fire-milestone.js';
+import { publicAppUrl } from '../common/app-url.js';
 import { randomToken, sha256Hex } from '../common/crypto.js';
 import { LOGIN_LINK_TTL_MINUTES } from './session.constants.js';
 
@@ -75,11 +76,35 @@ export class AuthService {
       return;
     }
 
-    const appUrl = this.config.getOrThrow('APP_URL', { infer: true });
+    const appUrl = publicAppUrl(this.config);
     // Spanish has no prefix (next-intl `as-needed`); English uses `/en`.
     const localePrefix = locale === 'es' ? '' : `/${locale}`;
     const link = `${appUrl}${localePrefix}/auth/verify?token=${token}`;
     await this.email.sendMagicLink(email, link, locale);
+  }
+
+  /**
+   * Email a still-valid link token belongs to, WITHOUT consuming it. The verify page shows it and
+   * asks for a click before redeeming, so a link someone else sent cannot silently sign the
+   * visitor into the sender's account (login CSRF). Expired, consumed and unknown tokens get the
+   * same 401, so the answer reveals nothing a wrong guess could not.
+   */
+  async peekLink(token: string): Promise<{ email: string }> {
+    const [row] = await this.db
+      .select({ email: loginTokens.email })
+      .from(loginTokens)
+      .where(
+        and(
+          eq(loginTokens.tokenHash, this.hashToken(token)),
+          isNull(loginTokens.consumedAt),
+          gt(loginTokens.expiresAt, new Date()),
+        ),
+      )
+      .limit(1);
+    if (!row) {
+      throw new UnauthorizedException('Enlace no válido o caducado');
+    }
+    return { email: row.email };
   }
 
   /**
@@ -115,10 +140,15 @@ export class AuthService {
    * Deletes the user's account (GDPR right to erasure). Removes the `users` row; everything else
    * (`positions`, `position_lots`, `portfolio_snapshots`, `saved_scenarios`,
    * `user_notification_settings`, OAuth tokens and grants) goes via `ON DELETE CASCADE`. The
-   * `userId` comes from the JWT.
+   * `login_tokens` are keyed by email with no foreign key, so they are deleted explicitly in the
+   * same transaction: otherwise the address would outlive the account until the retention job.
+   * The `userId` comes from the JWT.
    */
   async deleteAccount(userId: string): Promise<void> {
-    await this.db.delete(users).where(eq(users.id, userId));
+    await this.db.transaction(async (tx) => {
+      const [deleted] = await tx.delete(users).where(eq(users.id, userId)).returning({ email: users.email });
+      if (deleted) await tx.delete(loginTokens).where(eq(loginTokens.email, deleted.email));
+    });
   }
 
   private async upsertUser(email: string): Promise<User> {
@@ -126,7 +156,7 @@ export class AuthService {
     const [user] = await this.db.select().from(users).where(eq(users.email, email));
     if (!user) {
       // Should never happen (we have just ensured it exists).
-      this.logger.error(`User not found after upsert: ${email}`);
+      this.logger.error('User not found after upsert');
       throw new UnauthorizedException();
     }
     return user;

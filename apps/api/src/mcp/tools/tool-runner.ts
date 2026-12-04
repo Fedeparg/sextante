@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
 import { HttpException, Logger } from '@nestjs/common';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { ShapeOutput, ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
+import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 
-import { DomainError, domainErrorToHttp } from '../../common/domain-error.js';
+import { translate } from '../../common/error-translation.filter.js';
 import { SCOPE_PORTFOLIO_READ, SCOPE_PORTFOLIO_WRITE } from '../../oauth/oauth.constants.js';
 import type { McpAuditService } from '../mcp-audit.service.js';
 import { errorResult } from '../mcp-results.js';
@@ -22,6 +24,20 @@ export type McpContext = {
 
 type ToolScope = typeof SCOPE_PORTFOLIO_READ | typeof SCOPE_PORTFOLIO_WRITE;
 
+/** What the host lists for a tool (`registerTool`'s config, without the output schema). */
+type ToolConfig<Shape extends ZodRawShapeCompat> = {
+  title: string;
+  description: string;
+  inputSchema?: Shape;
+  annotations?: ToolAnnotations;
+};
+
+/** Tool body; a tool without `inputSchema` receives no arguments and must ignore its parameter. */
+type ToolBody<Shape extends ZodRawShapeCompat> = (args: ShapeOutput<Shape>) => Promise<CallToolResult>;
+
+/** Annotations of a read tool that does not set its own. */
+const READ_ANNOTATIONS: ToolAnnotations = { readOnlyHint: true };
+
 /** Message to the host when the token lacks the scope the tool requires (step-up). */
 const SCOPE_DENIED_MESSAGES: Record<ToolScope, string> = {
   [SCOPE_PORTFOLIO_READ]:
@@ -33,13 +49,14 @@ const SCOPE_DENIED_MESSAGES: Record<ToolScope, string> = {
 };
 
 /**
- * Runs the tool bodies of ONE request with auditing and scope control. It is created per request
- * with its context, so the tools close over THEIR `userId`.
+ * Registers and runs the tools of ONE request with auditing and scope control. It is created per
+ * request with its server and context, so the tools close over THEIR `userId`.
  */
 export class ToolRunner {
   private static readonly logger = new Logger('McpTools');
 
   constructor(
+    private readonly server: McpServer,
     private readonly ctx: McpContext,
     private readonly audit: McpAuditService,
   ) {}
@@ -58,11 +75,38 @@ export class ToolRunner {
   }
 
   /**
-   * Like `run`, but requires the write scope before running (per-tool step-up). A token without
-   * `portfolio:write` gets a clear error and is logged as `denied_scope`.
+   * Registers a READ tool whose body runs through `run`, audited under the tool's own name.
+   * Annotations default to `readOnlyHint: true`.
    */
-  runWrite(tool: string, body: () => Promise<CallToolResult>): Promise<CallToolResult> {
-    return this.runWithScope(SCOPE_PORTFOLIO_WRITE, tool, body);
+  readTool<Shape extends ZodRawShapeCompat>(name: string, config: ToolConfig<Shape>, body: ToolBody<Shape>): void {
+    this.register(SCOPE_PORTFOLIO_READ, name, { annotations: READ_ANNOTATIONS, ...config }, body);
+  }
+
+  /**
+   * Registers a WRITE tool: like `readTool`, but it requires the write scope before running
+   * (per-tool step-up). A token without `portfolio:write` gets a clear error and is logged as
+   * `denied_scope`. Its annotations are mandatory: each write tool states whether it is
+   * destructive and idempotent.
+   */
+  writeTool<Shape extends ZodRawShapeCompat>(
+    name: string,
+    config: ToolConfig<Shape> & { annotations: ToolAnnotations },
+    body: ToolBody<Shape>,
+  ): void {
+    this.register(SCOPE_PORTFOLIO_WRITE, name, config, body);
+  }
+
+  private register<Shape extends ZodRawShapeCompat>(
+    scope: ToolScope,
+    name: string,
+    config: ToolConfig<Shape>,
+    body: ToolBody<Shape>,
+  ): void {
+    const callback = (args: ShapeOutput<Shape>) => this.runWithScope(scope, name, () => body(args));
+    // `ToolCallback<Shape>` is a conditional type that TypeScript leaves unresolved for a generic
+    // `Shape`, so no function is assignable to it; for a raw shape it is exactly
+    // `(args: ShapeOutput<Shape>, extra) => …`, which `callback` is (it ignores `extra`).
+    this.server.registerTool(name, config, callback as unknown as ToolCallback<Shape>);
   }
 
   private async runWithScope(
@@ -88,8 +132,8 @@ export class ToolRunner {
   /**
    * Turns an error into a message for the MCP host, which passes it on to the LLM and the user.
    * Only the text of errors MEANT for the user is forwarded: tool input errors, Nest
-   * `HttpException`s (detail in `response`: a string or an object with `message`/`code`) and domain
-   * errors (`DomainError`), with the same translation as REST.
+   * `HttpException`s (detail in `response`: a string or an object with `message`/`code`), and domain
+   * and Postgres errors (unique, FK, range, concurrency) with the same translation as REST.
    * Any other error (a Drizzle query with its SQL and parameters, a network failure, a bug) is
    * logged here with a reference, and only that reference reaches the host.
    */
@@ -100,8 +144,8 @@ export class ToolRunner {
     if (error instanceof ToolUserError) {
       return error.message;
     }
-    const http = error instanceof DomainError ? domainErrorToHttp(error) : error;
-    if (http instanceof HttpException) {
+    const http = error instanceof HttpException ? error : translate(error);
+    if (http) {
       const message = httpExceptionMessage(http);
       if (message) return message;
     }

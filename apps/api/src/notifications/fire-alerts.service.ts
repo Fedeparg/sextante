@@ -10,6 +10,7 @@ import { convertCurrency } from '@sextante/core/fx';
 import { fireTargetFromInputs, newMilestone, reachedMilestone } from './fire-milestones.js';
 import { NotificationSettingsService } from './notification-settings.service.js';
 import { createUnsubscribeToken } from './unsubscribe-token.js';
+import { publicAppUrl } from '../common/app-url.js';
 import { todayUtc } from '../common/dates.js';
 import { errorMessage } from '../common/errors.js';
 
@@ -51,7 +52,7 @@ export class FireAlertsService {
     private readonly settings: NotificationSettingsService,
     config: ConfigService<Env, true>,
   ) {
-    this.appUrl = config.getOrThrow('APP_URL', { infer: true }).replace(/\/+$/, '');
+    this.appUrl = publicAppUrl(config);
     this.secret = config.getOrThrow('JWT_SECRET', { infer: true });
   }
 

@@ -104,4 +104,24 @@ describe("simulateFire — properties", () => {
       PARAMS,
     );
   });
+
+  it("every row of a multi-rate table matches its own simulation exactly", () => {
+    // The table replays each drawn life for every rate: no state may leak between rows.
+    fc.assert(
+      fc.property(
+        anyModel,
+        fc.array(fc.double({ min: 0.5, max: 12, noNaN: true }), { minLength: 2, maxLength: 6 }),
+        (i, rates) => {
+          const rows = withdrawalSensitivity(i, rates, OPTIONS);
+          return rows.every((row, k) => {
+            const alone = simulateFire({ ...i, withdrawalRate: rates[k] ?? NaN }, OPTIONS);
+            return (
+              row.rate === rates[k] && row.fireNumber === alone.fireNumber && row.successRate === alone.successRate
+            );
+          });
+        },
+      ),
+      PARAMS,
+    );
+  });
 });

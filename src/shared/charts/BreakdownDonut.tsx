@@ -1,10 +1,13 @@
 "use client";
 
-import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/shared/format/use-format";
 
 export type DonutSlice = { name: string; value: number; color: string };
+
+// Recharts loads after hydration; the fixed 200x200 box holds the space meanwhile (see `TimeSeriesPlot`).
+const BreakdownDonutPlot = dynamic(() => import("./BreakdownDonutPlot"), { ssr: false });
 
 type Props = {
   title: string;
@@ -45,24 +48,7 @@ export default function BreakdownDonut({ title, data, centerLabel, currency }: P
             must remain readable text for screen readers.
           */}
           <div className="h-full w-full" role="img" aria-label={tc("imageLabel", { title })}>
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie
-                  data={data.map((d) => ({ ...d, value: Math.max(0, d.value) }))}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={62}
-                  outerRadius={92}
-                  paddingAngle={2}
-                  stroke="none"
-                  isAnimationActive={false}
-                >
-                  {data.map((d) => (
-                    <Cell key={d.name} fill={d.color} />
-                  ))}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
+            <BreakdownDonutPlot data={data} />
           </div>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="text-xs text-muted">{centerLabel}</span>

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firstItem, itemAt } from '@sextante/core/arrays';
@@ -7,6 +8,7 @@ import { instrumentPrices, instrumentSplitChecks, instrumentSplits, positionLots
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import type { PriceHistory, PriceProvider, Quote, SplitEvent } from './price-provider.interface.js';
 import { PriceHistoryService } from './price-history.service.js';
+import type { PriceInfo } from '@sextante/core/portfolio/types';
 import { PriceReadService } from './price-read.service.js';
 import type { SymbolResolver } from './symbol-resolver.js';
 
@@ -203,6 +205,19 @@ describe('PriceReadService + PriceHistoryService — history cache (Postgres int
     expect(await cachedRows('IWDA')).toHaveLength(0);
   });
 
+  it('a failed prime logs the ticker without its line breaks (no forged log lines)', async () => {
+    makeService();
+    provider.getHistory = () => Promise.reject(new Error('Yahoo down'));
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    await history.primeSymbol('IWDA\nFAKE');
+
+    const logged = warn.mock.calls.map(([message]) => String(message));
+    expect(logged.some((message) => message.includes('IWDA?FAKE'))).toBe(true);
+    expect(logged.every((message) => !message.includes('\n'))).toBe(true);
+    warn.mockRestore();
+  });
+
   it('caches a series larger than the upsert chunk size', async () => {
     makeService();
     // 250 closes ≈ one trading year: crosses the 200-rows-per-statement chunk.
@@ -246,6 +261,25 @@ describe('PriceReadService + PriceHistoryService — history cache (Postgres int
     await history.primeSymbol('IWDA');
 
     expect((await reads.getPrices(['IWDA'])).get('IWDA')?.previousClose).toBeNull();
+  });
+
+  it('a repeated ticker or symbol still gives the latest close and the previous one', async () => {
+    makeService();
+    provider.history = [
+      quote('IWDA', '2026-03-12', 91),
+      quote('IWDA', '2026-03-13', 92),
+      quote('IWDA', '2026-03-16', 93),
+    ];
+    await history.primeSymbol('IWDA');
+
+    const expected = { close: 93, previousClose: 92, date: '2026-03-16' };
+    expect((await reads.getPrices(['IWDA', 'IWDA'])).get('IWDA')).toMatchObject(expected);
+    // `getPrices` dedupes its symbols upstream, so the query is also called directly with a
+    // repeated symbol: the newest close stays current and the second newest stays "previous".
+    const latest = await (
+      reads as unknown as { latestBySymbol(symbols: string[]): Promise<Map<string, PriceInfo>> }
+    ).latestBySymbol(['IWDA', 'IWDA']);
+    expect(latest.get('IWDA')).toMatchObject(expected);
   });
 
   it('getPrices takes, for each symbol separately, its latest close and the previous one', async () => {

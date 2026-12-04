@@ -7,11 +7,10 @@ import { computeSimpleInterest } from "@sextante/core/calculators/interes-simple
 import { useFormat } from "@/shared/format/use-format";
 import Stat from "@/shared/ui/Stat";
 import Notice from "@/shared/ui/Notice";
-import TimeSeriesChart from "@/shared/charts/TimeSeriesChart";
-import BreakdownDonut from "@/shared/charts/BreakdownDonut";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
 import { useBoundNumberField } from "./CalculatorState";
 import NumField from "./NumField";
+import GrowthCharts from "./GrowthCharts";
 import { useInputs } from "./use-inputs";
 
 export default function SimpleInterestCalculator() {
@@ -48,26 +47,10 @@ export default function SimpleInterestCalculator() {
             <Stat label={t("withheld")} value={formatEUR(result.withheld)} />
           </div>
 
-          <TimeSeriesChart
-            title={t("chartTitle")}
-            data={result.series}
-            xKey="year"
-            stack={[
-              { key: "contributed", name: t("seriesContributed"), color: "var(--brand)" },
-              { key: "interest", name: t("seriesInterest"), color: "var(--accent)" },
-            ]}
-            valueKey="value"
-            contributedKey="contributed"
-            interestKey="interest"
-          />
-
-          <BreakdownDonut
-            title={t("donutTitle")}
-            centerLabel={t("donutCenter")}
-            data={[
-              { name: t("seriesContributed"), value: inputs.principal, color: "var(--brand)" },
-              { name: t("seriesInterest"), value: result.totalInterest, color: "var(--accent)" },
-            ]}
+          <GrowthCharts
+            series={result.series}
+            totals={{ contributed: inputs.principal, interest: result.totalInterest }}
+            names={{ contributed: t("seriesContributed"), interest: t("seriesInterest") }}
           />
         </>
       }

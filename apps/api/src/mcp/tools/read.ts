@@ -1,4 +1,3 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 import {
@@ -6,6 +5,7 @@ import {
   HISTORY_MAX_DAYS,
   type PortfolioSnapshotsService,
 } from '../../portfolio/portfolio-snapshots.service.js';
+import { currencySchema } from '../../common/dto/primitives.js';
 import { incomeQuerySchema } from '../../income/dto/income-query.dto.js';
 import type { IncomeService } from '../../income/income.service.js';
 import type { PortfolioValuationService } from '../../portfolio/portfolio-valuation.service.js';
@@ -13,7 +13,6 @@ import type { PositionLotsService } from '../../positions/position-lots.service.
 import type { PositionsService } from '../../positions/positions.service.js';
 import type { InstrumentSearchProvider } from '../../prices/instrument-search.js';
 import { jsonResult } from '../mcp-results.js';
-import { CURRENCY_VALUES } from './tool-schemas.js';
 import type { ToolRunner } from './tool-runner.js';
 
 export type ReadToolDeps = {
@@ -26,24 +25,22 @@ export type ReadToolDeps = {
 };
 
 /** Read-only tools (scope `portfolio:read`). */
-export function registerReadTools(server: McpServer, runner: ToolRunner, deps: ReadToolDeps): void {
-  server.registerTool(
+export function registerReadTools(runner: ToolRunner, deps: ReadToolDeps): void {
+  runner.readTool(
     'list_positions',
     {
       title: 'List portfolio positions',
       description:
         "Returns every position in the authenticated user's portfolio (symbol, name, " +
         'quantity, average price, broker and currency). Read-only.',
-      annotations: { readOnlyHint: true },
     },
-    () =>
-      runner.run('list_positions', async () => {
-        const positions = await deps.positions.findAllByUser(runner.userId);
-        return jsonResult({ positions });
-      }),
+    async () => {
+      const positions = await deps.positions.findAllByUser(runner.userId);
+      return jsonResult({ positions });
+    },
   );
 
-  server.registerTool(
+  runner.readTool(
     'get_portfolio_valuation',
     {
       title: 'Value the portfolio (market value and P&L)',
@@ -55,18 +52,16 @@ export function registerReadTools(server: McpServer, runner: ToolRunner, deps: R
         'Derivatives (`isDerivative`) are recorded but Sextante does not track their price: they ' +
         'never count towards the total. Read-only.',
       inputSchema: {
-        display: z.enum(CURRENCY_VALUES).optional().describe('Currency of the aggregate total (default EUR).'),
+        display: currencySchema.optional().describe('Currency of the aggregate total (default EUR).'),
       },
-      annotations: { readOnlyHint: true },
     },
-    ({ display }) =>
-      runner.run('get_portfolio_valuation', async () => {
-        const result = await deps.valuation.valuate(runner.userId, display ?? 'EUR');
-        return jsonResult(result);
-      }),
+    async ({ display }) => {
+      const result = await deps.valuation.valuate(runner.userId, display ?? 'EUR');
+      return jsonResult(result);
+    },
   );
 
-  server.registerTool(
+  runner.readTool(
     'get_position',
     {
       title: 'Position detail and P&L',
@@ -74,18 +69,18 @@ export function registerReadTools(server: McpServer, runner: ToolRunner, deps: R
         "Returns a position by its id, with its market value and P&L in the position's " +
         'currency. Get the id from `list_positions` or `get_portfolio_valuation`. Read-only.',
       inputSchema: {
-        id: z.string().min(1).describe('Id of the position.'),
+        // Ids are uuid columns. A malformed one is rejected by the SDK before ToolRunner runs, so it
+        // leaves no audit row (accepted).
+        id: z.uuid().describe('Id of the position.'),
       },
-      annotations: { readOnlyHint: true },
     },
-    ({ id }) =>
-      runner.run('get_position', async () => {
-        const position = await deps.valuation.valuateOne(runner.userId, id);
-        return jsonResult({ position });
-      }),
+    async ({ id }) => {
+      const position = await deps.valuation.valuateOne(runner.userId, id);
+      return jsonResult({ position });
+    },
   );
 
-  server.registerTool(
+  runner.readTool(
     'search_instruments',
     {
       title: 'Search instruments by name or symbol',
@@ -98,18 +93,16 @@ export function registerReadTools(server: McpServer, runner: ToolRunner, deps: R
       inputSchema: {
         query: z.string().min(1).max(64).describe('Text to search for (name or symbol).'),
       },
-      annotations: { readOnlyHint: true },
     },
-    ({ query }) =>
-      runner.run('search_instruments', async () => {
-        // Same provider as `GET /api/instruments/search`: the LLM and the UI see exactly the
-        // same results.
-        const results = await deps.instruments.search(query);
-        return jsonResult({ results });
-      }),
+    async ({ query }) => {
+      // Same provider as `GET /api/instruments/search`: the LLM and the UI see exactly the
+      // same results.
+      const results = await deps.instruments.search(query);
+      return jsonResult({ results });
+    },
   );
 
-  server.registerTool(
+  runner.readTool(
     'get_portfolio_history',
     {
       title: 'Portfolio valuation history',
@@ -131,18 +124,16 @@ export function registerReadTools(server: McpServer, runner: ToolRunner, deps: R
           .max(HISTORY_MAX_DAYS)
           .optional()
           .describe(`Look-back window in days (default ${HISTORY_DEFAULT_DAYS}).`),
-        display: z.enum(CURRENCY_VALUES).optional().describe('Currency to return the amounts in (default EUR).'),
+        display: currencySchema.optional().describe('Currency to return the amounts in (default EUR).'),
       },
-      annotations: { readOnlyHint: true },
     },
-    ({ days, display }) =>
-      runner.run('get_portfolio_history', async () => {
-        const history = await deps.snapshots.history(runner.userId, days, display);
-        return jsonResult(history);
-      }),
+    async ({ days, display }) => {
+      const history = await deps.snapshots.history(runner.userId, days, display);
+      return jsonResult(history);
+    },
   );
 
-  server.registerTool(
+  runner.readTool(
     'list_position_lots',
     {
       title: 'List the trades (lots) of a position',
@@ -152,18 +143,16 @@ export function registerReadTools(server: McpServer, runner: ToolRunner, deps: R
         'DERIVED from these lots (moving average cost). Get the id from `list_positions`. ' +
         'Read-only.',
       inputSchema: {
-        positionId: z.string().min(1).describe('Id of the position.'),
+        positionId: z.uuid().describe('Id of the position.'),
       },
-      annotations: { readOnlyHint: true },
     },
-    ({ positionId }) =>
-      runner.run('list_position_lots', async () => {
-        const lots = await deps.lots.listByPosition(runner.userId, positionId);
-        return jsonResult({ lots });
-      }),
+    async ({ positionId }) => {
+      const lots = await deps.lots.listByPosition(runner.userId, positionId);
+      return jsonResult({ lots });
+    },
   );
 
-  server.registerTool(
+  runner.readTool(
     'list_income',
     {
       title: 'List dividends, interest and rewards',
@@ -176,12 +165,10 @@ export function registerReadTools(server: McpServer, runner: ToolRunner, deps: R
         'Spanish tax agency (AEAT), so it may appear in the draft return (borrador). Filter by ' +
         'tax year (`year`) or position. Read-only.',
       inputSchema: incomeQuerySchema.shape,
-      annotations: { readOnlyHint: true },
     },
-    (query) =>
-      runner.run('list_income', async () => {
-        const income = await deps.income.list(runner.userId, query);
-        return jsonResult({ income });
-      }),
+    async (query) => {
+      const income = await deps.income.list(runner.userId, query);
+      return jsonResult({ income });
+    },
   );
 }

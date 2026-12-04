@@ -5,29 +5,28 @@ import { useTranslations } from "next-intl";
 import { SPAIN_SAVINGS_WITHHOLDING_PCT } from "@sextante/core/fiscal/countries";
 import { computeDividends } from "@sextante/core/calculators/dividendos";
 import { useFormat } from "@/shared/format/use-format";
-import NumberField from "@/shared/ui/NumberField";
 import Stat from "@/shared/ui/Stat";
 import Notice from "@/shared/ui/Notice";
 import TimeSeriesChart from "@/shared/charts/TimeSeriesChart";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
-import { useNumberField } from "./CalculatorState";
+import { useBoundNumberField } from "./CalculatorState";
+import NumField from "./NumField";
+import { useInputs } from "./use-inputs";
 import StatGrid from "@/shared/ui/StatGrid";
 
 export default function DividendsCalculator() {
   const t = useTranslations("calc.dividendos");
   const { formatEUR, formatPercent } = useFormat();
 
-  const [shares, setShares] = useNumberField("shares", 100);
-  const [dividendPerShare, setDividendPerShare] = useNumberField("dividendPerShare", 1.5);
-  const [sharePrice, setSharePrice] = useNumberField("sharePrice", 50);
-  const [withholdingRate, setWithholdingRate] = useNumberField("withholdingRate", SPAIN_SAVINGS_WITHHOLDING_PCT);
-  const [annualGrowth, setAnnualGrowth] = useNumberField("annualGrowth", 5);
-  const [years, setYears] = useNumberField("years", 10);
+  const shares = useBoundNumberField("shares", 100);
+  const dividendPerShare = useBoundNumberField("dividendPerShare", 1.5);
+  const sharePrice = useBoundNumberField("sharePrice", 50);
+  const withholdingRate = useBoundNumberField("withholdingRate", SPAIN_SAVINGS_WITHHOLDING_PCT);
+  const annualGrowth = useBoundNumberField("annualGrowth", 5);
+  const years = useBoundNumberField("years", 10);
 
-  const result = useMemo(
-    () => computeDividends({ shares, dividendPerShare, sharePrice, withholdingRate, annualGrowth, years }),
-    [shares, dividendPerShare, sharePrice, withholdingRate, annualGrowth, years],
-  );
+  const inputs = useInputs({ shares, dividendPerShare, sharePrice, withholdingRate, annualGrowth, years });
+  const result = useMemo(() => computeDividends(inputs), [inputs]);
 
   return (
     <CalculatorLayout
@@ -35,38 +34,12 @@ export default function DividendsCalculator() {
       notice={<Notice>{t("note")}</Notice>}
       inputs={
         <>
-          <NumberField label={t("shares")} value={shares} onChange={setShares} step={10} help={t("help.shares")} />
-          <NumberField
-            label={t("dividendPerShare")}
-            value={dividendPerShare}
-            onChange={setDividendPerShare}
-            step={0.1}
-            help={t("help.dividendPerShare")}
-          />
-          <NumberField
-            label={t("sharePrice")}
-            value={sharePrice}
-            onChange={setSharePrice}
-            step={1}
-            help={t("help.sharePrice")}
-          />
-          <NumberField
-            label={t("withholdingRate")}
-            value={withholdingRate}
-            onChange={setWithholdingRate}
-            step={1}
-            max={100}
-            help={t("help.withholdingRate")}
-          />
-          <NumberField
-            label={t("annualGrowth")}
-            value={annualGrowth}
-            onChange={setAnnualGrowth}
-            step={0.5}
-            max={100}
-            help={t("help.annualGrowth")}
-          />
-          <NumberField label={t("years")} value={years} onChange={setYears} step={1} max={70} help={t("help.years")} />
+          <NumField field={shares} step={10} />
+          <NumField field={dividendPerShare} step={0.1} />
+          <NumField field={sharePrice} step={1} />
+          <NumField field={withholdingRate} step={1} max={100} />
+          <NumField field={annualGrowth} step={0.5} max={100} />
+          <NumField field={years} step={1} max={70} />
         </>
       }
       results={
@@ -76,11 +49,11 @@ export default function DividendsCalculator() {
             <Stat label={t("gross")} value={formatEUR(result.gross)} />
             <Stat label={t("withheld")} value={formatEUR(result.withheld)} />
             <Stat label={t("netYield")} value={result.netYield === null ? "—" : formatPercent(result.netYield)} />
-            {years > 0 && <Stat label={t("cumulativeNet")} value={formatEUR(result.cumulativeNet)} />}
-            {years > 0 && <Stat label={t("finalYearNet")} value={formatEUR(result.finalYearNet)} />}
+            {inputs.years > 0 && <Stat label={t("cumulativeNet")} value={formatEUR(result.cumulativeNet)} />}
+            {inputs.years > 0 && <Stat label={t("finalYearNet")} value={formatEUR(result.finalYearNet)} />}
           </StatGrid>
 
-          {years > 0 && (
+          {inputs.years > 0 && (
             <TimeSeriesChart
               title={t("chartTitle")}
               data={result.series}

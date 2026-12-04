@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import { publicAppUrl } from '../common/app-url.js';
 import type { Env } from '../config/env.js';
 
 /**
@@ -14,9 +15,8 @@ export class OAuthUrls {
   readonly resource: URL;
 
   constructor(config: ConfigService<Env, true>) {
-    const appUrl = config.getOrThrow('APP_URL', { infer: true });
     // No trailing slash, for interoperability (RFC 8707/9728 recommendation).
-    this.issuer = new URL(appUrl.replace(/\/$/, ''));
+    this.issuer = new URL(publicAppUrl(config));
     this.resource = new URL('/api/mcp', this.issuer);
   }
 

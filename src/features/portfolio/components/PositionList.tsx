@@ -9,6 +9,7 @@ import { buildPositionRows, type GainMode } from "@/features/portfolio/model/row
 import {
   DEFAULT_SORT_DIR,
   DEFAULT_SORT_KEY,
+  initialSortDir,
   sortPositions,
   type SortDir,
   type SortKey,
@@ -16,6 +17,7 @@ import {
 import { signedTone } from "@/shared/format/signed-tone";
 import { useFormat } from "@/shared/format/use-format";
 import type { PriceInfo, Position } from "@sextante/core/portfolio/types";
+import ChoiceSelect from "@/shared/ui/ChoiceSelect";
 import ToggleGroup from "@/shared/ui/ToggleGroup";
 import { PendingPrice, StaleBadge } from "./PriceStatus";
 import SortHeader from "./SortHeader";
@@ -79,13 +81,13 @@ export default function PositionList({
   const [sortDir, setSortDir] = useState<SortDir>(DEFAULT_SORT_DIR);
   const [gainMode, setGainMode] = useState<GainMode>("total");
 
-  // First click on a column: highest first. Subsequent clicks: toggle the direction.
+  // First click on a column: its initial direction. Subsequent clicks: toggle the direction.
   function handleSort(key: SortKey) {
     if (key === sortKey) {
       setSortDir((d) => (d === "desc" ? "asc" : "desc"));
     } else {
       setSortKey(key);
-      setSortDir("desc");
+      setSortDir(initialSortDir(key));
     }
   }
 
@@ -114,22 +116,17 @@ export default function PositionList({
           <label htmlFor={sortId} className="text-xs text-muted">
             {t("sortLabel")}
           </label>
-          <select
+          <ChoiceSelect
             id={sortId}
             value={sortKey}
-            onChange={(e) => {
-              const key = e.target.value as SortKey;
+            options={SORT_OPTIONS}
+            optionLabel={(key) => t(`sort.${key}`)}
+            onChange={(key) => {
               setSortKey(key);
-              setSortDir(key === "name" ? "asc" : "desc");
+              setSortDir(initialSortDir(key));
             }}
             className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-foreground"
-          >
-            {SORT_OPTIONS.map((key) => (
-              <option key={key} value={key}>
-                {t(`sort.${key}`)}
-              </option>
-            ))}
-          </select>
+          />
         </div>
       </div>
 

@@ -43,38 +43,45 @@
   color-scheme: light;
 }
 
+/* Dark tokens apply on screen only: in print `.dark` keeps just its `color-scheme`, so the
+   `:root` light palette above is what reaches paper or a PDF (see the print block below). */
 .dark {
-  --background: #0a0f1d;
-  --surface: #121a2d;
-  --surface-2: #1a2237;
-  --foreground: #e8edf6;
-  --muted: #94a1bb;
-  --border: #263149;
-  --brand: #818cf8;
-  --brand-fg: #0a0f1d;
-  --brand-soft: #1f2a4d;
-  --accent: #34d399;
-  --accent-soft: #123726;
-  /* In dark mode the light green already has enough contrast (≥ 6.8:1 on surface and --accent-soft). */
-  --accent-text: #34d399;
-  --warning: #fbbf24;
-  --warning-soft: #2a2110;
-  --warning-border: #4a3a17;
-  --success: #4ade80;
-  --danger: #f87171;
-  --danger-fg: #0a0f1d;
-  --danger-soft: #2a1414;
-  --danger-border: #4a2222;
-  /* Same hue sequence, lightened to keep contrast on a dark background. */
-  --chart-1: #818cf8;
-  --chart-2: #34d399;
-  --chart-3: #fbbf24;
-  --chart-4: #f472b6;
-  --chart-5: #22d3ee;
-  --chart-6: #a78bfa;
-  --chart-7: #a3e635;
-  --chart-8: #fb923c;
   color-scheme: dark;
+}
+
+@media not print {
+  .dark {
+    --background: #0a0f1d;
+    --surface: #121a2d;
+    --surface-2: #1a2237;
+    --foreground: #e8edf6;
+    --muted: #94a1bb;
+    --border: #263149;
+    --brand: #818cf8;
+    --brand-fg: #0a0f1d;
+    --brand-soft: #1f2a4d;
+    --accent: #34d399;
+    --accent-soft: #123726;
+    /* In dark mode the light green already has enough contrast (≥ 6.8:1 on surface and --accent-soft). */
+    --accent-text: #34d399;
+    --warning: #fbbf24;
+    --warning-soft: #2a2110;
+    --warning-border: #4a3a17;
+    --success: #4ade80;
+    --danger: #f87171;
+    --danger-fg: #0a0f1d;
+    --danger-soft: #2a1414;
+    --danger-border: #4a2222;
+    /* Same hue sequence, lightened to keep contrast on a dark background. */
+    --chart-1: #818cf8;
+    --chart-2: #34d399;
+    --chart-3: #fbbf24;
+    --chart-4: #f472b6;
+    --chart-5: #22d3ee;
+    --chart-6: #a78bfa;
+    --chart-7: #a3e635;
+    --chart-8: #fb923c;
+  }
 }
 
 @theme inline {
@@ -140,42 +147,12 @@ body {
 }
 
 /* Print (tax return report): no navigation or forms, and always the light-theme colors, which
-   is what reads well on paper or in a PDF. */
+   is what reads well on paper or in a PDF (the dark tokens are wrapped in `@media not print`). */
 @media print {
   header,
   footer,
   nav,
   details {
     display: none !important;
-  }
-  .dark {
-    --background: #f6f7fb;
-    --surface: #ffffff;
-    --surface-2: #f1f3f9;
-    --foreground: #0f1729;
-    --muted: #5b6478;
-    --border: #e4e7ef;
-    --brand: #4f46e5;
-    --brand-fg: #ffffff;
-    --brand-soft: #e6e8fd;
-    --accent: #10b981;
-    --accent-soft: #d6f5e7;
-    --accent-text: #047857;
-    --warning: #b45309;
-    --warning-soft: #fef3e2;
-    --warning-border: #f5d9a8;
-    --success: #15803d;
-    --danger: #b91c1c;
-    --danger-fg: #ffffff;
-    --danger-soft: #fef2f2;
-    --danger-border: #f3c4c4;
-    --chart-1: #4f46e5;
-    --chart-2: #10b981;
-    --chart-3: #f59e0b;
-    --chart-4: #db2777;
-    --chart-5: #0891b2;
-    --chart-6: #7c3aed;
-    --chart-7: #65a30d;
-    --chart-8: #ea580c;
   }
 }

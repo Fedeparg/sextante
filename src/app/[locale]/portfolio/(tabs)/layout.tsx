@@ -20,12 +20,14 @@ export default async function PortfolioTabsLayout({ children, params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  // Server-side guard: without a valid session, redirect to login (with the locale prefix).
-  await requireSessionUser(locale);
+  // Server-side guard: without a valid session, redirect to login (with the locale prefix). The
+  // positions are requested in parallel to save one API round trip: the request carries the same
+  // cookie, so the API authorizes it on its own (without a session it returns nothing), and the
+  // redirect still aborts the render before anything is shown.
+  const [, positions] = await Promise.all([requireSessionUser(locale), fetchPositions()]);
 
   const t = await getTranslations("auth.portfolio");
   const tPortfolio = await getTranslations("portfolio");
-  const positions = await fetchPositions();
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:py-12">

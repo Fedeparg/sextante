@@ -19,7 +19,8 @@ export class ErrorTranslationFilter extends BaseExceptionFilter {
   }
 }
 
-function translate(exception: unknown): HttpException | null {
+/** HTTP translation of a non-`HttpException` error, or `null` if it has none; shared with the MCP `ToolRunner`. */
+export function translate(exception: unknown): HttpException | null {
   if (exception instanceof HttpException) return null;
   if (exception instanceof DomainError) return domainErrorToHttp(exception);
   return pgErrorToHttp(exception);

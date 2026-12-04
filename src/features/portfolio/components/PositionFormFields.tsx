@@ -3,8 +3,10 @@
 import { useTranslations } from "next-intl";
 
 import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "@sextante/core/contracts";
+import { isOneOf } from "@/shared/is-one-of";
 import { useFormat } from "@/shared/format/use-format";
 import DecimalField from "@/shared/ui/DecimalField";
+import ChoiceSelect from "@/shared/ui/ChoiceSelect";
 import FormField from "@/shared/ui/FormField";
 import {
   ASSET_CLASSES,
@@ -142,18 +144,14 @@ export default function PositionFormFields({ values, onChange, brokerRequired, b
 
       <FormField label={t("currency")}>
         {(control) => (
-          <select
+          <ChoiceSelect
             {...control}
             value={values.currency}
-            onChange={(e) => onChange({ currency: e.target.value as SupportedCurrency })}
+            options={SUPPORTED_CURRENCIES}
+            optionLabel={currencyLabel}
+            onChange={(currency) => onChange({ currency })}
             className={inputClass}
-          >
-            {SUPPORTED_CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {currencyLabel(c)}
-              </option>
-            ))}
-          </select>
+          />
         )}
       </FormField>
 
@@ -162,7 +160,9 @@ export default function PositionFormFields({ values, onChange, brokerRequired, b
           <select
             {...control}
             value={values.assetClass ?? ""}
-            onChange={(e) => onChange({ assetClass: (e.target.value || undefined) as AssetClass | undefined })}
+            onChange={(e) =>
+              onChange({ assetClass: isOneOf(ASSET_CLASSES, e.target.value) ? e.target.value : undefined })
+            }
             className={inputClass}
           >
             <option value="">{t("assetClassUnknown")}</option>

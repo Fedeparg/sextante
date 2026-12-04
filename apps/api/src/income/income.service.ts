@@ -1,11 +1,12 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, lte } from 'drizzle-orm';
 
 import { firstItem } from '@sextante/core/arrays';
 import type { IncomeEvent } from '@sextante/core/fiscal/income';
 import type { ImportedIncome } from '@sextante/core/imports/types';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import { incomeEvents, type IncomeEventRow } from '../db/schema.js';
+import { findImportedIds, ID_BATCH_SIZE } from '../imports/imported-ids.js';
 import { findOwnedPosition, type DatabaseOrTransaction } from '../positions/position-access.js';
 import { withholdingsWithinGross, type CreateIncomeDto } from './dto/create-income.dto.js';
 import type { IncomeQueryDto } from './dto/income-query.dto.js';
@@ -14,9 +15,6 @@ import { toIncomeEvent } from './income.mapper.js';
 
 /** Imported payment ready to store: the parser's one with its `external_id` already prefixed and its position. */
 export type ImportedIncomeInput = ImportedIncome & { positionId: string | null };
-
-/** Maximum ids per `IN (...)` when looking for duplicates. */
-const ID_BATCH_SIZE = 500;
 
 /** `numeric` accepts text: the number is stored as is, already validated (6 decimals at most). */
 const decimal = (value: number) => String(value);
@@ -125,21 +123,8 @@ export class IncomeService {
   }
 
   /** `external_id`s, among the given ones, that the user has already imported. */
-  async findImportedIds(userId: string, externalIds: readonly string[]): Promise<Set<string>> {
-    const known = new Set<string>();
-    for (let i = 0; i < externalIds.length; i += ID_BATCH_SIZE) {
-      const rows = await this.db
-        .select({ externalId: incomeEvents.externalId })
-        .from(incomeEvents)
-        .where(
-          and(
-            eq(incomeEvents.userId, userId),
-            inArray(incomeEvents.externalId, externalIds.slice(i, i + ID_BATCH_SIZE)),
-          ),
-        );
-      for (const row of rows) if (row.externalId) known.add(row.externalId);
-    }
-    return known;
+  findImportedIds(userId: string, externalIds: readonly string[]): Promise<Set<string>> {
+    return findImportedIds(this.db, incomeEvents, userId, externalIds);
   }
 
   /** Stores imported payments; idempotent by `external_id` (already imported ones are ignored). Returns how many went in. */

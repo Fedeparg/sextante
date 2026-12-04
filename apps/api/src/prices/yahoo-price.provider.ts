@@ -5,6 +5,7 @@ import type { DividendEvent, PriceHistory, PriceProvider, Quote, SplitEvent } fr
 import { isoDate, todayUtc } from '../common/dates.js';
 import { fetchJson, sleep, type RetryPolicy } from '../common/http.js';
 import { YAHOO_USER_AGENT } from './yahoo-http.js';
+import { logSafe } from '../common/log-safe.js';
 
 /** Yahoo's public v8 `chart` endpoint: works per symbol with no crumb or cookie. */
 const YAHOO_CHART_URL = 'https://query1.finance.yahoo.com/v8/finance/chart';
@@ -193,7 +194,7 @@ export class YahooPriceProvider implements PriceProvider {
         consecutiveOutages = 0;
         const quote = parseYahooChart(symbol, outcome.body);
         if (quote) result.set(quote.symbol, quote);
-        else this.logger.warn(`Yahoo ${symbol}: response without a usable price`);
+        else this.logger.warn(`Yahoo ${logSafe(symbol)}: response without a usable price`);
         continue;
       }
       consecutiveOutages = outcome.outage ? consecutiveOutages + 1 : 0;
@@ -219,7 +220,7 @@ export class YahooPriceProvider implements PriceProvider {
 
     const quotes = parseYahooChartHistory(clean, outcome.body);
     if (quotes.length === 0) {
-      this.logger.warn(`Yahoo ${clean}: empty or unusable history`);
+      this.logger.warn(`Yahoo ${logSafe(clean)}: empty or unusable history`);
     }
     return {
       quotes,
@@ -254,7 +255,7 @@ export class YahooPriceProvider implements PriceProvider {
 
     const outage = result.status === undefined || isUnavailableStatus(result.status);
     const exhausted = result.status !== undefined && outage ? ' (no retries left)' : '';
-    this.logger.warn(`Yahoo ${symbol}: ${result.error}${exhausted}`);
+    this.logger.warn(`Yahoo ${logSafe(symbol)}: ${result.error}${exhausted}`);
     return { ok: false, outage };
   }
 }

@@ -7,9 +7,14 @@ import { todayUtc } from "@sextante/core/dates";
 import type { LotPayload, PositionLot, PositionLotKind } from "@sextante/core/portfolio/types";
 import { validateLotForm } from "@/features/portfolio/model/form-validation";
 import Button from "@/shared/ui/Button";
+import ChoiceSelect from "@/shared/ui/ChoiceSelect";
 import DecimalField, { useDecimalText } from "@/shared/ui/DecimalField";
 import { inputClass } from "@/shared/ui/field-classes";
 import FormField from "@/shared/ui/FormField";
+import { listAll } from "@/shared/is-one-of";
+
+/** Every lot kind, in display order (`listAll` fails to compile if one is missing). */
+const LOT_KINDS = listAll<PositionLotKind>()(["buy", "sell"]);
 
 type Props = {
   /** Lot being edited, or `null` to create a new one. */
@@ -54,15 +59,14 @@ export default function PositionLotForm({ editing, currency, submitting, onSubmi
       <div className="grid grid-cols-1 gap-3 @xs:grid-cols-2">
         <FormField label={t("kind")}>
           {(control) => (
-            <select
+            <ChoiceSelect
               {...control}
               value={kind}
-              onChange={(e) => setKind(e.target.value as PositionLotKind)}
+              options={LOT_KINDS}
+              optionLabel={(option) => (option === "buy" ? t("kindBuy") : t("kindSell"))}
+              onChange={setKind}
               className={inputClass}
-            >
-              <option value="buy">{t("kindBuy")}</option>
-              <option value="sell">{t("kindSell")}</option>
-            </select>
+            />
           )}
         </FormField>
 

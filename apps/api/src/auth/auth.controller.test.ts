@@ -1,19 +1,32 @@
 import { createHash } from 'node:crypto';
 
 import { ConfigService } from '@nestjs/config';
-import { NestFactory } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { firstItem, itemAt } from '@sextante/core/arrays';
 import { SESSION_COOKIE } from '@sextante/core/contracts';
-import cookieParser from 'cookie-parser';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 
 import type { Env } from '../config/env.js';
 import type { Database } from '../db/database.module.js';
-import { loginTokens, users } from '../db/schema.js';
+import {
+  incomeEvents,
+  loginTokens,
+  mcpAuditLog,
+  oauthAuthCodes,
+  oauthGrants,
+  oauthTokens,
+  portfolioSnapshots,
+  positionLots,
+  positions,
+  savedScenarios,
+  savingsPendingBalances,
+  userNotificationSettings,
+  users,
+} from '../db/schema.js';
 import { DevEmailService } from '../email/dev-email.service.js';
+import { createHttpApp } from '../http-app.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
 import { SESSION_TTL_SECONDS } from './session.constants.js';
@@ -31,15 +44,10 @@ const sha256 = (value: string): string => createHash('sha256').update(value).dig
 
 /** Boots the full app (same setup as `main.ts`, without MCP) on a free port. */
 async function bootApp(): Promise<{ app: NestExpressApplication; baseUrl: string }> {
-  const app = await NestFactory.create<NestExpressApplication>(await loadAppModule(), {
-    abortOnError: false,
-    logger: false,
-  });
+  const app = await createHttpApp(await loadAppModule(), { abortOnError: false, logger: false });
   // As in production: the first proxy is trusted, so `X-Forwarded-For` sets the client IP.
   // The tests rely on it so they do not share the `/auth/request` throttling quota.
   app.set('trust proxy', 1);
-  app.use(cookieParser());
-  app.setGlobalPrefix('api');
   await app.listen(0, '127.0.0.1');
   return { app, baseUrl: `${await app.getUrl()}/api/auth` };
 }
@@ -304,6 +312,44 @@ describe('AuthController (HTTP)', () => {
     });
   });
 
+  describe('POST /auth/link (preview without redeeming)', () => {
+    it("returns the link's email and does not consume the token", async () => {
+      const token = await requestToken('A@Example.com');
+
+      const res = await postJson(`${baseUrl}/link`, { token });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ email: 'a@example.com' });
+      expect(sessionSetCookie(res)).toBeUndefined();
+      expect(await db.select().from(users)).toHaveLength(0);
+      expect((await postJson(`${baseUrl}/verify`, { token })).status).toBe(200);
+    });
+
+    it('answers the same 401 for a consumed, an expired and an unknown token', async () => {
+      const consumed = await requestToken('a@example.com');
+      await postJson(`${baseUrl}/verify`, { token: consumed });
+      const expired = await requestToken('b@example.com');
+      await db
+        .update(loginTokens)
+        .set({ expiresAt: new Date(Date.now() - 1_000) })
+        .where(eq(loginTokens.tokenHash, sha256(expired)));
+
+      const bodies = await Promise.all(
+        [consumed, expired, 'x'.repeat(43)].map(async (token) => {
+          const res = await postJson(`${baseUrl}/link`, { token });
+          return { status: res.status, body: await res.json() };
+        }),
+      );
+
+      expect(bodies.map((b) => b.status)).toEqual([401, 401, 401]);
+      expect(new Set(bodies.map((b) => JSON.stringify(b.body))).size).toBe(1);
+    });
+
+    it('rejects a malformed token with 400', async () => {
+      expect((await postJson(`${baseUrl}/link`, { token: 'short' })).status).toBe(400);
+    });
+  });
+
   describe('session cookie and JWT', () => {
     it('the cookie is HttpOnly, SameSite=Lax, path / and lasts 7 days', async () => {
       const token = await requestToken('a@example.com');
@@ -389,6 +435,20 @@ describe('AuthController (HTTP)', () => {
       const res = await fetch(`${baseUrl}/me`, { headers: { Cookie: `${SESSION_COOKIE}=${forged}` } });
 
       expect(res.status).toBe(401);
+    });
+
+    it('returns 401 with a JWT signed with the right secret but another HMAC algorithm (HS256 is pinned)', async () => {
+      const id = await insertUser(db, 'a@example.com');
+      const hs512 = await new JwtService({ secret: SECRET }).signAsync(
+        { sub: id, email: 'a@example.com', ver: 0 },
+        { algorithm: 'HS512' },
+      );
+      const hs256 = await new JwtService({ secret: SECRET }).signAsync({ sub: id, email: 'a@example.com', ver: 0 });
+
+      const me = (jwt: string) => fetch(`${baseUrl}/me`, { headers: { Cookie: `${SESSION_COOKIE}=${jwt}` } });
+
+      expect((await me(hs512)).status).toBe(401);
+      expect((await me(hs256)).status).toBe(200);
     });
 
     it('returns 401 with an expired JWT', async () => {
@@ -509,6 +569,49 @@ describe('AuthController (HTTP)', () => {
       expect((await me(phone)).status).toBe(401);
     });
 
+    it('POST /auth/sessions/revoke also disconnects every connected app, and only those of the user', async () => {
+      const jwt = await login('a@example.com');
+      const a = firstItem(await db.select({ id: users.id }).from(users)).id;
+      const b = await insertUser(db, 'b@example.com');
+      for (const userId of [a, b]) {
+        await db.insert(oauthGrants).values({ userId, clientId: 'claude', scopes: ['portfolio:read'] });
+        await db.insert(oauthTokens).values({
+          tokenHash: sha256(`${userId}-refresh`),
+          type: 'refresh',
+          userId,
+          clientId: 'claude',
+          scopes: ['portfolio:read'],
+          audience: `${APP_URL}/api/mcp`,
+          expiresAt: new Date(Date.now() + 3_600_000),
+        });
+        await db.insert(oauthAuthCodes).values({
+          codeHash: sha256(`${userId}-code`),
+          userId,
+          clientId: 'claude',
+          scopes: ['portfolio:read'],
+          codeChallenge: 'challenge',
+          redirectUri: 'https://claude.ai/callback',
+          expiresAt: new Date(Date.now() + 60_000),
+        });
+      }
+
+      expect((await postWithSession('sessions/revoke', jwt)).status).toBe(200);
+
+      for (const table of [oauthGrants, oauthTokens, oauthAuthCodes]) {
+        expect(await db.select({ userId: table.userId }).from(table)).toEqual([{ userId: b }]);
+      }
+    });
+
+    it('a plain logout keeps the connected apps (signing out of one browser must not disconnect them)', async () => {
+      const jwt = await login('a@example.com');
+      const userId = firstItem(await db.select({ id: users.id }).from(users)).id;
+      await db.insert(oauthGrants).values({ userId, clientId: 'claude', scopes: ['portfolio:read'] });
+
+      await postWithSession('logout', jwt);
+
+      expect(await db.select().from(oauthGrants)).toHaveLength(1);
+    });
+
     it('POST /auth/sessions/revoke requires a session', async () => {
       expect((await postJson(`${baseUrl}/sessions/revoke`, {})).status).toBe(401);
     });
@@ -532,6 +635,225 @@ describe('AuthController (HTTP)', () => {
 
       expect(res.status).toBe(204);
       expect((await me(jwt)).status).toBe(401);
+    });
+  });
+
+  describe('DELETE /auth/account (GDPR erasure)', () => {
+    /** Seeds one row in EVERY table that references a user, for `owner`. */
+    const seedEverything = async (owner: string): Promise<void> => {
+      const position = firstItem(
+        await db
+          .insert(positions)
+          .values({ userId: owner, ticker: 'IWDA', quantity: '1', avgPrice: '100' })
+          .returning({ id: positions.id }),
+      );
+      await db.insert(positionLots).values({
+        userId: owner,
+        positionId: position.id,
+        kind: 'buy',
+        quantity: '1',
+        price: '100',
+        tradedAt: '2026-01-02',
+      });
+      await db
+        .insert(incomeEvents)
+        .values({ userId: owner, kind: 'dividend', paidAt: '2025-08-06', gross: '1', source: 'manual' });
+      await db.insert(savingsPendingBalances).values({ userId: owner, originYear: 2024, kind: 'gains', amount: '-10' });
+      await db.insert(portfolioSnapshots).values({
+        userId: owner,
+        date: '2026-01-02',
+        invested: '100',
+        marketValue: '100',
+        valuedPositions: 1,
+        totalPositions: 1,
+        fxRates: { USD: 1, EUR: 1.1 },
+      });
+      await db.insert(savedScenarios).values({ userId: owner, slug: 'fire', name: 'Plan', inputs: {} });
+      await db.insert(oauthGrants).values({ userId: owner, clientId: 'c1', scopes: ['portfolio:read'] });
+      await db.insert(oauthAuthCodes).values({
+        codeHash: `${owner}-code`,
+        userId: owner,
+        clientId: 'c1',
+        scopes: ['portfolio:read'],
+        codeChallenge: 'x',
+        redirectUri: 'http://localhost:9999/callback',
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      await db.insert(oauthTokens).values({
+        tokenHash: `${owner}-token`,
+        type: 'access',
+        userId: owner,
+        clientId: 'c1',
+        scopes: ['portfolio:read'],
+        audience: `${APP_URL}/api/mcp`,
+        expiresAt: new Date(Date.now() + 3_600_000),
+      });
+      await db.insert(mcpAuditLog).values({ userId: owner, clientId: 'c1', tool: 'list_positions', outcome: 'ok' });
+      await db.insert(userNotificationSettings).values({ userId: owner, fireAlertsEnabled: true });
+    };
+
+    /** Rows owned by `owner` in every table with a `user_id` column, read from the catalog. */
+    const rowsPerTable = async (owner: string): Promise<Record<string, number>> => {
+      const tables = await db.execute<{ table_name: string }>(
+        sql`select table_name from information_schema.columns
+            where table_schema = 'public' and column_name = 'user_id' order by table_name`,
+      );
+      const counts: Record<string, number> = {};
+      for (const { table_name: table } of tables) {
+        const [row] = await db.execute<{ n: number }>(
+          sql`select count(*)::int as n from ${sql.identifier(table)} where user_id = ${owner}`,
+        );
+        counts[table] = row?.n ?? 0;
+      }
+      return counts;
+    };
+
+    it('erases the user rows in every table with a user_id column and leaves another user untouched', async () => {
+      const idA = await insertUser(db, 'a@example.com');
+      const idB = await insertUser(db, 'b@example.com');
+      await seedEverything(idA);
+      await seedEverything(idB);
+      const before = await rowsPerTable(idA);
+      // Guard against a vacuous sweep: a new user-owned table must be seeded above, or this fails.
+      expect(Object.entries(before).filter(([, n]) => n === 0)).toEqual([]);
+      const beforeB = await rowsPerTable(idB);
+      const jwt = await new JwtService({ secret: SECRET }).signAsync({ sub: idA, email: 'a@example.com' });
+
+      const res = await fetch(`${baseUrl}/account`, {
+        method: 'DELETE',
+        headers: { Cookie: `${SESSION_COOKIE}=${jwt}` },
+      });
+
+      expect(res.status).toBe(204);
+      expect(Object.values(await rowsPerTable(idA)).every((n) => n === 0)).toBe(true);
+      expect(await db.select().from(users).where(eq(users.id, idA))).toEqual([]);
+      expect(await rowsPerTable(idB)).toEqual(beforeB);
+    });
+
+    // Regression: `login_tokens` is keyed by email, not `user_id`, so the sweep above cannot see it;
+    // account deletion used to leave the email there until the 30-day reaper.
+    it('also erases the magic-link rows that hold the user email', async () => {
+      const token = await requestToken('a@example.com');
+      const jwt = cookieValue(sessionSetCookie(await postJson(`${baseUrl}/verify`, { token })) ?? '');
+
+      await fetch(`${baseUrl}/account`, { method: 'DELETE', headers: { Cookie: `${SESSION_COOKIE}=${jwt}` } });
+
+      expect(await db.select().from(loginTokens).where(eq(loginTokens.email, 'a@example.com'))).toEqual([]);
+    });
+
+    it('logging in again with the same email after deletion starts an empty account', async () => {
+      const idA = await insertUser(db, 'a@example.com');
+      await seedEverything(idA);
+      const jwt = await new JwtService({ secret: SECRET }).signAsync({ sub: idA, email: 'a@example.com' });
+      await fetch(`${baseUrl}/account`, { method: 'DELETE', headers: { Cookie: `${SESSION_COOKIE}=${jwt}` } });
+
+      const token = await requestToken('a@example.com');
+      expect((await postJson(`${baseUrl}/verify`, { token })).status).toBe(200);
+
+      const [fresh] = await db.select().from(users).where(eq(users.email, 'a@example.com'));
+      expect(fresh?.id).toBeDefined();
+      expect(fresh?.id).not.toBe(idA);
+      expect(Object.values(await rowsPerTable(fresh?.id ?? '')).every((n) => n === 0)).toBe(true);
+    });
+
+    it("removes the user's pending and used login links, and only theirs (GDPR erasure)", async () => {
+      const token = await requestToken('a@example.com');
+      const jwt = cookieValue(sessionSetCookie(await postJson(`${baseUrl}/verify`, { token })) ?? '');
+      await requestToken('a@example.com');
+      await requestToken('b@example.com');
+
+      const res = await fetch(`${baseUrl}/account`, {
+        method: 'DELETE',
+        headers: { Cookie: `${SESSION_COOKIE}=${jwt}` },
+      });
+
+      expect(res.status).toBe(204);
+      const remaining = await db.select({ email: loginTokens.email }).from(loginTokens);
+      expect(remaining).toEqual([{ email: 'b@example.com' }]);
+    });
+  });
+
+  describe('cross-site requests (CSRF)', () => {
+    const verifyWith = (token: string, headers: Record<string, string>): Promise<Response> =>
+      fetch(`${baseUrl}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ token }),
+      });
+
+    it('rejects a form-encoded verify (what a cross-site <form> can send) and leaves the token usable', async () => {
+      const token = await requestToken('victim@example.com');
+
+      const form = await fetch(`${baseUrl}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token }).toString(),
+      });
+
+      expect(form.status).toBe(400);
+      expect(sessionSetCookie(form)).toBeUndefined();
+      expect((await postJson(`${baseUrl}/verify`, { token })).status).toBe(200);
+    });
+
+    it.each(['cross-site', 'same-site'])(
+      'rejects a verify with Sec-Fetch-Site: %s (403), without consuming the token',
+      async (site) => {
+        const token = await requestToken('victim@example.com');
+
+        const res = await verifyWith(token, { 'Sec-Fetch-Site': site, Origin: APP_URL });
+
+        expect(res.status).toBe(403);
+        expect(sessionSetCookie(res)).toBeUndefined();
+        expect((await postJson(`${baseUrl}/verify`, { token })).status).toBe(200);
+      },
+    );
+
+    it('rejects a cross-site request before parsing its body (403, not a JSON parse error)', async () => {
+      const res = await fetch(`${baseUrl}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
+        body: '{not json',
+      });
+
+      expect(res.status).toBe(403);
+    });
+
+    it('accepts Sec-Fetch-Site: same-origin', async () => {
+      const token = await requestToken('a@example.com');
+
+      expect((await verifyWith(token, { 'Sec-Fetch-Site': 'same-origin' })).status).toBe(200);
+    });
+
+    it('without Sec-Fetch-Site, requires the Origin to be the app origin', async () => {
+      const token = await requestToken('a@example.com');
+
+      expect((await verifyWith(token, { Origin: 'https://evil.example' })).status).toBe(403);
+      expect((await verifyWith(token, { Origin: APP_URL })).status).toBe(200);
+    });
+
+    it('protects cookie-authenticated mutations: a cross-site "sign out everywhere" does nothing', async () => {
+      const jwt = cookieValue(
+        sessionSetCookie(await postJson(`${baseUrl}/verify`, { token: await requestToken('a@example.com') })) ?? '',
+      );
+
+      const res = await fetch(`${baseUrl}/sessions/revoke`, {
+        method: 'POST',
+        headers: { Cookie: `${SESSION_COOKIE}=${jwt}`, 'Sec-Fetch-Site': 'cross-site' },
+      });
+
+      expect(res.status).toBe(403);
+      const me = await fetch(`${baseUrl}/me`, { headers: { Cookie: `${SESSION_COOKIE}=${jwt}` } });
+      expect(me.status).toBe(200);
+    });
+
+    it('keeps the RFC 8058 one-click unsubscribe reachable cross-site (token-authorised, no cookie)', async () => {
+      const res = await fetch(`${baseUrl.replace(/\/auth$/, '')}/notifications/unsubscribe?token=bogus`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'cross-site' },
+        body: 'List-Unsubscribe=One-Click',
+      });
+
+      expect(res.status).toBe(204);
     });
   });
 

@@ -1,7 +1,9 @@
 import fc from "fast-check";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { SUMMED_GENERAL_SCALE, summedScaleTax } from "../test-support/irpf-summed-scale.js";
 import { PROPERTY_PARAMS } from "../test-support/property-config.js";
+import { PERSONAL_MINIMUM, marginalRate } from "./brackets.js";
 import { estimateNetSalary, generalIncomeTax, generalMarginalRate, type NetSalaryInput } from "./irpf.js";
 import { REGION_CODES, type RegionCode } from "./regions.js";
 
@@ -78,5 +80,64 @@ describe("IRPF — properties", () => {
       }),
       PROPERTY_PARAMS,
     );
+  });
+});
+
+describe("IRPF with no region — same result as the summed general scale", () => {
+  /** An amount in cents from 0 to `maxEuros`, uniform in euros (`fc.double` crowds near 0). */
+  const euros = (maxEuros: number): fc.Arbitrary<number> =>
+    fc.integer({ min: 0, max: maxEuros * 100 }).map((c) => c / 100);
+
+  /** Bases up to €10M: uniform ones, so most land in the 47% bracket, plus doubles for the extremes. */
+  const anyBase = fc.oneof(euros(1e7), fc.double({ min: 0, max: 1e7, noNaN: true }));
+
+  const anyMinimum = fc.oneof(euros(100_000), fc.double({ min: 0, max: 100_000, noNaN: true }));
+
+  it("for bases up to €10M it matches within €1e-9 plus float rounding, whatever the regional minimum", () => {
+    fc.assert(
+      fc.property(
+        anyBase,
+        anyMinimum,
+        // With no region a regional minimum must be ignored: the oracle only sees the state one.
+        fc.option(euros(100_000), { nil: undefined }),
+        (b, minimum, regionalMinimum) => {
+          // Above €300,000, 47% = 24.5 + 22.5 is two products instead of one: a couple of ulps of the tax.
+          const expected = summedScaleTax(b, minimum);
+          const difference = Math.abs(generalIncomeTax(b, minimum, { regionalMinimum }) - expected);
+          return difference <= 1e-9 + 4 * Number.EPSILON * expected;
+        },
+      ),
+      PROPERTY_PARAMS,
+    );
+  });
+
+  it("for amounts in cents up to €300,000 it is exactly equal", () => {
+    // Up to the top cut every combined rate is twice the state one, and doubling is exact.
+    fc.assert(
+      fc.property(
+        euros(300_000),
+        euros(300_000),
+        (b, minimum) => generalIncomeTax(b, minimum) === summedScaleTax(b, minimum),
+      ),
+      PROPERTY_PARAMS,
+    );
+  });
+
+  it("the marginal rate is exactly the summed scale's", () => {
+    fc.assert(
+      fc.property(anyBase, (b) => {
+        return generalMarginalRate(b) === marginalRate(b, SUMMED_GENERAL_SCALE);
+      }),
+      PROPERTY_PARAMS,
+    );
+  });
+
+  const CUTS = SUMMED_GENERAL_SCALE.flatMap((bracket) => (bracket.upTo === null ? [] : [bracket.upTo]));
+
+  it.each(CUTS)("at the €%d cut and ±€0.01 the tax and the marginal rate match", (cut) => {
+    for (const b of [cut - 0.01, cut, cut + 0.01]) {
+      expect(generalIncomeTax(b)).toBe(summedScaleTax(b, PERSONAL_MINIMUM));
+      expect(generalMarginalRate(b)).toBe(marginalRate(b, SUMMED_GENERAL_SCALE));
+    }
   });
 });

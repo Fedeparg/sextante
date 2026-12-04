@@ -38,6 +38,17 @@ export class AuthController {
     return { ok: true };
   }
 
+  /**
+   * Which account a link signs into, without redeeming it: the verify page shows the email and
+   * waits for a click (see `AuthService.peekLink`). Throttled like the other token endpoints.
+   */
+  @Post('link')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async link(@Body(new ZodValidationPipe(verifySchema)) dto: VerifyDto): Promise<{ email: string }> {
+    return this.auth.peekLink(dto.token);
+  }
+
   /** Redeems the link token for a session (HttpOnly cookie holding the JWT). */
   @Post('verify')
   @HttpCode(HttpStatus.OK)
@@ -66,7 +77,10 @@ export class AuthController {
     return { ok: true };
   }
 
-  /** Closes every open session of the user, on all their devices, including this one. */
+  /**
+   * Closes every open session of the user, on all their devices, including this one, and
+   * disconnects every connected app (OAuth/MCP), which would otherwise outlive a compromise.
+   */
   @Post('sessions/revoke')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
@@ -74,7 +88,7 @@ export class AuthController {
     @CurrentUser() user: SessionUser,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ ok: true }> {
-    await this.sessions.revokeAll(user.id);
+    await this.sessions.revokeAllIncludingApps(user.id);
     res.clearCookie(SESSION_COOKIE, { ...this.cookieOptions(), maxAge: undefined });
     return { ok: true };
   }

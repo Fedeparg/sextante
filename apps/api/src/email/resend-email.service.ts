@@ -5,6 +5,7 @@ import { Resend } from 'resend';
 import type { EmailService } from './email.service.js';
 import { renderFireMilestoneEmail, type EmailLocale, type FireMilestoneEmail } from './templates/fire-milestone.js';
 import { renderMagicLinkEmail } from './templates/magic-link.js';
+import { publicAppUrl } from '../common/app-url.js';
 import type { Env } from '../config/env.js';
 
 /**
@@ -31,7 +32,7 @@ export class ResendEmailService implements EmailService {
 
     // Absolute base for the email logo (mail clients don't resolve relative paths). The PNG is
     // served by the frontend at `/email-logo.png`.
-    this.appUrl = config.getOrThrow('APP_URL', { infer: true });
+    this.appUrl = publicAppUrl(config);
   }
 
   async sendMagicLink(to: string, link: string, locale: EmailLocale): Promise<void> {
@@ -45,7 +46,10 @@ export class ResendEmailService implements EmailService {
     });
 
     if (error) {
-      this.logger.error(`Error sending magic link to ${to}: ${error.message}`);
+      // The recipient stays out of the log (personal data). Only Resend's error code and status
+      // are logged: its free-text `message` can echo the `to` address on validation errors.
+      // Resend's own dashboard log has the details.
+      this.logger.error(`Error sending magic link: ${describeResendError(error)}`);
       throw new Error('Could not send the email');
     }
   }
@@ -67,8 +71,13 @@ export class ResendEmailService implements EmailService {
     });
 
     if (error) {
-      this.logger.error(`Error sending milestone notice to ${to}: ${error.message}`);
+      this.logger.error(`Error sending milestone notice: ${describeResendError(error)}`);
       throw new Error('Could not send the email');
     }
   }
+}
+
+/** A Resend API error as `name (status)`, without its free-text message (it may contain addresses). */
+function describeResendError(error: { name: string; statusCode: number | null }): string {
+  return `${error.name} (${error.statusCode ?? 'no status'})`;
 }

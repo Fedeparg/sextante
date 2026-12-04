@@ -104,6 +104,9 @@ describe('parseEnv', () => {
       NODE_ENV: 'production',
       JWT_SECRET: 'x'.repeat(MIN_PRODUCTION_JWT_SECRET_LENGTH),
       COOKIE_SECURE: 'true',
+      EMAIL_TRANSPORT: 'resend',
+      RESEND_API_KEY: 're_test',
+      EMAIL_FROM: 'Sextante <no-reply@example.test>',
     };
 
     it('rejects the development secret', () => {
@@ -125,6 +128,11 @@ describe('parseEnv', () => {
 
     it('requires an https APP_URL', () => {
       expect(() => parseEnv({ ...PROD, APP_URL: 'http://sextante.test' })).toThrow(/APP_URL: must start with https/);
+    });
+
+    it('rejects the dev email transport, explicit or by default (it logs magic links)', () => {
+      expect(() => parseEnv({ ...PROD, EMAIL_TRANSPORT: 'dev' })).toThrow(/EMAIL_TRANSPORT: must be "resend"/);
+      expect(() => parseEnv({ ...PROD, EMAIL_TRANSPORT: undefined })).toThrow(/EMAIL_TRANSPORT/);
     });
 
     it('accepts a secure configuration', () => {

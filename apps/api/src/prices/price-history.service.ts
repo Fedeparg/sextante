@@ -3,6 +3,7 @@ import { eq, inArray, min, sql } from 'drizzle-orm';
 
 import { addDays, MS_PER_DAY, todayUtc } from '../common/dates.js';
 import { errorMessage } from '../common/errors.js';
+import { logSafe } from '../common/log-safe.js';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import {
   instrumentDividends,
@@ -92,7 +93,7 @@ export class PriceHistoryService {
     const missing = symbols.filter((s) => !quotes.has(s));
     const detail =
       `(${this.provider.name}): ${quotes.size}/${symbols.length} symbols` +
-      (missing.length ? ` — no data: ${missing.join(', ')}` : '');
+      (missing.length ? ` — no data: ${missing.map(logSafe).join(', ')}` : '');
 
     if (quotes.size === 0) {
       // Zero out of N requested symbols is not a bad symbol but a source outage, rate limit or
@@ -128,7 +129,7 @@ export class PriceHistoryService {
       try {
         await this.primeHistory(symbol);
       } catch (error) {
-        this.logger.warn(`History of "${symbol}" could not be completed: ${errorMessage(error)}`);
+        this.logger.warn(`History of "${logSafe(symbol)}" could not be completed: ${errorMessage(error)}`);
       }
     }
   }
@@ -152,10 +153,13 @@ export class PriceHistoryService {
 
     const required = new Map<string, string>();
     let earliest: string | null = null;
+    // Cached resolutions in one query; `resolve` (one query each, external sources on a miss)
+    // only for what the cache does not map to a symbol.
+    const cached = await this.resolver.resolveManyCached(rows.map((row) => row.ticker));
     for (const { ticker, firstTrade } of rows) {
       const since = firstTrade && firstTrade > floor ? firstTrade : floor;
       if (earliest === null || since < earliest) earliest = since;
-      const symbol = await this.resolver.resolve(ticker);
+      const symbol = cached.get(ticker) ?? (await this.resolver.resolve(ticker));
       if (!symbol) continue;
       const current = required.get(symbol);
       if (current === undefined || since < current) required.set(symbol, since);
@@ -205,7 +209,7 @@ export class PriceHistoryService {
       const fxPairs = [...fxCurrencies].filter((c): c is string => !!c && c !== FX_QUOTE).map(fxSymbol);
       await this.ensureHistory(new Map(fxPairs.map((pair) => [pair, daysAgo(HISTORY_MAX_DAYS)])));
     } catch (error) {
-      this.logger.warn(`Prime of "${ticker}" failed (will be retried on the refresh): ${errorMessage(error)}`);
+      this.logger.warn(`Prime of "${logSafe(ticker)}" failed (will be retried on the refresh): ${errorMessage(error)}`);
     }
   }
 
@@ -348,11 +352,15 @@ export class PriceHistoryService {
     return rows.map((r) => r.ticker);
   }
 
-  /** Resolves tickers to source symbols, without duplicates or nulls. */
+  /**
+   * Resolves tickers to source symbols, without duplicates or nulls. Cached resolutions come from
+   * one query; `resolve` (one query each, external sources on a miss) only runs for the rest.
+   */
   private async resolveSymbols(tickers: string[]): Promise<string[]> {
+    const cached = await this.resolver.resolveManyCached(tickers);
     const symbols = new Set<string>();
     for (const ticker of tickers) {
-      const symbol = await this.resolver.resolve(ticker);
+      const symbol = cached.get(ticker) ?? (await this.resolver.resolve(ticker));
       if (symbol) symbols.add(symbol);
     }
     return [...symbols];

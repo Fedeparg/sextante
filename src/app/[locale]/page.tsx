@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { CALCULATORS, getUsedCategories } from "@/features/calculators/registry";
-import { CATEGORIES } from "@/features/calculators/types";
-import { asLocale } from "@/i18n/types";
+import { CATEGORY_LABEL_KEYS } from "@/features/calculators/types";
 import { buildMetadata } from "@/shared/seo/seo";
 import Hero from "@/features/landing/components/Hero";
 import Pillars from "@/features/landing/components/Pillars";
@@ -31,12 +30,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Landing({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const l = asLocale(locale);
+  const t = await getTranslations();
 
   // Actual registry categories, with the number of calculators in each.
   const categories: LandingCategory[] = getUsedCategories().map((id) => ({
     id,
-    label: CATEGORIES[id][l],
+    label: t(CATEGORY_LABEL_KEYS[id]),
     count: CALCULATORS.filter((c) => c.category === id).length,
   }));
 

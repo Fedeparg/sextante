@@ -36,7 +36,7 @@ describe("DataTable", () => {
     expect(gain).toHaveClass("text-right", "text-danger");
   });
 
-  it("with renderCard adds the mobile card list and hides the table below sm", () => {
+  it("with renderCard renders every row both as a card and in the table", () => {
     render(
       <DataTable
         caption="Ventas"
@@ -49,7 +49,13 @@ describe("DataTable", () => {
     );
 
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Tarjeta Apple", "Tarjeta Bayer"]);
-    expect(screen.getByRole("table").parentElement).toHaveClass("hidden", "sm:block");
+    // The table is still rendered with every row (which one shows is CSS, not testable in jsdom).
+    const table = screen.getByRole("table", { name: "Ventas" });
+    expect(
+      within(table)
+        .getAllByRole("rowheader")
+        .map((th) => th.textContent),
+    ).toEqual(["Apple", "Bayer"]);
   });
 
   it("keeps the title screen-reader-only unless asked to show it", () => {

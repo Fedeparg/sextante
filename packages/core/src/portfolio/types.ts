@@ -11,17 +11,24 @@ export type PriceInfo = {
   date: string;
   /** ISO read instant; with intraday refreshes it changes during the day. */
   fetchedAt: string;
+  /** Close before `date` (`null` for the first data point), for the day's change. */
   previousClose: number | null;
 };
 
+/**
+ * Exchange rates (`GET /api/prices/fx`). `rates[CCY]` = USD per unit of that currency (USD = 1), so
+ * converting A→B is `amount * rates[A] / rates[B]`.
+ */
 export type FxRates = {
   rates: Record<string, number>;
+  /** Date (YYYY-MM-DD) of the most recent rate, or null if there are none. */
   asOf: string | null;
 };
 
 export type InstrumentType = "equity" | "etf" | "fund" | "crypto" | "index" | "currency" | "other";
 
 export type InstrumentSearchResult = {
+  /** The source's exact symbol, ready to store as `ticker` (e.g. "BTC-USD"). */
   symbol: string;
   name: string;
   type: InstrumentType;

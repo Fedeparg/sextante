@@ -114,6 +114,91 @@ describe('SextanteOAuthProvider (Postgres integration)', () => {
     });
   });
 
+  describe('authorization codes', () => {
+    /** Runs the real `authorize` for a user who already consented and returns the issued code. */
+    async function issueCode(userId: string): Promise<string> {
+      await grants.recordConsent(userId, CLIENT.client_id, [SCOPE_PORTFOLIO_READ]);
+      const session = await jwt.signAsync({ sub: userId, email: 'a@example.com' });
+      let redirectedTo = '';
+      const res = {
+        req: { cookies: { [SESSION_COOKIE]: session }, originalUrl: '/authorize?client_id=client-1' },
+        redirect: (url: string) => {
+          redirectedTo = url;
+        },
+      } as Partial<Response> as Response;
+      await provider.authorize(
+        CLIENT,
+        { scopes: [SCOPE_PORTFOLIO_READ], redirectUri: firstItem(CLIENT.redirect_uris), codeChallenge: 'challenge' },
+        res,
+      );
+      const code = new URL(redirectedTo).searchParams.get('code');
+      if (!code) throw new Error(`authorize did not issue a code: ${redirectedTo}`);
+      return code;
+    }
+
+    /** What the SDK's /token handler does: read the challenge (PKCE), then exchange. */
+    async function redeem(code: string) {
+      await provider.challengeForAuthorizationCode(CLIENT, code);
+      return provider.exchangeAuthorizationCode(CLIENT, code);
+    }
+
+    it('replaying a redeemed code revokes the tokens the first exchange issued (RFC 6749 §4.1.2)', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const code = await issueCode(userId);
+      const first = await redeem(code);
+      await expect(provider.verifyAccessToken(first.access_token)).resolves.toMatchObject({ clientId: 'client-1' });
+
+      await expect(redeem(code)).rejects.toThrow(/already used; access revoked/);
+
+      await expect(provider.verifyAccessToken(first.access_token)).rejects.toThrow(/Token not found/);
+      await expect(provider.exchangeRefreshToken(CLIENT, first.refresh_token ?? '')).rejects.toThrow(
+        /Invalid refresh token/,
+      );
+      expect(await grants.hasConsent(userId, CLIENT.client_id, [SCOPE_PORTFOLIO_READ])).toBe(false);
+    });
+
+    it('the replay is also caught when the SDK skips the challenge lookup (exchange only)', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const code = await issueCode(userId);
+      const first = await redeem(code);
+
+      await expect(provider.exchangeAuthorizationCode(CLIENT, code)).rejects.toThrow(/access revoked/);
+
+      await expect(provider.verifyAccessToken(first.access_token)).rejects.toThrow();
+    });
+
+    it("another client replaying someone else's code gets the generic error and revokes nothing", async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const code = await issueCode(userId);
+      const first = await redeem(code);
+
+      await expect(provider.challengeForAuthorizationCode({ ...CLIENT, client_id: 'client-2' }, code)).rejects.toThrow(
+        /invalid, expired, or already used/,
+      );
+
+      await expect(provider.verifyAccessToken(first.access_token)).resolves.toBeDefined();
+    });
+
+    it('an unknown code is rejected without revoking anything', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const first = await redeem(await issueCode(userId));
+
+      await expect(redeem(randomToken())).rejects.toThrow(/invalid, expired, or already used/);
+
+      await expect(provider.verifyAccessToken(first.access_token)).resolves.toBeDefined();
+    });
+
+    it('a code issued before "Disconnect" can no longer be exchanged afterwards', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const code = await issueCode(userId);
+
+      await grants.revoke(userId, CLIENT.client_id);
+
+      await expect(redeem(code)).rejects.toThrow(/invalid, expired, or already used/);
+      expect(await db.select().from(oauthTokens)).toEqual([]);
+    });
+  });
+
   describe('verifyAccessToken — audience binding (RFC 8707)', () => {
     it('accepts an access token with the canonical audience and exposes the userId', async () => {
       const userId = await insertUser(db, 'a@example.com');

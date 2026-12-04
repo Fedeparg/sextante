@@ -6,7 +6,8 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { pricesQuerySchema, type PricesQueryDto } from './dto/prices-query.dto.js';
 import { PriceHistoryService, type RefreshSummary } from './price-history.service.js';
-import { PriceReadService, type FxRates, type PriceInfo } from './price-read.service.js';
+import type { FxRates, PriceInfo } from '@sextante/core/portfolio/types';
+import { PriceReadService } from './price-read.service.js';
 
 /** Prices: reads come from our DB; only the daily cron (or the dev manual refresh) hits the external source. */
 @Controller('prices')

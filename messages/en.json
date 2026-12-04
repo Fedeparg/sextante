@@ -88,7 +88,16 @@
     "allCategories": "All",
     "noResults": "No calculators match your search.",
     "open": "Open",
-    "resultsCount": "{count, plural, =0 {No results} =1 {1 calculator} other {# calculators}}"
+    "resultsCount": "{count, plural, =0 {No results} =1 {1 calculator} other {# calculators}}",
+    "categories": {
+      "inversion": "Investing & compound interest",
+      "fire": "FIRE & planning",
+      "hipoteca": "Mortgage & housing",
+      "ahorro": "Savings & deposits",
+      "fiscalidad": "Taxes (Spain)",
+      "deuda": "Debt",
+      "herramientas": "Tools"
+    }
   },
   "catalog": {
     "interes-compuesto": {
@@ -201,7 +210,6 @@
     }
   },
   "common": {
-    "back": "Back to calculators",
     "disclaimerShort": "Information, not tax or financial advice.",
     "moreInfo": "More information",
     "copy": "Copy",
@@ -1166,9 +1174,15 @@
       "error": "We couldn't send the link. Please try again in a moment."
     },
     "verify": {
-      "verifying": "Verifying your link…",
+      "verifying": "Checking your link…",
       "error": "This link is invalid or has expired.",
-      "errorCta": "Back to sign in"
+      "errorCta": "Back to sign in",
+      "confirmTitle": "Sign in to Sextante",
+      "confirmAs": "You are about to sign in as <strong>{email}</strong>.",
+      "switchAccount": "You are currently signed in as {current}. If you continue, you will switch to the {email} account.",
+      "continue": "Continue",
+      "signingIn": "Signing in…",
+      "notYou": "If you did not request this link or do not recognise the email address, close this page."
     },
     "portfolio": {
       "title": "Your portfolio",
@@ -1885,7 +1899,7 @@
     },
     "sessions": {
       "title": "Open sessions",
-      "description": "Sign out on every device where you have signed in, including this one. Use it if you signed in on someone else's computer or think someone may be using your account.",
+      "description": "Sign out on every device where you have signed in, including this one, and disconnect every connected app (for example, AI assistants over MCP), which will have to ask for access again. Use it if you signed in on someone else's computer or think someone may be using your account.",
       "button": "Sign out everywhere",
       "revoking": "Signing out…",
       "error": "Couldn't sign out your sessions. Please try again."
@@ -1929,6 +1943,9 @@
       "title": "Connect an application",
       "intro": "{app} wants to access your Sextante portfolio.",
       "introGeneric": "An application wants to access your Sextante portfolio.",
+      "destinationTitle": "If you allow it, access will be sent to:",
+      "destinationMultiple": "This application has registered several destinations. If you allow it, it can receive access at any of them without asking you again: check that they all belong to the service you are connecting.",
+      "unverified": "Sextante has not verified this application: the application chooses its own name when it registers. Only allow access if you started this connection yourself and the destination address belongs to that service.",
       "permissionsTitle": "Requested permissions",
       "scopeRead": "Read your portfolio (positions, valuation and returns)",
       "scopeWrite": "Modify your portfolio (add, edit and delete positions)",

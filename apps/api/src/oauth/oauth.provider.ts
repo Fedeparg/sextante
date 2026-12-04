@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import type { AuthorizationParams, OAuthServerProvider } from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
@@ -38,12 +38,14 @@ import { randomToken, sha256Hex } from '../common/crypto.js';
  * `_local/mcp-integracion.md`.
  *
  * Security invariants we own (the SDK does not cover them):
- *  - Codes and tokens are only stored hashed (SHA-256), never in plain text.
+ *  - Authorization codes and access/refresh tokens are only stored hashed (SHA-256), never in
+ *    plain text. (DCR client secrets are the exception, see `OAuthClientsStore.registerClient`.)
  *  - Atomic single-use codes (`UPDATE … WHERE consumedAt IS NULL … RETURNING`).
  *  - Audience binding (RFC 8707): the token is issued and VERIFIED against the canonical URI
  *    `…/api/mcp`; a token for another resource is rejected.
  *  - `authorize()` requires a signed-in session (the magic-link cookie) and prior consent.
  *  - Refresh with rotation + reuse detection (revokes the chain).
+ *  - Authorization-code replay revokes what the first exchange issued (RFC 6749 §4.1.2).
  */
 @Injectable()
 export class SextanteOAuthProvider implements OAuthServerProvider {
@@ -117,7 +119,7 @@ export class SextanteOAuthProvider implements OAuthServerProvider {
   }
 
   /** Returns the code's `code_challenge` (the SDK uses it to validate PKCE). Does not consume it. */
-  async challengeForAuthorizationCode(_client: OAuthClientInformationFull, authorizationCode: string): Promise<string> {
+  async challengeForAuthorizationCode(client: OAuthClientInformationFull, authorizationCode: string): Promise<string> {
     const [row] = await this.db
       .select({ codeChallenge: oauthAuthCodes.codeChallenge })
       .from(oauthAuthCodes)
@@ -130,7 +132,7 @@ export class SextanteOAuthProvider implements OAuthServerProvider {
       )
       .limit(1);
     if (!row) {
-      throw new InvalidGrantError('Authorization code invalid, expired, or already used');
+      return this.rejectUnusableCode(client, authorizationCode);
     }
     return row.codeChallenge;
   }
@@ -155,7 +157,7 @@ export class SextanteOAuthProvider implements OAuthServerProvider {
       )
       .returning();
     if (!code) {
-      throw new InvalidGrantError('Authorization code invalid, expired, or already used');
+      return this.rejectUnusableCode(client, authorizationCode);
     }
     if (code.clientId !== client.client_id) {
       throw new InvalidGrantError('Authorization code was not issued to this client');
@@ -281,6 +283,30 @@ export class SextanteOAuthProvider implements OAuthServerProvider {
   }
 
   /* --------------------------------- helpers -------------------------------- */
+
+  /**
+   * Rejects a code that cannot be redeemed. If it was ALREADY REDEEMED by this same client, the
+   * code has leaked or is being replayed: RFC 6749 §4.1.2 / OAuth 2.1 say the server should
+   * revoke the tokens issued from it. Tokens are not linked to the code they came from, so the
+   * client's whole access for that user is revoked (consent, tokens, codes), the same response as
+   * a reused refresh token. The legitimate client re-authorizes; an attacker keeps nothing.
+   *
+   * A different client presenting someone else's code only gets the generic error: it must not be
+   * able to cut another client's access by replaying a code it should never have seen.
+   */
+  private async rejectUnusableCode(client: OAuthClientInformationFull, authorizationCode: string): Promise<never> {
+    const [used] = await this.db
+      .select({ userId: oauthAuthCodes.userId, clientId: oauthAuthCodes.clientId })
+      .from(oauthAuthCodes)
+      .where(and(eq(oauthAuthCodes.codeHash, sha256Hex(authorizationCode)), isNotNull(oauthAuthCodes.consumedAt)))
+      .limit(1);
+    if (used && used.clientId === client.client_id) {
+      this.logger.warn(`Authorization code replay detected (user=${used.userId}, client=${used.clientId}); revoking`);
+      await this.grants.revoke(used.userId, used.clientId);
+      throw new InvalidGrantError('Authorization code already used; access revoked');
+    }
+    throw new InvalidGrantError('Authorization code invalid, expired, or already used');
+  }
 
   /**
    * Marks the client as used (the `lastUsedAt` column, which the `jobs/data-retention.ts` pruning

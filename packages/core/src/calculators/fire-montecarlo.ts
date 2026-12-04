@@ -110,7 +110,24 @@ function step(
   state.wealth = (state.wealth - params.annualExpenses) * (1 + r);
 }
 
-export function simulateFire(input: MonteCarloInput, options: MonteCarloOptions = {}): MonteCarloResult {
+// every life always consumes the same number of returns: changing the retirement years (or the withdrawal
+// rate) does not reshuffle the randomness, so scenarios stay comparable
+const DRAWS_PER_PATH = FIRE_SEARCH_MAX_YEARS + MAX_RETIREMENT_YEARS;
+
+/** Sanitised inputs shared by every run over the same market (everything except the withdrawal rate). */
+interface SimulationSetup {
+  paths: number;
+  annualExpenses: number;
+  currentSavings: number;
+  annualSavings: number;
+  retirementYears: number;
+  mean: number;
+  horizon: number;
+  /** Fills one life's returns per call; the same seed gives the same sequence of lives. */
+  drawPath: (out: Float64Array) => void;
+}
+
+function setupSimulation(input: MonteCarloInput, options: MonteCarloOptions): SimulationSetup {
   const paths = Math.max(1, Math.round(options.paths ?? DEFAULT_PATHS));
   const seed = options.seed ?? DEFAULT_SEED;
 
@@ -126,39 +143,55 @@ export function simulateFire(input: MonteCarloInput, options: MonteCarloOptions 
   const mean = historical ? historical.mean : clamp(finiteOr(input.annualReturn, 0), MIN_RETURN, Infinity) / 100;
   const sigma = clamp(nonNegative(input.volatility), 0, MAX_VOLATILITY) / 100;
 
-  // FIRE at annual frequency so the contribution rules match this simulator's
-  const fire = computeFire({
-    annualExpenses,
-    currentSavings,
-    savings: annualSavings,
-    frequency: "annual",
-    annualReturn: mean * 100,
-    withdrawalRate: input.withdrawalRate,
-  });
-  const fireNumber = fire.fireNumber;
-  const params = { annualSavings, annualExpenses, fireNumber };
-
-  const horizon = FIRE_SEARCH_MAX_YEARS + retirementYears;
-  // every life always consumes the same number of returns: changing the retirement years does not reshuffle
-  // the randomness, so scenarios stay comparable
-  const drawsPerPath = FIRE_SEARCH_MAX_YEARS + MAX_RETIREMENT_YEARS;
-  const returns = new Float64Array(drawsPerPath);
   const drawPath = historical
     ? historicalSampler(historical.returns, mulberry32(seed))
     : lognormalSampler(mean, sigma, mulberry32(seed));
+  const horizon = FIRE_SEARCH_MAX_YEARS + retirementYears;
+  return { paths, annualExpenses, currentSavings, annualSavings, retirementYears, mean, horizon, drawPath };
+}
+
+/** FIRE at annual frequency so the contribution rules match this simulator's. */
+function fireFor(setup: SimulationSetup, withdrawalRate: number) {
+  return computeFire({
+    annualExpenses: setup.annualExpenses,
+    currentSavings: setup.currentSavings,
+    savings: setup.annualSavings,
+    frequency: "annual",
+    annualReturn: setup.mean * 100,
+    withdrawalRate,
+  });
+}
+
+/** A life starting today: already retired if the savings cover the FIRE number. */
+function initialState(currentSavings: number, fireNumber: number): PathState {
+  return { wealth: currentSavings, retiredAt: currentSavings >= fireNumber ? 0 : null, depletedAt: null };
+}
+
+/** Success: reaching FIRE and the money lasting the whole retirement. */
+function succeeded(state: PathState, retirementYears: number): boolean {
+  return (
+    state.retiredAt !== null && (state.depletedAt === null || state.depletedAt > state.retiredAt + retirementYears)
+  );
+}
+
+export function simulateFire(input: MonteCarloInput, options: MonteCarloOptions = {}): MonteCarloResult {
+  const setup = setupSimulation(input, options);
+  const { paths, annualExpenses, currentSavings, annualSavings, retirementYears, mean, horizon, drawPath } = setup;
+
+  const fire = fireFor(setup, input.withdrawalRate);
+  const fireNumber = fire.fireNumber;
+  const params = { annualSavings, annualExpenses, fireNumber };
+
+  const returns = new Float64Array(DRAWS_PER_PATH);
   // wealthByYear[year][path]: each year is sorted to extract percentiles
   const wealthByYear = Array.from({ length: horizon + 1 }, () => new Float64Array(paths));
   const yearsToFire = new Float64Array(paths);
 
   let reached = 0;
-  let succeeded = 0;
+  let successes = 0;
 
   for (let path = 0; path < paths; path++) {
-    const state: PathState = {
-      wealth: currentSavings,
-      retiredAt: currentSavings >= fireNumber ? 0 : null,
-      depletedAt: null,
-    };
+    const state = initialState(currentSavings, fireNumber);
     itemAt(wealthByYear, 0)[path] = state.wealth;
     drawPath(returns);
     for (let year = 1; year <= horizon; year++) {
@@ -167,19 +200,12 @@ export function simulateFire(input: MonteCarloInput, options: MonteCarloOptions 
     }
 
     yearsToFire[path] = state.retiredAt ?? Infinity;
-    if (state.retiredAt !== null) {
-      reached++;
-      const survived = state.depletedAt === null || state.depletedAt > state.retiredAt + retirementYears;
-      if (survived) succeeded++;
-    }
+    if (state.retiredAt !== null) reached++;
+    if (succeeded(state, retirementYears)) successes++;
   }
 
   // deterministic: same rules with a constant return
-  const reference: PathState = {
-    wealth: currentSavings,
-    retiredAt: currentSavings >= fireNumber ? 0 : null,
-    depletedAt: null,
-  };
+  const reference = initialState(currentSavings, fireNumber);
   const deterministicByYear = [reference.wealth];
   for (let year = 1; year <= horizon; year++) {
     step(reference, year, mean, params);
@@ -212,9 +238,9 @@ export function simulateFire(input: MonteCarloInput, options: MonteCarloOptions 
 
   return {
     fireNumber,
-    successRate: succeeded / paths,
+    successRate: successes / paths,
     reachRate: reached / paths,
-    survivalRate: reached === 0 ? NaN : succeeded / reached,
+    survivalRate: reached === 0 ? NaN : successes / reached,
     yearsToFire: yearsPercentiles,
     deterministicYearsToFire: fire.yearsToFire,
     series,
@@ -275,14 +301,40 @@ export interface SensitivityRow {
 /**
  * Success probability for several withdrawal rates. Same seed in every row: the differences come
  * from the rate, not from chance (a high rate means a lower target but a harder retirement).
+ *
+ * Each row equals `simulateFire({ ...input, withdrawalRate: rate }, options)`'s `fireNumber` and
+ * `successRate`, computed more cheaply: a life's returns do not depend on the rate (see
+ * `DRAWS_PER_PATH`), so each life is drawn once and replayed for every rate, and the percentile
+ * series, which the rows do not need, is never built.
  */
 export function withdrawalSensitivity(
   input: MonteCarloInput,
   rates: readonly number[] = SENSITIVITY_RATES,
   options: MonteCarloOptions = {},
 ): SensitivityRow[] {
-  return rates.map((rate) => {
-    const result = simulateFire({ ...input, withdrawalRate: rate }, options);
-    return { rate, fireNumber: result.fireNumber, successRate: result.successRate };
+  if (rates.length === 0) return [];
+  const setup = setupSimulation(input, options);
+  const { paths, annualExpenses, currentSavings, annualSavings, retirementYears, horizon, drawPath } = setup;
+  const scenarios = rates.map((rate) => {
+    const fireNumber = fireFor(setup, rate).fireNumber;
+    return { rate, fireNumber, params: { annualSavings, annualExpenses, fireNumber }, successes: 0 };
   });
+
+  const returns = new Float64Array(DRAWS_PER_PATH);
+  for (let path = 0; path < paths; path++) {
+    drawPath(returns);
+    for (const scenario of scenarios) {
+      const state = initialState(currentSavings, scenario.fireNumber);
+      for (let year = 1; year <= horizon; year++) {
+        step(state, year, itemAt(returns, year - 1), scenario.params);
+        // The outcome is settled: depleted, never retiring (FIRE is only checked up to
+        // FIRE_SEARCH_MAX_YEARS), or retirement fully lived. Later steps cannot change it.
+        if (state.depletedAt !== null) break;
+        if (state.retiredAt === null ? year >= FIRE_SEARCH_MAX_YEARS : year >= state.retiredAt + retirementYears) break;
+      }
+      if (succeeded(state, retirementYears)) scenario.successes++;
+    }
+  }
+
+  return scenarios.map(({ rate, fireNumber, successes }) => ({ rate, fireNumber, successRate: successes / paths }));
 }

@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { InstrumentSearchProvider, InstrumentSearchResult, InstrumentType } from './instrument-search.js';
 import { fetchJson } from '../common/http.js';
 import { LruCache } from '../common/lru-cache.js';
+import { logSafe } from '../common/log-safe.js';
 import { YAHOO_USER_AGENT } from './yahoo-http.js';
 
 const YAHOO_SEARCH_URL = 'https://query1.finance.yahoo.com/v1/finance/search';
@@ -78,7 +79,7 @@ export class YahooInstrumentSearchProvider implements InstrumentSearchProvider {
     const result = await fetchJson(url, { timeoutMs: REQUEST_TIMEOUT_MS, headers: { 'User-Agent': YAHOO_USER_AGENT } });
     if (!result.ok) {
       // Degrade to "no results" so the UI does not break. Not cached: it is a transient failure.
-      this.logger.warn(`Yahoo search "${q}": ${result.error}`);
+      this.logger.warn(`Yahoo search "${logSafe(q)}": ${result.error}`);
       return [];
     }
     const results = parseYahooSearch(result.body);

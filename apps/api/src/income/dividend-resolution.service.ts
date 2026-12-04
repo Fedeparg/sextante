@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import {
   estimateWithStatutoryRate,
@@ -17,6 +17,9 @@ import { PriceReadService } from '../prices/price-read.service.js';
 
 /** Maximum gap between the ex-dividend date and the payment date. */
 const MAX_EX_TO_PAY_DAYS = 100;
+
+/** Payments per `UPDATE` (6 parameters each, far below Postgres' 65,535 limit). */
+const UPDATE_CHUNK_SIZE = 500;
 
 /** A symbol's market dividend per share, with the adjustment for later splits already undone. */
 type MarketDividend = { exDate: string; amount: number; currency: string };
@@ -63,19 +66,34 @@ export class DividendResolutionService {
     });
     if (updates.length === 0) return 0;
 
-    // All in one transaction: a single commit round trip instead of one per payment.
+    // One `UPDATE … FROM (VALUES …)` per chunk, all in one transaction: a few round trips instead
+    // of one per payment. The parameters of a VALUES list arrive untyped (text), hence the casts.
     await this.db.transaction(async (tx) => {
-      for (const { id, result } of updates) {
+      for (let i = 0; i < updates.length; i += UPDATE_CHUNK_SIZE) {
+        const values = sql.join(
+          updates
+            .slice(i, i + UPDATE_CHUNK_SIZE)
+            .map(
+              ({ id, result }) =>
+                sql`(${id}::uuid, ${String(result.gross)}::numeric, ${result.grossSource}::varchar, ${
+                  result.origin === null ? null : String(result.origin)
+                }::numeric, ${result.originSource}::varchar, ${String(result.spain)}::numeric)`,
+            ),
+          sql`, `,
+        );
         await tx
           .update(incomeEvents)
           .set({
-            gross: String(result.gross),
-            grossSource: result.grossSource,
-            withholdingOrigin: result.origin === null ? null : String(result.origin),
-            withholdingOriginSource: result.originSource,
-            withholdingSpain: String(result.spain),
+            gross: sql`resolved.gross`,
+            grossSource: sql`resolved.gross_source`,
+            withholdingOrigin: sql`resolved.withholding_origin`,
+            withholdingOriginSource: sql`resolved.withholding_origin_source`,
+            withholdingSpain: sql`resolved.withholding_spain`,
           })
-          .where(eq(incomeEvents.id, id));
+          .from(
+            sql`(values ${values}) as resolved(id, gross, gross_source, withholding_origin, withholding_origin_source, withholding_spain)`,
+          )
+          .where(eq(incomeEvents.id, sql`resolved.id`));
       }
     });
     this.logger.log(`Dividends completed with market data or an estimate: ${updates.length}`);

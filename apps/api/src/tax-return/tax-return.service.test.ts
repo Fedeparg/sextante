@@ -77,6 +77,33 @@ describe('TaxReturnService (Postgres integration)', () => {
     );
   }
 
+  it('reports the hand-computed FIFO gain and tax of a sale spanning two lots with fees', async () => {
+    const userId = await insertUser(db, 'a@example.com');
+    const positionId = await seedPositionId(userId, 'IWDA', 'EUR');
+    await db
+      .insert(positionLots)
+      .values([
+        makeLot(userId, positionId, { kind: 'buy', quantity: '10', price: '100', fees: '1', tradedAt: '2024-03-01' }),
+        makeLot(userId, positionId, { kind: 'buy', quantity: '10', price: '120', fees: '0', tradedAt: '2024-06-01' }),
+        makeLot(userId, positionId, { kind: 'sell', quantity: '15', price: '150', fees: '2', tradedAt: '2025-02-01' }),
+      ]);
+    getRates.mockResolvedValue({});
+
+    const report = await service.build(userId, 2025);
+
+    // Hand-derived (FIFO, art. 37.2 LIRPF; fees are gastos inherentes, art. 35 LIRPF):
+    //   acquisition = 10 x 100 + 1 (all of lot 1) + 5 x 120 (half of lot 2)  = 1,601
+    //   transfer    = 15 x 150 - 2                                          = 2,248
+    //   gain        = 647, all in the first savings bracket (19% up to 6,000) -> tax 122.93
+    expect(report.availableYears).toEqual([2025]);
+    const sale = itemAt(report.gains?.sales ?? [], 0);
+    expect(sale.acquisitionValue).toBeCloseTo(1601, 9);
+    expect(sale.transferValue).toBeCloseTo(2248, 9);
+    expect(sale.gain).toBeCloseTo(647, 9);
+    expect(report.gains?.total).toBeCloseTo(647, 9);
+    expect(report.gains?.tax.tax).toBeCloseTo(122.93, 2);
+  });
+
   it('matches what the core computes from the same data (sales, payments and pending balance)', async () => {
     const userId = await insertUser(db, 'a@example.com');
     const eur = await seedPositionId(userId, 'IWDA', 'EUR');

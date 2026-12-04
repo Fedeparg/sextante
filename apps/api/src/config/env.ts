@@ -100,6 +100,16 @@ const appEnvSchema = z
       if (!env.APP_URL.startsWith('https://')) {
         ctx.addIssue({ code: 'custom', path: ['APP_URL'], message: 'must start with https:// in production' });
       }
+      // The dev transport writes every magic link to the log: in production, anyone who can read
+      // `docker logs` could sign in as any user. `dev` is also the default, so a missing variable
+      // must fail loudly rather than silently stop sending emails.
+      if (env.EMAIL_TRANSPORT === 'dev') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['EMAIL_TRANSPORT'],
+          message: 'must be "resend" in production (the dev transport logs magic links)',
+        });
+      }
     }
     // No default sender: the sending domain belongs to each deployment, and it is better to find
     // out at startup than when a user tries to sign in.

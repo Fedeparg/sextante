@@ -1,6 +1,7 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { FIRE_SEARCH_MAX_YEARS } from '@sextante/core/calculators/fire';
 import { MAX_RETIREMENT_YEARS, MAX_VOLATILITY } from '@sextante/core/calculators/fire-montecarlo';
+import { frequency } from '@sextante/core/calculators/schema-helpers';
+import { BREAKDOWN_GROUPS } from '@sextante/core/portfolio/breakdown';
 import {
   computeGoalProgress,
   resolveGoalTarget,
@@ -10,12 +11,12 @@ import {
 import { z } from 'zod';
 
 import { fiscalYearSchema } from '../../common/dto/fiscal-year.js';
+import { currencySchema } from '../../common/dto/primitives.js';
 import type { PortfolioValuationService } from '../../portfolio/portfolio-valuation.service.js';
 import type { SavedScenariosService } from '../../scenarios/saved-scenarios.service.js';
 import type { TaxReturnService } from '../../tax-return/tax-return.service.js';
 import { jsonResult } from '../mcp-results.js';
 import { InvalidToolInputError } from '../tool-errors.js';
-import { BREAKDOWN_VALUES, CURRENCY_VALUES, FREQUENCY_VALUES } from './tool-schemas.js';
 import type { ToolRunner } from './tool-runner.js';
 
 export type AnalysisToolDeps = {
@@ -35,8 +36,8 @@ const GOAL_TARGET_ERRORS: Record<GoalTargetError, string> = {
  * Portfolio analysis tools (scope `portfolio:read`): what the web app computes over the user's
  * data, with the same `@sextante/core` functions.
  */
-export function registerAnalysisTools(server: McpServer, runner: ToolRunner, deps: AnalysisToolDeps): void {
-  server.registerTool(
+export function registerAnalysisTools(runner: ToolRunner, deps: AnalysisToolDeps): void {
+  runner.readTool(
     'get_realised_gains',
     {
       title: 'Realised capital gains by tax year (for the Renta tax return)',
@@ -63,16 +64,13 @@ export function registerAnalysisTools(server: McpServer, runner: ToolRunner, dep
           .optional()
           .describe('Tax year (ejercicio). Without a value, returns every tax year with sales.'),
       },
-      annotations: { readOnlyHint: true },
     },
-    ({ year }) =>
-      runner.run('get_realised_gains', async () =>
-        // Same computation as `get_tax_return_report` and the REST API (`TaxReturnService`).
-        jsonResult(await deps.taxReturn.realisedGains(runner.userId, year)),
-      ),
+    async ({ year }) =>
+      // Same computation as `get_tax_return_report` and the REST API (`TaxReturnService`).
+      jsonResult(await deps.taxReturn.realisedGains(runner.userId, year)),
   );
 
-  server.registerTool(
+  runner.readTool(
     'get_tax_return_report',
     {
       title: 'Savings base of a tax year (to fill in Renta WEB)',
@@ -103,13 +101,11 @@ export function registerAnalysisTools(server: McpServer, runner: ToolRunner, dep
           .optional()
           .describe('Tax year (ejercicio). Without a value, the latest tax year with sales or payments.'),
       },
-      annotations: { readOnlyHint: true },
     },
-    ({ year }) =>
-      runner.run('get_tax_return_report', async () => jsonResult(await deps.taxReturn.build(runner.userId, year))),
+    async ({ year }) => jsonResult(await deps.taxReturn.build(runner.userId, year)),
   );
 
-  server.registerTool(
+  runner.readTool(
     'get_portfolio_breakdown',
     {
       title: 'Portfolio breakdown',
@@ -119,18 +115,15 @@ export function registerAnalysisTools(server: McpServer, runner: ToolRunner, dep
         'without a price or in a non-convertible currency are left out and counted; ' +
         'derivatives are not included. Read-only.',
       inputSchema: {
-        groupBy: z.enum(BREAKDOWN_VALUES).describe('Grouping: asset (by security), broker or currency.'),
-        display: z.enum(CURRENCY_VALUES).optional().describe('Currency of the breakdown (default EUR).'),
+        groupBy: z.enum(BREAKDOWN_GROUPS).describe('Grouping: asset (by security), broker or currency.'),
+        display: currencySchema.optional().describe('Currency of the breakdown (default EUR).'),
       },
-      annotations: { readOnlyHint: true },
     },
-    ({ groupBy, display }) =>
-      runner.run('get_portfolio_breakdown', async () =>
-        jsonResult(await deps.valuation.breakdown(runner.userId, display ?? 'EUR', groupBy)),
-      ),
+    async ({ groupBy, display }) =>
+      jsonResult(await deps.valuation.breakdown(runner.userId, display ?? 'EUR', groupBy)),
   );
 
-  server.registerTool(
+  runner.readTool(
     'get_fire_goal_progress',
     {
       title: 'Portfolio progress towards the FIRE goal',
@@ -162,7 +155,7 @@ export function registerAnalysisTools(server: McpServer, runner: ToolRunner, dep
           .optional()
           .describe('Amount mode: term in whole years.'),
         contribution: z.number().min(0).max(1e12).describe('Contribution per period.'),
-        frequency: z.enum(FREQUENCY_VALUES).optional().describe('Contribution frequency (default monthly).'),
+        frequency,
         annualReturn: z.number().min(-99).max(100).describe('Expected REAL annual return, on a base of 100.'),
         volatility: z
           .number()
@@ -176,11 +169,10 @@ export function registerAnalysisTools(server: McpServer, runner: ToolRunner, dep
           .max(MAX_RETIREMENT_YEARS)
           .optional()
           .describe('Years the money must last, for the Monte Carlo simulation.'),
-        display: z.enum(CURRENCY_VALUES).optional().describe('Currency of the goal and the portfolio (default EUR).'),
+        display: currencySchema.optional().describe('Currency of the goal and the portfolio (default EUR).'),
       },
-      annotations: { readOnlyHint: true },
     },
-    ({
+    async ({
       volatility,
       retirementYears,
       display,
@@ -191,38 +183,37 @@ export function registerAnalysisTools(server: McpServer, runner: ToolRunner, dep
       targetYears,
       contribution,
       annualReturn,
-    }) =>
-      runner.run('get_fire_goal_progress', async () => {
-        const resolved = resolveGoalTarget({ annualExpenses, withdrawalRate, targetAmount, targetYears });
-        if ('error' in resolved) {
-          throw new InvalidToolInputError(GOAL_TARGET_ERRORS[resolved.error]);
-        }
-        const currency = display ?? 'EUR';
-        const { aggregate } = await deps.valuation.valuate(runner.userId, currency);
-        const progress = {
-          contribution,
-          annualReturn,
-          frequency: frequency ?? 'monthly',
-          currentValue: aggregate.marketValue,
-        } as const;
-        const outcome = computeGoalProgress(resolved.target, progress);
-        const header = {
-          display: currency,
-          // How many positions count towards the current value: those without a price do not.
-          valuedPositions: aggregate.valued,
-          totalPositions: aggregate.total,
-        };
-        const simulation =
-          resolved.target.mode === 'fire' && volatility !== undefined && retirementYears !== undefined
-            ? simulatePortfolioGoal({ ...progress, ...resolved.target, volatility, retirementYears })
-            : undefined;
-        // `mode` goes first on purpose: it is the key order the client sees.
-        const { mode, ...result } = outcome;
-        return jsonResult({ mode, ...header, ...result, ...(simulation ? { simulation } : {}) });
-      }),
+    }) => {
+      const resolved = resolveGoalTarget({ annualExpenses, withdrawalRate, targetAmount, targetYears });
+      if ('error' in resolved) {
+        throw new InvalidToolInputError(GOAL_TARGET_ERRORS[resolved.error]);
+      }
+      const currency = display ?? 'EUR';
+      const { aggregate } = await deps.valuation.valuate(runner.userId, currency);
+      const progress = {
+        contribution,
+        annualReturn,
+        frequency: frequency ?? 'monthly',
+        currentValue: aggregate.marketValue,
+      } as const;
+      const outcome = computeGoalProgress(resolved.target, progress);
+      const header = {
+        display: currency,
+        // How many positions count towards the current value: those without a price do not.
+        valuedPositions: aggregate.valued,
+        totalPositions: aggregate.total,
+      };
+      const simulation =
+        resolved.target.mode === 'fire' && volatility !== undefined && retirementYears !== undefined
+          ? simulatePortfolioGoal({ ...progress, ...resolved.target, volatility, retirementYears })
+          : undefined;
+      // `mode` goes first on purpose: it is the key order the client sees.
+      const { mode, ...result } = outcome;
+      return jsonResult({ mode, ...header, ...result, ...(simulation ? { simulation } : {}) });
+    },
   );
 
-  server.registerTool(
+  runner.readTool(
     'list_saved_scenarios',
     {
       title: 'Saved calculator scenarios',
@@ -233,12 +224,10 @@ export function registerAnalysisTools(server: McpServer, runner: ToolRunner, dep
       inputSchema: {
         slug: z.string().max(64).optional().describe('Only those of one calculator (e.g. independencia-financiera).'),
       },
-      annotations: { readOnlyHint: true },
     },
-    ({ slug }) =>
-      runner.run('list_saved_scenarios', async () => {
-        const scenarios = await deps.scenarios.findAllByUser(runner.userId, slug);
-        return jsonResult({ scenarios });
-      }),
+    async ({ slug }) => {
+      const scenarios = await deps.scenarios.findAllByUser(runner.userId, slug);
+      return jsonResult({ scenarios });
+    },
   );
 }

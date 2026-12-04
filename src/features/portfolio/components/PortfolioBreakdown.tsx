@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { paletteColor } from "@/shared/charts/palette";
 import { BREAKDOWN_GROUPS, buildBreakdown, type BreakdownGroupBy } from "@sextante/core/portfolio/breakdown";
 import { useFormat } from "@/shared/format/use-format";
+import ChoiceSelect from "@/shared/ui/ChoiceSelect";
 import type { PriceInfo, Position } from "@sextante/core/portfolio/types";
 
 type Props = {
@@ -53,17 +54,13 @@ export default function PortfolioBreakdown({ positions, prices, rates, display }
         <h2 className="text-base font-semibold text-foreground">{t("title")}</h2>
         <label className="flex items-center gap-2 text-xs text-muted">
           <span className="sr-only">{t("groupByLabel")}</span>
-          <select
+          <ChoiceSelect
             value={groupBy}
-            onChange={(e) => setGroupBy(e.target.value as BreakdownGroupBy)}
+            options={BREAKDOWN_GROUPS}
+            optionLabel={(group) => t(`group.${group}`)}
+            onChange={setGroupBy}
             className="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-foreground"
-          >
-            {BREAKDOWN_GROUPS.map((group) => (
-              <option key={group} value={group}>
-                {t(`group.${group}`)}
-              </option>
-            ))}
-          </select>
+          />
         </label>
       </div>
 

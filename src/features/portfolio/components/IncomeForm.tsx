@@ -8,6 +8,7 @@ import { SUPPORTED_CURRENCIES } from "@sextante/core/contracts";
 import { todayUtc } from "@sextante/core/dates";
 import { validateIncomeForm } from "@/features/portfolio/model/form-validation";
 import Button from "@/shared/ui/Button";
+import ChoiceSelect from "@/shared/ui/ChoiceSelect";
 import DecimalField, { useDecimalText } from "@/shared/ui/DecimalField";
 import { inputClass } from "@/shared/ui/field-classes";
 import FormField from "@/shared/ui/FormField";
@@ -64,18 +65,14 @@ export default function IncomeForm({ editing, defaults, submitting, onSubmit, on
       <div className="grid grid-cols-1 gap-3 @xs:grid-cols-2">
         <FormField label={t("kind")}>
           {(control) => (
-            <select
+            <ChoiceSelect
               {...control}
               value={kind}
-              onChange={(e) => setKind(e.target.value as IncomeKind)}
+              options={INCOME_KINDS}
+              optionLabel={(option) => t(`kinds.${option}`)}
+              onChange={setKind}
               className={inputClass}
-            >
-              {INCOME_KINDS.map((option) => (
-                <option key={option} value={option}>
-                  {t(`kinds.${option}`)}
-                </option>
-              ))}
-            </select>
+            />
           )}
         </FormField>
         <FormField label={t("paidAt")}>

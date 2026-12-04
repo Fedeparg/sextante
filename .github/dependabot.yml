@@ -1,5 +1,14 @@
 version: 2
 
+# Update policy, written down here rather than only as `@dependabot ignore` comments (those are
+# stored server-side, bound to one major, and invisible in the repo):
+#   - Weekly npm, minor and patch grouped into one PR, majors one by one.
+#   - Majors that were evaluated and rejected are ignored below, with the reason. Revisit them by
+#     deleting the entry, not by merging a Dependabot PR.
+#   - `cooldown`: a release must be a few days old before Dependabot proposes it. A merge to main
+#     deploys to production within minutes, so a freshly published (possibly compromised) version
+#     should not be one click away. Security updates are not delayed by it.
+
 updates:
   # Frontend (root of the pnpm workspace). `directory: /` also covers apps/api
   # because Dependabot resolves the workspace from the root pnpm-lock.yaml.
@@ -8,31 +17,75 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
     groups:
       # Groups patch/minor updates into a single PR so the repo is not flooded.
       minor-and-patch:
         update-types:
           - minor
           - patch
+    ignore:
+      # ESLint 10: eslint-plugin-react (via eslint-config-next) still declares eslint ^9 and
+      # uses an API ESLint 10 removed. Check `npm info eslint-plugin-react@latest peerDependencies`.
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      - dependency-name: '@eslint/js'
+        update-types: [version-update:semver-major]
+      # TypeScript 7: typescript-eslint requires typescript < 6.1. Check
+      # `npm info typescript-eslint@latest peerDependencies`.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # Node types follow the runtime, which stays on the Node 24 LTS line.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 5
 
+  # Dockerfile.web and Dockerfile.backup.
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 5
+    ignore:
+      # Node 24 is the LTS line; other majors are adopted deliberately, not from a PR.
+      # Docker tags are not strict semver, so the ignore is an explicit version range.
+      - dependency-name: node
+        versions: ['>= 25']
+      # A Postgres major cannot start on the existing data directory: it needs a planned
+      # dump/restore or pg_upgrade of the production volume (and pg_dump in the backup image
+      # must match the server). Never take it from a Dependabot PR. Raise the bound by hand
+      # as part of a planned upgrade.
+      - dependency-name: postgres
+        versions: ['>= 18']
 
   # The API image lives in its own directory, which `/` does not walk.
   - package-ecosystem: docker
     directory: /apps/api
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 5
+    ignore:
+      - dependency-name: node
+        versions: ['>= 25']
 
-  # Service images (postgres, caddy…) in the Compose files.
+  # Service images (postgres, umami) in the Compose files.
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 5
+    ignore:
+      # Same reason as the Dockerfiles: a Postgres major needs a planned data migration.
+      - dependency-name: postgres
+        versions: ['>= 18']

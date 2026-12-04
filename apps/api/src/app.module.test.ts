@@ -95,7 +95,7 @@ describe('AppModule (application startup)', () => {
 
     await emitter.emitAsync(POSITION_CREATED_EVENT, { userId: 'test-event' });
 
-    expect(backfillUser).toHaveBeenCalledWith('test-event');
+    expect(backfillUser).toHaveBeenCalledWith('test-event', { invalidateFrom: null });
     await app.close();
   });
 });

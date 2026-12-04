@@ -12,15 +12,12 @@ import {
   readMarkdownFile,
 } from "@/shared/content/localized-markdown";
 import { renderMarkdown } from "@/shared/content/markdown";
+import { isOneOf } from "@/shared/is-one-of";
 import { asLocale } from "@/i18n/types";
 
 /** Difficulty levels used to group the articles in the index. */
 export const WIKI_LEVELS = ["basico", "intermedio", "avanzado"] as const;
 export type WikiLevel = (typeof WIKI_LEVELS)[number];
-
-function isWikiLevel(value: unknown): value is WikiLevel {
-  return typeof value === "string" && (WIKI_LEVELS as readonly string[]).includes(value);
-}
 
 /** Metadata (frontmatter) of a wiki article. */
 export interface ArticleMeta {
@@ -59,7 +56,7 @@ function toStringArray(value: unknown): string[] {
 }
 
 function parseArticleMeta(slug: string, data: Record<string, unknown>): ArticleMeta {
-  const level = isWikiLevel(data.level) ? data.level : "basico";
+  const level = isOneOf(WIKI_LEVELS, data.level) ? data.level : "basico";
   return {
     slug,
     title: typeof data.title === "string" ? data.title : slug,

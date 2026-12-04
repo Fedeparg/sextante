@@ -10,6 +10,7 @@ import { signedTone } from "@/shared/format/signed-tone";
 import { useFormat } from "@/shared/format/use-format";
 import CopyValue from "@/shared/ui/CopyValue";
 import DataTable, { type DataTableColumn } from "@/shared/ui/DataTable";
+import Metric from "@/shared/ui/Metric";
 import Notice from "@/shared/ui/Notice";
 import { formatTaxBox } from "@sextante/core/money";
 import ClassifySelect from "./ClassifySelect";
@@ -53,26 +54,20 @@ export default function SalesBlocks({ year, showFx, assetClasses, boxes }: Props
       <h2 className="text-lg font-semibold text-foreground">{t("salesTitle")}</h2>
 
       <dl className={`grid grid-cols-1 gap-4 ${showFx ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
-        <div className="flex flex-col gap-1">
-          <dt className="text-sm text-muted">{t("gains")}</dt>
-          <dd className="text-lg font-semibold tabular-nums text-success">{eur(year.gains)}</dd>
-        </div>
-        <div className="flex flex-col gap-1">
-          <dt className="text-sm text-muted">{t("losses")}</dt>
-          <dd className="text-lg font-semibold tabular-nums text-danger">{eur(year.losses)}</dd>
-        </div>
+        <Metric label={t("gains")} tone="text-success">
+          {eur(year.gains)}
+        </Metric>
+        <Metric label={t("losses")} tone="text-danger">
+          {eur(year.losses)}
+        </Metric>
         {showFx && (
-          <div className="flex flex-col gap-1">
-            <dt className="text-sm text-muted">{t("fxDifference")}</dt>
-            <dd className={`text-lg font-semibold tabular-nums ${signedTone(year.fxDifference)}`}>
-              {signed(year.fxDifference)}
-            </dd>
-          </div>
+          <Metric label={t("fxDifference")} tone={signedTone(year.fxDifference)}>
+            {signed(year.fxDifference)}
+          </Metric>
         )}
-        <div className="flex flex-col gap-1">
-          <dt className="text-sm text-muted">{t("net")}</dt>
-          <dd className={`text-lg font-semibold tabular-nums ${signedTone(year.total)}`}>{signed(year.total)}</dd>
-        </div>
+        <Metric label={t("net")} tone={signedTone(year.total)}>
+          {signed(year.total)}
+        </Metric>
       </dl>
 
       {!boxes && <p className="text-xs text-muted">{t("noBoxes", { year: year.year })}</p>}
