@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { computeBuyVsRent } from "@sextante/core/calculators/hipoteca-vs-alquiler";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -35,7 +35,7 @@ describe("BuyVsRentCalculator result summary (mobile)", () => {
   });
 
   it.each(["es", "en"] as const)(
-    "in %s, states the verdict before the first field and links to the result",
+    "in %s, states the verdict before the first field and jumps to the result",
     (locale) => {
       renderWithIntl(
         <CalculatorStateProvider slug="hipoteca-vs-alquiler">
@@ -59,11 +59,11 @@ describe("BuyVsRentCalculator result summary (mobile)", () => {
       if (!firstField) throw new Error("No fields rendered");
       expect(summary.compareDocumentPosition(firstField) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-      const jump = within(summary).getByRole("link", { name: messages.calculator.summary.jump });
-      const targetId = jump.getAttribute("href")?.replace(/^#/, "") ?? "";
-      const target = document.getElementById(targetId);
-      expect(target).not.toBeNull();
-      expect(target).toHaveTextContent(texts.buyNetCost);
+      // A button, not an `#id` link: a fragment would stick to the URL and to "Copy link".
+      const jump = within(summary).getByRole("button", { name: messages.calculator.summary.jump });
+      fireEvent.click(jump);
+      expect(document.activeElement).toHaveTextContent(texts.buyNetCost);
+      expect(window.location.hash).toBe("");
     },
   );
 });
