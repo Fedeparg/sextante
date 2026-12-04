@@ -129,8 +129,8 @@ export interface LotWalk {
    */
   bonusIssueIds: string[];
   /**
-   * Only with `trackOpenLots`: open lots right after each sale (key: the sale's id), with the
-   * units at that moment. Not part of the serialisable result.
+   * Only with `trackOpenLots`: open lots right after each sale and each fund transfer out-leg
+   * (key: that lot's id), with the units at that moment. Not part of the serialisable result.
    */
   openAfterSale?: ReadonlyMap<string, readonly { lotId: string; quantity: number }[]>;
 }
@@ -303,6 +303,10 @@ export function walkLots(lots: readonly TradeLot[], options: WalkLotsOptions = {
       const matched = takeFifo(open, lot.quantity);
       const quantity = matched.reduce((sum, piece) => sum + piece.quantity, 0);
       transfers.push({ lotId: lot.id, transferId: transferIdOf(lot), tradedAt: lot.tradedAt, quantity, matched });
+      openAfterSale?.set(
+        lot.id,
+        open.map((l) => ({ lotId: l.lotId, quantity: l.quantity })),
+      );
       continue;
     }
 
