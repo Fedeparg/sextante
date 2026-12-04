@@ -110,4 +110,36 @@ describe("DemoPortfolio", () => {
     // es-ES does not group four-digit amounts: "+1428,00 €".
     for (const row of rows) expect(row.textContent).toContain(es.formatSignedCurrency(1428, "EUR"));
   });
+
+  it("lists the positions read-only and renders no control that needs an account", () => {
+    const { container } = renderWithIntl(<DemoPortfolio />);
+
+    const positions = screen.getByRole("region", { name: "Posiciones" });
+    for (const position of demo.positions) {
+      expect(within(positions).getAllByText(position.name ?? position.ticker).length).toBeGreaterThan(0);
+      // A row does not open the detail panel: it would load the trades from the API and offer
+      // editing, deleting and recording trades.
+      expect(
+        within(positions).queryByRole("button", { name: new RegExp(position.ticker.replace(".", "\\.")) }),
+      ).toBeNull();
+    }
+    // Searching and filtering only read what is on screen: they stay.
+    expect(within(positions).getByRole("searchbox", { name: "Buscar posiciones" })).toBeInTheDocument();
+
+    // Nothing that writes: no add, import, goal, income or carried-loss forms…
+    expect(container.querySelector("form")).toBeNull();
+    for (const text of [
+      "Añadir posición",
+      "Importar de Trade Republic",
+      "Definirlo",
+      /Ver y editar los cobros/,
+      /Pérdidas de años anteriores pendientes/,
+    ]) {
+      expect(screen.queryByText(text)).toBeNull();
+    }
+    // …no classification control in the report (every sample position has an asset class)…
+    expect(Object.values(demo.realisedGains.assetClasses)).not.toContain(null);
+    // …and no link into the private portfolio, which would only bounce the visitor to the login.
+    expect(container.querySelectorAll('a[href^="/portfolio"], a[href^="/en/portfolio"]')).toHaveLength(0);
+  });
 });
