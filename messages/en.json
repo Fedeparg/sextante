@@ -1826,6 +1826,7 @@
           "UNSUPPORTED_CURRENCY": "It is in a currency Sextante does not support. None of its trades will be imported.",
           "UNSUPPORTED_INSTRUMENT": "Its amount is not quantity × price (a bond quoted in %, an option): Sextante cannot compute it. None of its trades will be imported.",
           "CORPORATE_ACTION": "It has a corporate event with units (rights, exchanges) that Sextante cannot apply. None of its trades will be imported.",
+          "UNCLEAR_EXCHANGE_RATE": "It is quoted in pence and its exchange rate reads neither per pound nor per penny. None of its trades will be imported.",
           "UNEXPECTED": "This position cannot be imported."
         },
         "confirm": "Import {count, plural, one {# transaction} other {# transactions}}",
@@ -1876,6 +1877,7 @@
           "UNSUPPORTED_CURRENCY": "Unsupported currency.",
           "UNSUPPORTED_INSTRUMENT": "Its amount is not quantity × price (a bond, an option).",
           "CORPORATE_ACTION": "It has a corporate event Sextante cannot apply.",
+          "UNCLEAR_EXCHANGE_RATE": "Unreadable pence exchange rate.",
           "UNEXPECTED": "Unexpected error. Please try again later."
         },
         "pricesNote": "Prices for the new positions may take a few minutes to appear.",

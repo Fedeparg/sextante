@@ -101,7 +101,9 @@ export type ImportBlockReason =
   /** Value ≠ quantity × price: a bond quoted as a percentage, an option with a multiplier. */
   | "UNSUPPORTED_INSTRUMENT"
   /** A row with units but no price or cash (rights, a split leg) that cannot be modelled. */
-  | "CORPORATE_ACTION";
+  | "CORPORATE_ACTION"
+  /** A pence (GBX) row whose exchange rate is neither per pound nor per penny. */
+  | "UNCLEAR_EXCHANGE_RATE";
 
 /** An instrument left out of the import, with the first line that blocks it. */
 export type ImportBlockedInstrument = { isin: string; name: string; reason: ImportBlockReason; line: number };

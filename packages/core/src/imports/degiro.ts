@@ -189,6 +189,18 @@ type ParsedRow =
 const PENCE = "GBX";
 
 /**
+ * GBP per EUR of a pence row's rate, chosen by its magnitude, never by which reading fits (on a
+ * tiny trade both fit the EUR value within rounding). GBP per EUR has stayed within about
+ * 0.69–0.98 since 1999: a rate in [0.4, 2] is per pound; one in [40, 200] is per penny (÷ 100).
+ * Anything else is ambiguous: `null`.
+ */
+function perPoundRate(rate: bigint): bigint | null {
+  if (rate >= (ONE * 4n) / 10n && rate <= ONE * 2n) return rate;
+  if (rate >= ONE * 40n && rate <= ONE * 200n) return rate / 100n;
+  return null;
+}
+
+/**
  * Reads one data row. A row that cannot be read throws `INVALID_ROW` with its line (the file is
  * not this export, or was edited); a well-formed row Sextante cannot model blocks its instrument.
  */
@@ -272,15 +284,13 @@ function parseRow(record: CsvRecord, decimalComma: boolean): ParsedRow {
       if (feesEur !== 0n) throw invalidRow(line, "a foreign-currency row has no exchange rate for its fees");
     } else {
       // The rate is units of the currency per EUR: |local value| / rate must give the EUR value.
-      // In pence it may be quoted per penny: then it is 100 times the per-pound rate.
+      const perUnit = inPence ? perPoundRate(rate) : rate;
+      if (perUnit === null) return { line, block: "UNCLEAR_EXCHANGE_RATE", isin, name };
       const eur = absUnits(valueEur);
-      const fits = (perEur: bigint) =>
-        perEur > 0n && absUnits((absUnits(localValue) * ONE) / perEur - eur) <= ONE / 50n + eur / 100n;
-      const perPound = [rate, ...(inPence ? [rate / 100n] : [])].find(fits);
-      if (perPound === undefined) {
+      if (absUnits((absUnits(localValue) * ONE) / perUnit - eur) > ONE / 50n + eur / 100n) {
         throw invalidRow(line, "the exchange rate does not turn the local value into the EUR value");
       }
-      feesInCurrency = multiply(feesEur, perPound);
+      feesInCurrency = multiply(feesEur, perUnit);
     }
   }
 

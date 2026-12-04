@@ -1826,6 +1826,7 @@
           "UNSUPPORTED_CURRENCY": "Está en una divisa que Sextante no admite. No se importará ninguna de sus operaciones.",
           "UNSUPPORTED_INSTRUMENT": "Su importe no es cantidad × precio (un bono cotizado en %, una opción): Sextante no puede calcularlo. No se importará ninguna de sus operaciones.",
           "CORPORATE_ACTION": "Tiene un evento corporativo con participaciones (derechos, canjes) que Sextante no sabe aplicar. No se importará ninguna de sus operaciones.",
+          "UNCLEAR_EXCHANGE_RATE": "Cotiza en peniques y su tipo de cambio no se puede leer ni por libra ni por penique. No se importará ninguna de sus operaciones.",
           "UNEXPECTED": "No se puede importar esta posición."
         },
         "confirm": "Importar {count, plural, one {# operación} other {# operaciones}}",
@@ -1876,6 +1877,7 @@
           "UNSUPPORTED_CURRENCY": "Divisa no admitida.",
           "UNSUPPORTED_INSTRUMENT": "Su importe no es cantidad × precio (bono, opción).",
           "CORPORATE_ACTION": "Tiene un evento corporativo que Sextante no sabe aplicar.",
+          "UNCLEAR_EXCHANGE_RATE": "Tipo de cambio en peniques ilegible.",
           "UNEXPECTED": "Error inesperado. Inténtalo de nuevo más tarde."
         },
         "pricesNote": "Los precios de las posiciones nuevas pueden tardar unos minutos en aparecer.",
