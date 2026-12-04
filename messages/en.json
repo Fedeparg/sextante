@@ -1981,7 +1981,8 @@
       "loadError": "Your data could not be loaded. Reload the page in a moment; no report is shown so you don't get incomplete figures."
     },
     "demo": {
-      "summaryTitle": "Summary"
+      "summaryTitle": "Summary",
+      "positionsTitle": "Positions"
     }
   },
   "account": {

@@ -1981,7 +1981,8 @@
       "loadError": "No se pudieron cargar tus datos. Recarga la página en unos momentos; no se muestra ningún informe para no darte cifras incompletas."
     },
     "demo": {
-      "summaryTitle": "Resumen"
+      "summaryTitle": "Resumen",
+      "positionsTitle": "Posiciones"
     }
   },
   "account": {

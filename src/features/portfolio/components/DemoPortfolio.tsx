@@ -10,6 +10,7 @@ import { PortfolioDemoProvider } from "@/features/portfolio/portfolio-demo";
 import DisplayCurrencySelect from "./DisplayCurrencySelect";
 import { StaticPortfolioDataProvider } from "./PortfolioDataProvider";
 import PortfolioSummaryTab from "./PortfolioSummaryTab";
+import PositionsBrowser from "./PositionsBrowser";
 import RealisedGainsReport from "./RealisedGainsReport";
 
 /** Built once per page load: the sample is static and deterministic. */
@@ -27,6 +28,7 @@ export default function DemoPortfolio() {
   const t = useTranslations("portfolio.demo");
   const tTax = useTranslations("portfolio.taxReturn");
   const summaryId = useId();
+  const positionsId = useId();
   const taxId = useId();
 
   return (
@@ -46,6 +48,13 @@ export default function DemoPortfolio() {
               <DisplayCurrencySelect />
             </div>
             <PortfolioSummaryTab />
+          </section>
+
+          <section aria-labelledby={positionsId} className="flex flex-col gap-4">
+            <h2 id={positionsId} className="text-xl font-semibold text-foreground">
+              {t("positionsTitle")}
+            </h2>
+            <PositionsBrowser />
           </section>
 
           <section aria-labelledby={taxId} className="flex flex-col gap-4">

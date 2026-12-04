@@ -22,6 +22,8 @@ type Props = {
   summary: IncomeYear | undefined;
   /** Income for the tax year, in its currency. */
   events: readonly IncomeEvent[];
+  /** Offers adding, editing and deleting income; off in the read-only demo. */
+  editable?: boolean;
 };
 
 /**
@@ -30,7 +32,7 @@ type Props = {
  * up in the draft return) from what must be added by hand. Data comes from the server; the page
  * is refreshed after every change.
  */
-export default function IncomeSection({ year, boxes, summary, events }: Props) {
+export default function IncomeSection({ year, boxes, summary, events, editable = true }: Props) {
   const t = useTranslations("portfolio.income");
   const router = useRouter();
   // The refresh runs in a transition: while the new server data arrives the form keeps
@@ -79,21 +81,23 @@ export default function IncomeSection({ year, boxes, summary, events }: Props) {
         <Notice variant="warning">{t("originEstimated", { count: summary.originEstimated })}</Notice>
       )}
 
-      <details className="group rounded-xl border border-border">
-        <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-foreground">
-          {t("manageTitle", { count: events.length })}
-        </summary>
-        <div className="border-t border-border p-4">
-          <IncomeManager
-            income={events}
-            defaults={{ kind: "interest", positionId: null, isin: null, name: null, country: null, currency: "EUR" }}
-            submitting={mutations.submitting || refreshing}
-            errorKey={mutations.errorKey}
-            save={mutations.save}
-            remove={mutations.remove}
-          />
-        </div>
-      </details>
+      {editable && (
+        <details className="group rounded-xl border border-border">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-foreground">
+            {t("manageTitle", { count: events.length })}
+          </summary>
+          <div className="border-t border-border p-4">
+            <IncomeManager
+              income={events}
+              defaults={{ kind: "interest", positionId: null, isin: null, name: null, country: null, currency: "EUR" }}
+              submitting={mutations.submitting || refreshing}
+              errorKey={mutations.errorKey}
+              save={mutations.save}
+              remove={mutations.remove}
+            />
+          </div>
+        </details>
+      )}
     </section>
   );
 }

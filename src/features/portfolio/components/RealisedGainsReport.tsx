@@ -18,6 +18,7 @@ import { buildIncomeCsv, incomeCsvTexts } from "@/features/portfolio/model/incom
 import { buildRealisedGainsCsv, realisedGainsCsvHeaders } from "@/features/portfolio/model/realised-gains-csv";
 import { taxYears } from "@/features/portfolio/model/tax-year";
 import { useTaxYear } from "@/features/portfolio/use-tax-year";
+import { usePortfolioDemo } from "@/features/portfolio/portfolio-demo";
 import { asLocale } from "@/i18n/types";
 import { useCsvDownload } from "@/shared/format/use-csv-download";
 import { useFormat } from "@/shared/format/use-format";
@@ -74,8 +75,12 @@ export default function RealisedGainsReport({
   );
   const [selectedYear, setSelectedYear] = useTaxYear(years, currentYear);
   const csv = useCsvDownload();
+  // The public demo has no account: nothing to save, and its views must not count as report usage.
+  const demo = usePortfolioDemo() !== null;
   // We measure whether the report is used (no figures): it decides whether it is worth investing more in it.
-  useEffect(() => trackEvent({ name: "tax-report-viewed" }), []);
+  useEffect(() => {
+    if (!demo) trackEvent({ name: "tax-report-viewed" });
+  }, [demo]);
 
   function changeYear(value: string) {
     setSelectedYear(Number(value));
@@ -186,13 +191,13 @@ export default function RealisedGainsReport({
       )}
       {hasForeign && <Notice variant="info">{t("fxCriterion")}</Notice>}
 
-      <IncomeSection year={selectedYear} boxes={boxes} summary={incomeSummary} events={incomeEvents} />
+      <IncomeSection year={selectedYear} boxes={boxes} summary={incomeSummary} events={incomeEvents} editable={!demo} />
 
       {savingsReturn && (
         <SavingsReturnSection result={savingsReturn} boxes={boxes} inProgress={selectedYear >= currentYear} />
       )}
 
-      <PendingBalancesForm balances={pendingBalances} firstYear={lastItem(years)} />
+      {!demo && <PendingBalancesForm balances={pendingBalances} firstYear={lastItem(years)} />}
 
       <Notice variant="info">{t("model720")}</Notice>
 
