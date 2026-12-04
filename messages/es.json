@@ -1979,6 +1979,9 @@
       "subtitle": "Lo que tus inversiones aportan a la base del ahorro de cada ejercicio: ventas, dividendos, intereses, compensaciones y doble imposición, con la casilla de cada cifra y de dónde sale. Orientativo: contrástalo con tu borrador.",
       "learnMore": "Cómo declarar las inversiones de un bróker extranjero.",
       "loadError": "No se pudieron cargar tus datos. Recarga la página en unos momentos; no se muestra ningún informe para no darte cifras incompletas."
+    },
+    "demo": {
+      "summaryTitle": "Resumen"
     }
   },
   "account": {

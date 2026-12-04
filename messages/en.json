@@ -1979,6 +1979,9 @@
       "subtitle": "What your investments add to each year's savings base: sales, dividends, interest, offsets and double taxation relief, with the box of every figure and where it comes from. Indicative: check it against your draft return.",
       "learnMore": "How to declare investments held with a foreign broker.",
       "loadError": "Your data could not be loaded. Reload the page in a moment; no report is shown so you don't get incomplete figures."
+    },
+    "demo": {
+      "summaryTitle": "Summary"
     }
   },
   "account": {
