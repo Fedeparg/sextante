@@ -141,7 +141,7 @@
   {
     "name": "list_position_lots",
     "title": "List the trades (lots) of a position",
-    "description": "Returns the recorded buys and sells of a position, in chronological order, with date, quantity, price and fees. The position's quantity and average price are DERIVED from these lots (moving average cost). Get the id from `list_positions`. Read-only.",
+    "description": "Returns the recorded buys and sells of a position, in chronological order, with date, quantity, price and fees. The position's quantity and average price are DERIVED from these lots (moving average cost). Kinds `transfer_out` and `transfer_in` are the two legs of a fund transfer (traspaso, no taxable sale): both carry the same `transferId`, `counterpartPositionId` is the other fund and their price is the cost carried over. Get the id from `list_positions`. Read-only.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -709,7 +709,7 @@
   {
     "name": "delete_position_lot",
     "title": "Delete a trade (lot) from a position",
-    "description": "Deletes a recorded trade and recalculates the position's quantity and average price from the remaining ones. This cannot be undone: it fixes recording mistakes and is not the way to record a sell (for that, `add_position_lot` with kind \"sell\"). Requires write permission.",
+    "description": "Deletes a recorded trade and recalculates the position's quantity and average price from the remaining ones. This cannot be undone: it fixes recording mistakes and is not the way to record a sell (for that, `add_position_lot` with kind \"sell\"). Deleting either leg of a fund transfer (`transfer_out`/`transfer_in`) deletes both and recalculates both positions. Requires write permission.",
     "inputSchema": {
       "type": "object",
       "properties": {
