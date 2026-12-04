@@ -427,7 +427,7 @@ describe("simulateFire — flexible spending (guardrail)", () => {
   });
 
   it("cuts the spending, not the other income: part-time work then covers all of it", () => {
-    // Spending 24,000, part-time 12,000 until 60; halved spending 12,000 − 12,000 = 0 withdrawn.
+    // Spending 24,000, part-time 12,000 (until 67 by default); halved spending 12,000 − 12,000 = 0 withdrawn.
     // Start with exactly the target for retiring today, so the life is retired in year 0.
     const plan = { ...draining, annualExpenses: 24000, withdrawalRate: 4, currentAge: 40, partTimeMonthly: 1000 };
     const start = simulateFire(plan, fast).fireNumber;
