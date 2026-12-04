@@ -25,8 +25,6 @@ import { useInputs } from "./use-inputs";
 const MODELS = ["lognormal", "historical"] as const;
 type ModelKind = (typeof MODELS)[number];
 
-/** Paths for the sensitivity table: five simulations in a row, so fewer than the main one. */
-const SENSITIVITY_PATHS = 2000;
 const FIRST_YEAR = firstItem(HISTORICAL_RETURNS).year;
 const LAST_YEAR = lastItem(HISTORICAL_RETURNS).year;
 
@@ -76,8 +74,9 @@ export default function MonteCarloCalculator() {
   // previous input: it is flagged and dimmed so nobody reads a stale result as the new one.
   const recalculating = inputs !== latestInputs;
   const result = useMemo(() => simulateFire(inputs), [inputs]);
-  // Same input at other withdrawal rates, with the same market sequences (same seed).
-  const sensitivity = useMemo(() => withdrawalSensitivity(inputs, undefined, { paths: SENSITIVITY_PATHS }), [inputs]);
+  // Same input at other withdrawal rates, with the same lives as the headline (same seed and path
+  // count): a row at the chosen rate then shows exactly the headline's probability.
+  const sensitivity = useMemo(() => withdrawalSensitivity(inputs), [inputs]);
 
   const { p10, p50, p90 } = result.yearsToFire;
   const medianLabel = p50 === null ? t("notReached") : p50 === 0 ? t("alreadyFree") : t("years", { years: p50 });
