@@ -6,7 +6,10 @@ import { firstItem } from '@sextante/core/arrays';
 import type { Database } from '../db/database.module.js';
 import { positionLots, positions } from '../db/schema.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
+import { stub } from '../../test/factories.js';
 import { buildPositionsStack } from '../../test/positions-stack.js';
+import { todayUtc } from '../common/dates.js';
+import type { PriceHistoryService } from '../prices/price-history.service.js';
 import { createFundTransferSchema } from './dto/create-fund-transfer.dto.js';
 import type { CreatePositionDto } from './dto/create-position.dto.js';
 import type { FundTransfersService } from './fund-transfers.service.js';
@@ -270,6 +273,34 @@ describe('FundTransfersService (Postgres integration)', () => {
         avgPrice: '2.000000',
       });
       expect((await lots.listByPosition(userId, created.id)).map((l) => l.kind)).toEqual(['transfer_in']);
+    });
+
+    it('primes the price of the new fund after committing, like a position created by hand', async () => {
+      const primed: [string, string][] = [];
+      const stack = buildPositionsStack(db, {
+        prices: stub<PriceHistoryService>({
+          primeSymbol: async (ticker: string, currency: string) => {
+            primed.push([ticker, currency]);
+          },
+        }),
+      });
+      const userId = await insertUser(db, 'a@example.com');
+      const z = await stack.positions.create(userId, {
+        ticker: 'FUNDZ',
+        quantity: 10,
+        avgPrice: 100,
+        assetClass: 'fund',
+      });
+      primed.length = 0;
+
+      await stack.transfers.create(userId, z.id, {
+        newFund: { ticker: 'FUNDX' },
+        quantity: 1,
+        receivedQuantity: 1,
+        tradedAt: todayUtc(),
+      });
+
+      expect(primed).toEqual([['FUNDX', 'EUR']]);
     });
 
     it('refuses a new fund the user already has at that broker (409) and writes nothing', async () => {
