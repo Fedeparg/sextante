@@ -1518,6 +1518,7 @@
       },
       "errorHasSales": "This position has recorded sales. To change the quantity or average price, edit its transactions instead, so the sale history is kept.",
       "errorHasTransfers": "This position has recorded transfers. To change the quantity or average price, edit its transactions instead, so the transfer is kept.",
+      "errorTransfersFixCurrency": "This position has transfers between funds: its currency and type cannot change while they exist. Delete the transfers from its trades first.",
       "assetClass": "Asset class",
       "assetClassUnknown": "Unclassified",
       "assetClassHint": "Decides which tax return block its sales go in. If left unclassified, Sextante tries to work it out.",

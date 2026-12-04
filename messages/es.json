@@ -1518,6 +1518,7 @@
       },
       "errorHasSales": "Esta posición tiene ventas registradas. Para cambiar la cantidad o el precio medio, edita sus operaciones: así no se pierde el histórico de ventas.",
       "errorHasTransfers": "Esta posición tiene traspasos registrados. Para cambiar la cantidad o el precio medio, edita sus operaciones: así no se pierde el traspaso.",
+      "errorTransfersFixCurrency": "Esta posición tiene traspasos entre fondos: su divisa y su tipo no se pueden cambiar mientras existan. Elimina antes los traspasos desde sus operaciones.",
       "assetClass": "Clase de activo",
       "assetClassUnknown": "Sin clasificar",
       "assetClassHint": "Decide en qué bloque de la declaración van sus ventas. Si la dejas sin clasificar, Sextante intenta deducirla.",

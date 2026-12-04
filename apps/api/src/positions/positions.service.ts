@@ -160,7 +160,12 @@ export class PositionsService {
       if (changesCurrency || changesClass) {
         // The row lock first: a transfer in progress holds it, so its legs are seen once it commits.
         await tx.select({ id: positions.id }).from(positions).where(ownedPosition(userId, id)).for('no key update');
-        if ((await this.lots.transfersOf(tx, id)).length > 0) throw hasTransfers();
+        if ((await this.lots.transfersOf(tx, id)).length > 0) {
+          throw new ConflictException({
+            code: 'TRANSFERS_FIX_CURRENCY',
+            message: 'Esta posición tiene traspasos registrados: su divisa y su tipo no se pueden cambiar',
+          });
+        }
       }
       const [updated] = await tx
         .update(positions)
@@ -325,6 +330,6 @@ function sameSymbol(userId: string, ticker: string, excludeId?: string): SQL[] {
 function hasTransfers(): ConflictException {
   return new ConflictException({
     code: 'HAS_TRANSFERS',
-    message: 'Esta posición tiene traspasos registrados: elimínalos antes de borrarla o de cambiar su divisa o tipo',
+    message: 'Esta posición tiene traspasos registrados: elimínalos antes de borrarla',
   });
 }

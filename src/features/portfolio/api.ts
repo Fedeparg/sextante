@@ -139,7 +139,12 @@ export function positionConflict(error: unknown): PositionConflict | null {
 
 /** i18n key for a positions failure: the common ones plus the 409s `HAS_SALES` and `HAS_TRANSFERS`. */
 export const positionErrorKey = createApiErrorMapper({
-  codes: { HAS_SALES: "errorHasSales", HAS_TRANSFERS: "errorHasTransfers" },
+  codes: {
+    HAS_SALES: "errorHasSales",
+    HAS_TRANSFERS: "errorHasTransfers",
+    // The currency and class of a fund with transfers are fixed: the legs carry cost in them.
+    TRANSFERS_FIX_CURRENCY: "errorTransfersFixCurrency",
+  },
   invalidFallback: "errorInvalid",
 });
 
