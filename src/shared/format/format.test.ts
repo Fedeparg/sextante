@@ -38,6 +38,9 @@ describe("formatCurrency", () => {
     expect(es.formatCurrency(12.5, "EURO")).toBe("12,50 EURO");
     expect(es.formatCompactCurrency(1_200_000, "EURO")).toMatch(/^1,2\sM EURO$/u);
     expect(es.currencySymbol("EURO")).toBe("EURO");
+    // An inherited object key is not a currency either.
+    expect(es.currencySymbol("toString")).toBe("toString");
+    expect(es.currencyLabel("constructor")).toBe("constructor");
   });
 });
 
