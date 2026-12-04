@@ -194,10 +194,24 @@ export class PositionsService {
     return toPositionResponse(row);
   }
 
-  /** Deletes one of the user's positions: 404 if it does not exist or belongs to another user. */
+  /**
+   * Deletes one of the user's positions: 404 if it does not exist or belongs to another user. Its
+   * fund transfers go too, so the other fund gets its units back (or loses the ones it received).
+   */
   async remove(userId: string, id: string): Promise<void> {
-    const deleted = await this.db.delete(positions).where(ownedPosition(userId, id)).returning({ id: positions.id });
-    if (deleted.length === 0) throw positionNotFound();
+    const others = await this.db.transaction(async (tx) => {
+      await findOwnedPosition(tx, userId, id);
+      const outIds = await this.lots.transfersOf(tx, id);
+      const touched = await this.lots.deleteTransfers(tx, userId, outIds);
+      const deleted = await tx.delete(positions).where(ownedPosition(userId, id)).returning({ id: positions.id });
+      if (deleted.length === 0) throw positionNotFound();
+      const remaining = [...touched].filter((other) => other !== id);
+      for (const other of remaining) await this.lots.recompute(tx, other);
+      return remaining;
+    });
+    for (const positionId of others) {
+      this.events.emit(LOT_CHANGED_EVENT, { userId, positionId } satisfies LotChangedEvent);
+    }
   }
 
   /** Re-reads the position after a lot recompute. */

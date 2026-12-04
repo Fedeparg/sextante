@@ -5,9 +5,9 @@ import { firstItem } from '@sextante/core/arrays';
 
 import { DomainError } from '../common/domain-error.js';
 import { DRIZZLE, type Database } from '../db/database.module.js';
-import { positionLots, positions } from '../db/schema.js';
+import { positionLots } from '../db/schema.js';
 import type { CreateFundTransferDto } from './dto/create-fund-transfer.dto.js';
-import { findOwnedPosition, type DatabaseOrTransaction } from './position-access.js';
+import { findOwnedPosition, lockPositionsInOrder } from './position-access.js';
 import { LOT_CHANGED_EVENT, type LotChangedEvent } from './position-events.js';
 import { PositionLotsService } from './position-lots.service.js';
 import { toPositionLotResponse, type PositionLotResponse } from './position.mapper.js';
@@ -63,7 +63,7 @@ export class FundTransfersService {
       if (source.currency !== destination.currency) {
         throw new FundTransferError('CURRENCY_MISMATCH', 'Los dos fondos deben estar en la misma divisa');
       }
-      await lockInOrder(tx, [source.id, destination.id]);
+      await lockPositionsInOrder(tx, [source.id, destination.id]);
 
       // The in-leg is created 1 ms after its out-leg: on the same day, the canonical order
       // `(tradedAt, createdAt, id)` must never put it first.
@@ -122,17 +122,4 @@ export class FundTransfersService {
     }
     return transfer;
   }
-}
-
-/**
- * Locks the positions in id order before touching their lots: two opposite transfers (A → B and
- * B → A) at once would otherwise each lock one position and wait for the other (deadlock).
- */
-async function lockInOrder(tx: DatabaseOrTransaction, ids: readonly string[]): Promise<void> {
-  await tx
-    .select({ id: positions.id })
-    .from(positions)
-    .where(inArray(positions.id, [...ids]))
-    .orderBy(asc(positions.id))
-    .for('no key update');
 }
