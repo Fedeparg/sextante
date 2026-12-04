@@ -10,9 +10,15 @@ import { renderWithIntl } from "@/test/render";
 import { buildDemoPortfolio } from "../demo/build";
 import DemoPortfolio from "./DemoPortfolio";
 
-// The charts (recharts) need layout measurements jsdom does not provide; the series they receive
-// is covered by the demo model's tests.
-vi.mock("@/shared/charts/TimeSeriesChart", () => ({ default: () => null }));
+// The charts (recharts) need layout measurements jsdom does not provide. The time series records
+// the points it receives, so a test can check where the history ends.
+const chart = vi.hoisted(() => ({ lastDates: [] as string[] }));
+vi.mock("@/shared/charts/TimeSeriesChart", () => ({
+  default: ({ data }: { data: readonly { date?: unknown }[] }) => {
+    chart.lastDates.push(String(data.at(-1)?.date));
+    return null;
+  },
+}));
 vi.mock("@/shared/charts/BreakdownDonut", () => ({ default: () => null }));
 // The tax report's income section asks for the App Router (it refreshes the page after a save).
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -32,6 +38,7 @@ const fetchMock = vi.fn<typeof fetch>(() => Promise.reject(new Error("The demo m
 const NOW = new Date("2026-12-04T10:00:00Z");
 
 beforeEach(() => {
+  chart.lastDates = [];
   fetchMock.mockClear();
   vi.mocked(apiFetch).mockClear();
   vi.mocked(apiJson).mockClear();
@@ -141,5 +148,19 @@ describe("DemoPortfolio", () => {
     expect(Object.values(demo.realisedGains.assetClasses)).not.toContain(null);
     // …and no link into the private portfolio, which would only bounce the visitor to the login.
     expect(container.querySelectorAll('a[href^="/portfolio"], a[href^="/en/portfolio"]')).toHaveLength(0);
+  });
+
+  it("keeps to the sample's own dates when the real clock is years ahead", () => {
+    vi.setSystemTime(new Date("2031-03-01T10:00:00Z"));
+    renderWithIntl(<DemoPortfolio />);
+
+    // The year-to-date gain is the sample's year, not an empty 2031.
+    expect(screen.getByText("Este año")).toBeInTheDocument();
+    // The history (with its live point) ends on the sample's as-of date.
+    expect(chart.lastDates.at(-1)).toBe(demo.asOf);
+    // The tax report still opens on the sample's last closed year, with no "2031 (en curso)".
+    const taxReport = screen.getByRole("region", { name: "Declaración de la Renta" });
+    expect(within(taxReport).getByRole("combobox", { name: "Ejercicio" })).toHaveValue("2025");
+    expect(within(taxReport).queryByRole("option", { name: /2031/ })).toBeNull();
   });
 });
