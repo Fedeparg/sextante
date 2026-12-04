@@ -106,7 +106,14 @@ export type ImportBlockReason =
   | "UNCLEAR_EXCHANGE_RATE";
 
 /** An instrument left out of the import, with the first line that blocks it. */
-export type ImportBlockedInstrument = { isin: string; name: string; reason: ImportBlockReason; line: number };
+export type ImportBlockedInstrument = {
+  isin: string;
+  name: string;
+  /** Currency of its first row (pence already read as GBP), or `null` if no row gave one. */
+  currency: string | null;
+  reason: ImportBlockReason;
+  line: number;
+};
 
 export type ImportParseResult = {
   /** Sorted by `executedAt`, then by line on ties. */
@@ -135,7 +142,7 @@ export type ImportPlanPosition = {
   isin: string;
   name: string;
   assetClass: ImportedAssetClass | null;
-  /** Currency of the trades and of `resultingAvgPrice`; empty for an instrument blocked whole. */
+  /** Currency of the trades and of `resultingAvgPrice`; empty if a blocked instrument gave none. */
   currency: string;
   /** `create`: does not exist yet; `extend`: lots are added to the existing one. */
   action: "create" | "extend";

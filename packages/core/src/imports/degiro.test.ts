@@ -165,7 +165,9 @@ describe("parseDegiroCsv — instruments it cannot import are blocked whole, nev
 
     expect(trades.map((t) => t.isin)).toEqual(["ZZ0000000009"]);
     expect(skipped).toEqual([{ line: 3, type: "", reason: "corporate_action" }]);
-    expect(blocked).toEqual([{ isin: "ZZ0000000008", name: "OTHER FUND", reason: "CORPORATE_ACTION", line: 5 }]);
+    expect(blocked).toEqual([
+      { isin: "ZZ0000000008", name: "OTHER FUND", currency: "EUR", reason: "CORPORATE_ACTION", line: 5 },
+    ]);
   });
 
   it("blocks an instrument in a currency the portfolio does not support", () => {
@@ -174,7 +176,9 @@ describe("parseDegiroCsv — instruments it cannot import are blocked whole, nev
     const { trades, blocked } = parseDegiroCsv(en(EUR_BUY, sek));
 
     expect(trades).toHaveLength(1);
-    expect(blocked).toEqual([{ isin: "ZZ0000000005", name: "EXAMPLE AB", reason: "UNSUPPORTED_CURRENCY", line: 3 }]);
+    expect(blocked).toEqual([
+      { isin: "ZZ0000000005", name: "EXAMPLE AB", currency: "SEK", reason: "UNSUPPORTED_CURRENCY", line: 3 },
+    ]);
   });
 
   it("blocks an instrument whose value is not quantity × price (a bond quoted in %, an option)", () => {
@@ -186,7 +190,7 @@ describe("parseDegiroCsv — instruments it cannot import are blocked whole, nev
 
     expect(trades.map((t) => t.isin)).toEqual(["ZZ0000000009"]);
     expect(blocked).toEqual([
-      { isin: "ZZ0000000007", name: "EXAMPLE BOND", reason: "UNSUPPORTED_INSTRUMENT", line: 2 },
+      { isin: "ZZ0000000007", name: "EXAMPLE BOND", currency: "EUR", reason: "UNSUPPORTED_INSTRUMENT", line: 2 },
     ]);
   });
 
@@ -196,7 +200,9 @@ describe("parseDegiroCsv — instruments it cannot import are blocked whole, nev
     const { trades, blocked } = parseDegiroCsv(en(EUR_BUY, usd, OTHER_BUY));
 
     expect(trades.map((t) => t.isin)).toEqual(["ZZ0000000008"]);
-    expect(blocked).toEqual([{ isin: "ZZ0000000009", name: "EXAMPLE FUND", reason: "MIXED_CURRENCY", line: 3 }]);
+    expect(blocked).toEqual([
+      { isin: "ZZ0000000009", name: "EXAMPLE FUND", currency: "EUR", reason: "MIXED_CURRENCY", line: 3 },
+    ]);
   });
 });
 
@@ -286,6 +292,8 @@ describe("parseDegiroCsv — the GBX exchange rate is read by its magnitude", ()
     const { trades, blocked } = parseDegiroCsv(en(EUR_BUY, odd));
 
     expect(trades.map((t) => t.isin)).toEqual(["ZZ0000000009"]);
-    expect(blocked).toEqual([{ isin: "ZZ0000000010", name: "EXAMPLE PLC", reason: "UNCLEAR_EXCHANGE_RATE", line: 3 }]);
+    expect(blocked).toEqual([
+      { isin: "ZZ0000000010", name: "EXAMPLE PLC", currency: "GBP", reason: "UNCLEAR_EXCHANGE_RATE", line: 3 },
+    ]);
   });
 });

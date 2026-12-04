@@ -77,7 +77,12 @@ export class TradeImportPlanner {
     }
 
     // Instruments the parser left out whole: shown with their reason, never half imported.
-    planned.push(...parsed.blocked.map((item) => blockedPlanRow(item)));
+    const held = await this.findExistingPositions(
+      userId,
+      parsed.blocked.map((item) => item.isin),
+      broker,
+    );
+    planned.push(...parsed.blocked.map((item) => blockedPlanRow(item, held.get(item.isin))));
 
     return {
       broker: broker.broker,
@@ -102,7 +107,14 @@ export class TradeImportPlanner {
     broker: BrokerImport,
   ): Promise<LoadedInstruments> {
     const groups = await this.groupByInstrument(userId, trades, broker);
-    return { groups, existing: await this.findExistingPositions(userId, groups, broker) };
+    return {
+      groups,
+      existing: await this.findExistingPositions(
+        userId,
+        groups.map((group) => group.isin),
+        broker,
+      ),
+    };
   }
 
   /** Which income payments from the file would be created. */
@@ -159,23 +171,14 @@ export class TradeImportPlanner {
 
   private async findExistingPositions(
     userId: string,
-    groups: readonly InstrumentGroup[],
+    isins: readonly string[],
     broker: BrokerImport,
   ): Promise<Map<string, Position>> {
-    if (groups.length === 0) return new Map();
+    if (isins.length === 0) return new Map();
     const rows = await this.db
       .select()
       .from(positions)
-      .where(
-        and(
-          eq(positions.userId, userId),
-          inArray(
-            positions.ticker,
-            groups.map((group) => group.isin),
-          ),
-          brokerEquals(broker.broker),
-        ),
-      );
+      .where(and(eq(positions.userId, userId), inArray(positions.ticker, [...isins]), brokerEquals(broker.broker)));
     return new Map(rows.map((row) => [row.ticker, row]));
   }
 
@@ -236,17 +239,17 @@ export function summarizeSkipped(parsed: ImportParseResult): SkippedSummary[] {
 }
 
 /** Plan row of an instrument the parser left out whole (`ImportParseResult.blocked`). */
-function blockedPlanRow(item: ImportBlockedInstrument): ImportPlanPosition {
+function blockedPlanRow(item: ImportBlockedInstrument, held: Position | undefined): ImportPlanPosition {
   return {
     isin: item.isin,
     name: item.name,
-    assetClass: null,
-    currency: '',
-    action: 'create',
+    assetClass: held?.assetClass ?? null,
+    currency: item.currency ?? held?.currency ?? '',
+    action: held ? 'extend' : 'create',
     newBuys: 0,
     newSells: 0,
     duplicates: 0,
-    currentQuantity: 0,
+    currentQuantity: held ? Number(held.quantity) : 0,
     resultingQuantity: null,
     resultingAvgPrice: null,
     blockedBy: item.reason,

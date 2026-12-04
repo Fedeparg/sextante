@@ -183,7 +183,7 @@ function fingerprint(text: string): string {
 type ParsedRow =
   | { line: number; trade: ImportedTrade }
   | { line: number; skip: ImportSkippedRow["reason"] }
-  | { line: number; block: ImportBlockReason; isin: string; name: string };
+  | { line: number; block: ImportBlockReason; isin: string; name: string; currency: string | null };
 
 /** Pence: DEGIRO quotes London shares in GBX; positions are kept in GBP, a supported currency. */
 const PENCE = "GBX";
@@ -235,7 +235,16 @@ function parseRow(record: CsvRecord, decimalComma: boolean): ParsedRow {
   if (!ISIN.test(isin)) throw invalidRow(line, "the ISIN is not valid");
   const name = cell(COL.product);
   // Units moved with no price or cash (rights, a split leg): not a buy or a sell.
-  if (noCash) return { line, block: "CORPORATE_ACTION", isin, name };
+  if (noCash) {
+    const raw = cell(COL.priceCurrency);
+    return {
+      line,
+      block: "CORPORATE_ACTION",
+      isin,
+      name,
+      currency: CURRENCY.test(raw) ? (raw === PENCE ? "GBP" : raw) : null,
+    };
+  }
   if (rawPrice === null || rawPrice < 0n) throw invalidRow(line, "the price is missing or negative");
   if (quantity === null || quantity === 0n) throw invalidRow(line, "the quantity is missing or zero");
   if (rawLocalValue === null) throw invalidRow(line, "the local value is missing");
@@ -254,7 +263,7 @@ function parseRow(record: CsvRecord, decimalComma: boolean): ParsedRow {
     throw invalidRow(line, "the price and the local value are not in the same currency");
   }
   if (!(SUPPORTED_CURRENCIES as readonly string[]).includes(currency)) {
-    return { line, block: "UNSUPPORTED_CURRENCY", isin, name };
+    return { line, block: "UNSUPPORTED_CURRENCY", isin, name, currency };
   }
 
   // A buy pays (negative value) and a sell receives (positive value).
@@ -267,7 +276,7 @@ function parseRow(record: CsvRecord, decimalComma: boolean): ParsedRow {
   const units = absUnits(quantity);
   const tolerance = ONE / 100n + multiply(units, ONE / 10_000n);
   if (absUnits(absUnits(localValue) - multiply(units, price)) > tolerance) {
-    return { line, block: "UNSUPPORTED_INSTRUMENT", isin, name };
+    return { line, block: "UNSUPPORTED_INSTRUMENT", isin, name, currency };
   }
 
   const autoFxFee = amount(COL.autoFxFee) ?? 0n;
@@ -285,7 +294,7 @@ function parseRow(record: CsvRecord, decimalComma: boolean): ParsedRow {
     } else {
       // The rate is units of the currency per EUR: |local value| / rate must give the EUR value.
       const perUnit = inPence ? perPoundRate(rate) : rate;
-      if (perUnit === null) return { line, block: "UNCLEAR_EXCHANGE_RATE", isin, name };
+      if (perUnit === null) return { line, block: "UNCLEAR_EXCHANGE_RATE", isin, name, currency };
       const eur = absUnits(valueEur);
       if (absUnits((absUnits(localValue) * ONE) / perUnit - eur) > ONE / 50n + eur / 100n) {
         throw invalidRow(line, "the exchange rate does not turn the local value into the EUR value");
@@ -370,7 +379,10 @@ export function parseDegiroCsv(text: string): ImportParseResult {
   const first = new Map<string, { name: string; currency: string | null }>();
   const blockedBy = new Map<string, ImportBlockedInstrument>();
   const block = (isin: string, reason: ImportBlockedInstrument["reason"], line: number) => {
-    if (!blockedBy.has(isin)) blockedBy.set(isin, { isin, name: first.get(isin)?.name ?? "", reason, line });
+    const known = first.get(isin);
+    if (!blockedBy.has(isin)) {
+      blockedBy.set(isin, { isin, name: known?.name ?? "", currency: known?.currency ?? null, reason, line });
+    }
   };
 
   for (const record of data) {
@@ -380,8 +392,12 @@ export function parseDegiroCsv(text: string): ImportParseResult {
       continue;
     }
     const isin = "block" in row ? row.isin : row.trade.isin;
-    const seen = first.get(isin);
-    if (!seen) first.set(isin, { name: "block" in row ? row.name : row.trade.name, currency: null });
+    if (!first.has(isin)) {
+      first.set(isin, {
+        name: "block" in row ? row.name : row.trade.name,
+        currency: "block" in row ? row.currency : null,
+      });
+    }
     if ("block" in row) {
       block(isin, row.block, row.line);
       continue;
