@@ -150,6 +150,10 @@ jobs:
             dockerfile: apps/api/Dockerfile
           - image: web
             dockerfile: docker/web.Dockerfile
+          # Deployed too (the nightly encrypted backups): a broken backup Dockerfile or a
+          # package that no longer installs must fail here, not on the production runner.
+          - image: backup
+            dockerfile: docker/backup.Dockerfile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
