@@ -122,8 +122,12 @@ export default function CalculatorLayout(props: Props) {
   );
 }
 
-/** Space kept between the pinned summary and whatever the browser scrolls into view below it. */
-const SUMMARY_CLEARANCE_PX = 8;
+/**
+ * Space kept between the pinned summary and whatever the browser scrolls into view below it.
+ * WebKit stops a focused field about 9 px short of the padding edge (measured on Playwright's
+ * WebKit at 320-390 px), so 8 px still let the bar clip the field's top border there.
+ */
+const SUMMARY_CLEARANCE_PX = 16;
 
 /**
  * Mobile-only result sentence with a jump to the full result (see `CommonProps.summary`). A button
