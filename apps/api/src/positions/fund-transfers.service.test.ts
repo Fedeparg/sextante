@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { firstItem } from '@sextante/core/arrays';
 
-import type { Database } from '../db/database.module.js';
+import type { Database, DatabaseOrTransaction } from '../db/database.module.js';
 import { positionLots, positions } from '../db/schema.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { stub } from '../../test/factories.js';
@@ -358,13 +358,13 @@ describe('FundTransfersService (Postgres integration)', () => {
      * Holds a transaction open on another connection: `work` runs inside it, then it waits for
      * `release()` before committing. `ready` resolves once `work` is done.
      */
-    function heldTransaction(on: Database, work: (tx: Database) => Promise<void>) {
+    function heldTransaction(on: Database, work: (tx: DatabaseOrTransaction) => Promise<void>) {
       let release = () => {};
       let ready = () => {};
       const gate = new Promise<void>((resolve) => (release = resolve));
       const done = new Promise<void>((resolve) => (ready = resolve));
       const committed = on.transaction(async (tx) => {
-        await work(tx as unknown as Database);
+        await work(tx);
         ready();
         await gate;
       });
@@ -372,7 +372,12 @@ describe('FundTransfersService (Postgres integration)', () => {
     }
 
     /** Inserts both legs of a transfer inside `tx`, holding the source's row lock (as `create` does). */
-    async function transferInProgress(tx: Database, userId: string, sourceId: string, destinationId: string) {
+    async function transferInProgress(
+      tx: DatabaseOrTransaction,
+      userId: string,
+      sourceId: string,
+      destinationId: string,
+    ) {
       await tx.select({ id: positions.id }).from(positions).where(eq(positions.id, sourceId)).for('no key update');
       const out = firstItem(
         await tx
