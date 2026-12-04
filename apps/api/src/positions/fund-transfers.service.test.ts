@@ -213,14 +213,14 @@ describe('FundTransfersService (Postgres integration)', () => {
       expect(await positionRow(x.id)).toMatchObject({ quantity: '41.000000', avgPrice: '17.073171' });
     });
 
-    it('changing the currency or the asset class of a fund with transfers is refused: 409 HAS_TRANSFERS', async () => {
+    it('changing the currency or the asset class of a fund with transfers is refused: 409 TRANSFERS_FIX_CURRENCY', async () => {
       const userId = await insertUser(db, 'a@example.com');
       const { z, x } = await transferred(userId);
 
       for (const id of [z.id, x.id]) {
         for (const change of [{ currency: 'USD' as const }, { assetClass: 'stock' as const }]) {
           await expect(service.update(userId, id, change)).rejects.toMatchObject({
-            response: { code: 'HAS_TRANSFERS' },
+            response: { code: 'TRANSFERS_FIX_CURRENCY' },
           });
         }
         // Renaming is still fine.
@@ -406,15 +406,17 @@ describe('FundTransfersService (Postgres integration)', () => {
     it.each([
       [
         'a currency change',
+        'TRANSFERS_FIX_CURRENCY',
         (stack: ReturnType<typeof buildPositionsStack>, userId: string, id: string) =>
           stack.positions.update(userId, id, { currency: 'USD' }),
       ],
       [
         'a delete',
+        'HAS_TRANSFERS',
         (stack: ReturnType<typeof buildPositionsStack>, userId: string, id: string) =>
           stack.positions.remove(userId, id),
       ],
-    ])('%s that waits on a transfer in progress sees it and answers 409', async (_case, act) => {
+    ])('%s that waits on a transfer in progress sees it and answers 409 %s', async (_case, code, act) => {
       const concurrent = createTestDb({ max: 4 });
       try {
         const stack = buildPositionsStack(concurrent.db);
@@ -429,7 +431,7 @@ describe('FundTransfersService (Postgres integration)', () => {
         held.release();
         await held.committed;
 
-        await expect(result).rejects.toMatchObject({ response: { code: 'HAS_TRANSFERS' } });
+        await expect(result).rejects.toMatchObject({ response: { code } });
         expect(await positionRow(z.id)).toMatchObject({ currency: 'EUR' });
       } finally {
         await concurrent.close();
