@@ -19,10 +19,10 @@
 #
 # Deployment safety:
 #   - The job only succeeds once `api` and `web` report healthy (a crash loop fails it).
-#   - Each deployed image is tagged with its SHA, and the one it replaces is kept as
-#     `:previous`. Rollback without rebuilding: retag `:previous` as `:latest` and run
-#     `docker compose -f docker-compose.prod.yml --env-file .env up -d --no-build`, or
-#     run this workflow by hand with `ref` set to the commit to go back to.
+#   - Each deployed image is tagged with its SHA, and the image the healthy running
+#     container had before the deploy is kept as `:previous`. Rollback without rebuilding:
+#     retag `:previous` as `:latest` and restart api, then web (docs/DEPLOY.md, "Rolling
+#     back"), or run this workflow by hand with `ref` set to the commit to go back to.
 #   - If the commit brings new migrations, a `pg_dump` is taken before applying them, in
 #     the runner's persistent directory (host: /mnt/user/web/runner-sextante/predeploy).
 #
@@ -195,11 +195,18 @@ jobs:
             done
           } > .env
 
+      # `:previous` is the image of the container that is running AND healthy now, not
+      # `:latest`: after a failed deploy `:latest` is the broken build while the old container
+      # may still be serving, and tagging `:latest` would lose the last good image. With no
+      # healthy container (first deploy, or the service is down) the old `:previous` is kept.
       - name: Keep the previous images
         run: |
-          for image in sextante-api sextante-web; do
-            if docker image inspect "$image:latest" >/dev/null 2>&1; then
-              docker image tag "$image:latest" "$image:previous"
+          for service in api web; do
+            id="$(docker compose -f docker-compose.prod.yml --env-file .env ps -q "$service")"
+            if [ -n "$id" ] && [ "$(docker inspect --format '{{.State.Health.Status}}' "$id")" = healthy ]; then
+              docker image tag "$(docker inspect --format '{{.Image}}' "$id")" "sextante-$service:previous"
+            else
+              echo "$service: no healthy container, keeping the existing :previous (if any)."
             fi
           done
 

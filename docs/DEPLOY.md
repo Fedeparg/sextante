@@ -326,8 +326,9 @@ too.
   either does not get there. If `api` never gets healthy, the job stops before touching
   `web`, so the previous `web` keeps serving pages.
 - **Rolling back:**
-  - *Fast, no rebuild:* each deployment keeps the image it replaced as `:previous`. On
-    the NAS:
+  - *Fast, no rebuild:* each deployment keeps, as `:previous`, the image the healthy
+    running container had before it started (a failed deployment therefore does not
+    overwrite it). On the NAS:
     ```bash
     docker image tag sextante-api:previous sextante-api:latest
     docker image tag sextante-web:previous sextante-web:latest
