@@ -1,6 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { simulateFire, type MonteCarloInput } from "@sextante/core/calculators/fire-montecarlo";
+import {
+  classicTargetSuccessRate,
+  simulateFire,
+  type MonteCarloInput,
+} from "@sextante/core/calculators/fire-montecarlo";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getFormatters } from "@/shared/format/format";
@@ -118,48 +122,52 @@ describe("MonteCarloCalculator — retirement plan and flexible spending", () =>
     window.history.replaceState(null, "", "/calculadoras/simulador-montecarlo");
   });
 
-  it("starts with the plan off and fixed spending", () => {
+  it("starts with the plan off and fixed spending, without the plan's extra figures", () => {
     renderMonteCarlo();
     expect(screen.getByRole("spinbutton", { name: texts.statePensionMonthly })).toHaveValue("0");
-    expect(screen.getByRole("combobox", { name: texts.withdrawalTax })).toHaveValue("none");
-    expect(screen.getByRole("combobox", { name: texts.spendingRule })).toHaveValue("fixed");
-    expect(screen.queryByRole("spinbutton", { name: texts.spendingCut })).toBeNull();
+    expect(screen.getByRole("spinbutton", { name: texts.withdrawalGainShare })).toHaveValue("0");
+    expect(screen.getByRole("spinbutton", { name: texts.guardrailCut })).toHaveValue("0");
+    // The trigger only matters once there is a cut.
+    expect(screen.queryByRole("spinbutton", { name: texts.guardrailDrawdown })).toBeNull();
     expect(headlineSuccess(texts.successRate)).toBe(formatPercent(simulateFire(DEFAULTS).successRate * 100));
+    expect(screen.queryByText(texts.classicSuccess)).toBeNull();
+    expect(screen.queryByText(texts.planNote)).toBeNull();
   });
 
-  it("applies a shared link with a pension, taxes and a guardrail", async () => {
-    const link = {
-      currentAge: 40,
-      statePensionMonthly: 1000,
-      withdrawalTax: "savings",
-      gainShare: 40,
-      spendingRule: "guardrail",
-      spendingCut: 15,
-      cutDrawdown: 25,
-    };
-    const query = new URLSearchParams(Object.entries(link).map(([k, v]) => [k, String(v)]));
-    window.history.replaceState(null, "", `/calculadoras/simulador-montecarlo?${query.toString()}`);
-    renderMonteCarlo();
-
-    const expected = simulateFire({
-      ...DEFAULTS,
+  it("applies a shared link with a pension, taxes and a guardrail, under the MCP field names", async () => {
+    const plan = {
       currentAge: 40,
       statePensionMonthly: 1000,
       withdrawalGainShare: 40,
       guardrailCut: 15,
       guardrailDrawdown: 25,
-    }).successRate;
+    };
+    const query = new URLSearchParams(Object.entries(plan).map(([k, v]) => [k, String(v)]));
+    window.history.replaceState(null, "", `/calculadoras/simulador-montecarlo?${query.toString()}`);
+    renderMonteCarlo();
+
+    const expected = simulateFire({ ...DEFAULTS, ...plan }).successRate;
     await waitFor(() => expect(headlineSuccess(texts.successRate)).toBe(formatPercent(expected * 100)));
   });
 
-  it("shows the guardrail's cut and trigger once flexible spending is chosen", async () => {
+  it("with a pension, explains the trade-off and shows the success of retiring at the classic target", async () => {
+    window.history.replaceState(null, "", "/calculadoras/simulador-montecarlo?currentAge=35&statePensionMonthly=2000");
+    renderMonteCarlo();
+
+    const classic = classicTargetSuccessRate({ ...DEFAULTS, currentAge: 35, statePensionMonthly: 2000 });
+    await waitFor(() => expect(headlineSuccess(texts.classicSuccess)).toBe(formatPercent(classic * 100)));
+    expect(screen.getByText(texts.planNote)).toBeInTheDocument();
+  });
+
+  it("shows the guardrail's trigger once there is a cut", async () => {
     const user = userEvent.setup();
     renderMonteCarlo();
 
-    await user.selectOptions(screen.getByRole("combobox", { name: texts.spendingRule }), "guardrail");
+    const cut = screen.getByRole("spinbutton", { name: texts.guardrailCut });
+    await user.clear(cut);
+    await user.type(cut, "10");
 
-    expect(screen.getByRole("spinbutton", { name: texts.spendingCut })).toHaveValue("10");
-    expect(screen.getByRole("spinbutton", { name: texts.cutDrawdown })).toHaveValue("20");
-    await waitFor(() => expect(window.location.search).toBe("?spendingRule=guardrail"));
+    expect(screen.getByRole("spinbutton", { name: texts.guardrailDrawdown })).toHaveValue("20");
+    await waitFor(() => expect(window.location.search).toBe("?guardrailCut=10"));
   });
 });
