@@ -62,7 +62,8 @@ export class FundTransfersService {
    * user's. With `newFund`, the destination fund is created in that same transaction.
    */
   async create(userId: string, sourceId: string, dto: CreateFundTransferDto): Promise<FundTransferResponse> {
-    let createdFund: { ticker: string; currency: string } | null = null;
+    // Set inside the transaction callback (a holder, so the compiler does not narrow it to `null`).
+    const opened: { fund: { ticker: string; currency: string } | null } = { fund: null };
     const transfer = await this.db
       .transaction(async (tx) => {
         const source = await findOwnedPosition(tx, userId, sourceId);
@@ -72,7 +73,7 @@ export class FundTransfersService {
         let destination;
         if (dto.newFund !== undefined) {
           destination = await this.positions.createEmptyFund(tx, userId, { ...dto.newFund, currency: source.currency });
-          createdFund = { ticker: destination.ticker, currency: destination.currency };
+          opened.fund = { ticker: destination.ticker, currency: destination.currency };
         } else if (dto.toPositionId !== undefined) {
           destination = await findOwnedPosition(tx, userId, dto.toPositionId);
         } else {
@@ -148,9 +149,9 @@ export class FundTransfersService {
         throw error;
       });
 
-    if (createdFund) {
+    if (opened.fund) {
       // As `PositionsService.create`: the price on the fly, outside the transaction, fault-tolerant.
-      await this.prices.primeSymbol(createdFund.ticker, createdFund.currency);
+      await this.prices.primeSymbol(opened.fund.ticker, opened.fund.currency);
       this.events.emit(POSITION_CREATED_EVENT, { userId } satisfies PositionCreatedEvent);
     }
     for (const positionId of [transfer.outLeg.positionId, transfer.inLeg.positionId]) {
