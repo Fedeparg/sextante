@@ -2,8 +2,9 @@
 // withdrawal rate (4% → 25x).
 
 import { project, type Frequency, type ProjectionPoint } from "../projection.js";
+import type { RetirementPlanInput } from "./fire-plan.js";
 
-export interface FireInput {
+export interface FireInput extends RetirementPlanInput {
   annualExpenses: number;
   currentSavings: number;
   savings: number;

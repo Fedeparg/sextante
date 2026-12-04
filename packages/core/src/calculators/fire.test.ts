@@ -66,3 +66,83 @@ describe("computeFire", () => {
     }
   });
 });
+
+describe("computeFire — retirement plan (other income and tax)", () => {
+  // Constant wealth (no savings, 0% return) isolates the target: FIRE is the first year it covers it.
+  const flat = { savings: 0, frequency: "annual", annualReturn: 0, withdrawalRate: 4 } as const;
+
+  it("a pension at 67 lowers the target as it gets closer, so FIRE comes in year 2", () => {
+    // Age 64, spending 24,000, pension 1,000 × 14 from 67 (see fire-plan.test.ts for the recursion):
+    // T(0) = 290,342.4, T(1) = 277,440, T(2) = 264,000, T(3+) = 250,000. Wealth 270,000 covers T(2).
+    const r = computeFire({
+      ...flat,
+      annualExpenses: 24000,
+      currentSavings: 270000,
+      currentAge: 64,
+      statePensionMonthly: 1000,
+      statePensionAge: 67,
+    });
+    expect(r.yearsToFire).toBe(2);
+    expect(r.fireNumber).toBeCloseTo(264000, 9);
+    expect(r.series.map((p) => p.target)).toEqual([
+      expect.closeTo(290342.4, 9),
+      expect.closeTo(277440, 9),
+      expect.closeTo(264000, 9),
+      expect.closeTo(250000, 9),
+      expect.closeTo(250000, 9),
+      expect.closeTo(250000, 9),
+    ]);
+  });
+
+  it("without the pension the same wealth never gets there", () => {
+    const r = computeFire({ ...flat, annualExpenses: 24000, currentSavings: 270000, currentAge: 64 });
+    expect(r.yearsToFire).toBeNull();
+  });
+
+  it("when not reached, the FIRE number is the target for retiring today", () => {
+    const r = computeFire({
+      ...flat,
+      annualExpenses: 24000,
+      currentSavings: 0,
+      currentAge: 64,
+      statePensionMonthly: 1000,
+      statePensionAge: 67,
+    });
+    expect(r.yearsToFire).toBeNull();
+    expect(r.fireNumber).toBeCloseTo(290342.4, 9);
+  });
+
+  it("part-time income until 60 lowers today's target to 300,000 × (1 + 0.96^10)", () => {
+    // Age 50: part-time 12,000 a year covers half the spending in years 1-10, then 600,000 is needed.
+    // T(0) = 12,000 × (1 − 0.96^10) / 0.04 + 0.96^10 × 600,000 = 300,000 × (1 + 0.96^10) ≈ 499,449.9.
+    const r = computeFire({
+      ...flat,
+      annualExpenses: 24000,
+      currentSavings: 500000,
+      currentAge: 50,
+      partTimeMonthly: 1000,
+      partTimeUntilAge: 60,
+    });
+    expect(r.yearsToFire).toBe(0);
+    expect(r.fireNumber).toBeCloseTo(300000 * (1 + 0.96 ** 10), 6);
+  });
+
+  it("the savings-base tax raises the target to the gross withdrawal / rate", () => {
+    // Net 4,860 all gain → gross 6,000 (first bracket edge) → 6,000 / 0.04 = 150,000.
+    const r = computeFire({ ...flat, annualExpenses: 4860, currentSavings: 0, withdrawalGainShare: 100 });
+    expect(r.fireNumber).toBeCloseTo(150000, 6);
+  });
+
+  it("a pension already in payment and larger than the spending means you are already free", () => {
+    const r = computeFire({
+      ...flat,
+      annualExpenses: 24000,
+      currentSavings: 0,
+      currentAge: 70,
+      statePensionMonthly: 2000,
+      statePensionAge: 67,
+    });
+    expect(r.fireNumber).toBe(0);
+    expect(r.yearsToFire).toBe(0);
+  });
+});
