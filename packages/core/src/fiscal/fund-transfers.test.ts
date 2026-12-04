@@ -59,7 +59,8 @@ describe("walkLots — fund transfer out (traspaso)", () => {
 
 /**
  * The AEAT transfer, with fund "X" priced at €120 per unit: the €60,000 transferred buys
- * 60,000 / 120 = 500 units of X.
+ * 60,000 / 120 = 500 units of X. The €120 price and the later sales are DERIVED here, by hand:
+ * the manual's example stops at the transfer (€53,110 kept, €6,890 not computed).
  */
 const AEAT_OUT = lot({
   id: "out",
