@@ -24,6 +24,7 @@ export const CHROME_NAMESPACES = ["nav", "auth.nav", "auth.portfolio", "donation
  */
 export const ROUTE_NAMESPACES = {
   "alertas/baja": ["unsubscribe"],
+  aprende: ["wiki.search"],
   "auth/verify": ["auth.verify"],
   calculadoras: ["selector"],
   // Plus `calc.<slug>` (see `calculatorNamespace`): each calculator only sends its own.
