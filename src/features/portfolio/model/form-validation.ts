@@ -47,6 +47,31 @@ export function validateLotForm(values: {
   return valid ? { quantity, price, fees } : null;
 }
 
+/**
+ * A fund transfer: destination, units out and units in (they differ: each fund has its own net
+ * asset value), fees (empty = 0) and date. `null` if anything is missing or invalid.
+ */
+export function validateTransferForm(values: {
+  toPositionId: string;
+  quantity: string;
+  receivedQuantity: string;
+  fees: string;
+  tradedAt: string;
+}): { toPositionId: string; quantity: number; receivedQuantity: number; fees: number; tradedAt: string } | null {
+  const quantity = decimalOrNaN(values.quantity);
+  const receivedQuantity = decimalOrNaN(values.receivedQuantity);
+  const fees = optionalDecimal(values.fees, 0);
+  const valid =
+    values.toPositionId !== "" &&
+    isPositive(quantity) &&
+    isPositive(receivedQuantity) &&
+    isNonNegative(fees) &&
+    ISO_DAY.test(values.tradedAt);
+  return valid
+    ? { toPositionId: values.toPositionId, quantity, receivedQuantity, fees, tradedAt: values.tradedAt }
+    : null;
+}
+
 /** What is sent for an income entry after validating the text fields. */
 export type IncomeFormNumbers = {
   gross: number;
