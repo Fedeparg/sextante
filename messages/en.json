@@ -580,7 +580,7 @@
       "monthsValue": "{months, plural, one {# month} other {# months}}",
       "progress": "Progress",
       "noSaving": "If you set nothing aside each month, you will not reach the target. Even a small amount helps: automate a transfer on payday.",
-      "breakdownTitle": "Where the months come from",
+      "breakdownTitle": "Where the months come from (a Sextante rule of thumb)",
       "breakdown": {
         "base": {
           "employee": "{months} months as a base for an employee.",
@@ -591,7 +591,7 @@
       },
       "help": {
         "monthlyExpenses": "Only what you could not do without if your income stopped tomorrow: housing, food, utilities, insurance, transport and debt payments. Leave out leisure and treats.",
-        "employment": "As an employee, losing your job usually comes with unemployment benefit and severance, so fewer months are enough. Self-employed income is more irregular and the protection when you stop working is more limited.",
+        "employment": "As an employee, losing your job usually comes with unemployment benefit and severance, so fewer months are enough. Self-employed income is more irregular and the protection when you stop working is more limited. The months come from a Sextante rule of thumb built on the usual 3-to-6-month guidance, not from any official standard.",
         "incomeStability": "Variable if it depends on commissions, seasons or clients: a bad month should come out of the fund, not a credit card.",
         "dependants": "Children or other relatives who depend on your income. Each adds one month, up to three.",
         "currentSavings": "Liquid, risk-free money you already keep for emergencies, for example in an interest-bearing account. Do not count stock-market investments: they may be down just when you need them.",
@@ -685,9 +685,9 @@
       "lowCostFinal": "Final value, low-cost",
       "highCostFinal": "Final value, high-fee fund",
       "totalContributed": "Total contributed",
-      "highCostFees": "Total fees, high-fee fund",
-      "lowCostFees": "Total fees, low-cost",
-      "summary": "With the same contributions and the same market, the high-fee fund leaves you {amount} short after {years, plural, one {# year} other {# years}}.",
+      "highCostFees": "What the high-fee fund's fees take (incl. lost growth)",
+      "lowCostFees": "What the low-cost fees take (incl. lost growth)",
+      "summary": "With the same contributions and the same market, {direction, select, more {the high-fee fund leaves you {amount} better off} other {the high-fee fund leaves you {amount} short}} after {years, plural, one {# year} other {# years}}.",
       "chartTitle": "Investment growth in each fund",
       "seriesLow": "Low-cost fund",
       "seriesHigh": "High-fee fund",
@@ -697,7 +697,7 @@
         "monthlyContribution": "What you add every month. Leave it at 0 if you only invest the initial capital.",
         "grossReturn": "What the market returns before fees. It is the same for both funds: the only difference is what each manager keeps. The global stock market has historically returned around 6-7% nominal, but that is not guaranteed.",
         "years": "How long you stay invested. The longer the horizon, the more the fee gap weighs, because the money lost also stops compounding.",
-        "highTer": "Annual ongoing charges (TER) of the high-fee fund, taken from the fund's value every day. Many actively managed funds sold by banks charge 1.5-2% a year.",
+        "highTer": "Annual ongoing charges (TER) of the high-fee fund. Many actively managed funds sold by banks charge 1.5-2% a year. The calculator subtracts it from the return each year (6% − 1.8% = 4.2%), a slightly conservative approximation: in reality the fund charges it daily on its value and the effect is a little larger.",
         "lowTer": "TER of the index fund or ETF. Those tracking broad indices usually charge between 0.1% and 0.4% a year.",
         "custodyFee": "Optional. Some brokers charge a yearly custody fee for holding ETFs; it adds to the low-cost TER. Leave it at 0 if there is none."
       }
@@ -787,13 +787,13 @@
       "totalDebt": "Total debt",
       "minimumsTotal": "Sum of minimum payments",
       "infeasible": "Your budget does not cover the minimum payments: they add up to {minimums} and you are {shortfall} a month short. No plan works with this budget; talk to your lenders before skipping any payment.",
-      "never": "With this budget the debts are never paid off: interest grows at least as fast as what you pay. Raise the monthly budget.",
+      "never": "With this budget the debts are not paid off within 100 years under at least one of the methods. Usually that is because what you pay barely covers the interest: raise the monthly budget.",
       "chartTitle": "Outstanding debt under each method",
       "axisMonth": "Month",
       "help": {
         "monthlyBudget": "The total you pay each month across all debts. It must cover the minimum payments; whatever is left goes to each method's target debt, and when one is paid off its payment moves to the next.",
         "balance": "What you owe today. Leave the balance at 0 if you do not have this debt.",
-        "annualRate": "The nominal annual rate (TIN in Spain): the one interest is computed with, charged monthly at one twelfth. The APR or TAE is a bit higher because it includes fees; if that is all you know, use it and the result will be slightly pessimistic.",
+        "annualRate": "The nominal annual rate (TIN in Spain): the one interest is computed with, charged monthly at one twelfth. The APR or TAE is higher because it includes monthly compounding and fees (22% TIN is already 24.4% TAE with no fees); if that is all you know, use it and the result will be slightly pessimistic.",
         "minPayment": "The least the lender requires each month. For a loan it is the instalment; for a card, the minimum payment on the statement."
       }
     },

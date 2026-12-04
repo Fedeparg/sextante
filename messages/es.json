@@ -580,7 +580,7 @@
       "monthsValue": "{months, plural, one {# mes} other {# meses}}",
       "progress": "Progreso",
       "noSaving": "Si no apartas nada cada mes, no llegarás al objetivo. Aunque sea poco, automatiza una transferencia el día que cobras.",
-      "breakdownTitle": "De dónde salen los meses",
+      "breakdownTitle": "De dónde salen los meses (regla orientativa de Sextante)",
       "breakdown": {
         "base": {
           "employee": "{months} meses de base por trabajar por cuenta ajena.",
@@ -591,7 +591,7 @@
       },
       "help": {
         "monthlyExpenses": "Solo lo imprescindible si mañana te quedas sin ingresos: vivienda, comida, suministros, seguros, transporte y cuotas de deudas. Deja fuera el ocio y los caprichos.",
-        "employment": "Por cuenta ajena, si pierdes el empleo sueles tener paro y finiquito, por eso bastan menos meses. Como autónomo cobras de forma más irregular y la protección por cese de actividad es más limitada.",
+        "employment": "Por cuenta ajena, si pierdes el empleo sueles tener paro y finiquito, por eso bastan menos meses. Como autónomo cobras de forma más irregular y la protección por cese de actividad es más limitada. Los meses salen de una regla orientativa de Sextante basada en la recomendación habitual de 3 a 6 meses, no de una norma oficial.",
         "incomeStability": "Variables si dependen de comisiones, temporadas o clientes: un mes malo debe salir del fondo, no de una tarjeta.",
         "dependants": "Hijos u otros familiares que dependen de tus ingresos. Cada uno suma un mes, hasta un máximo de tres.",
         "currentSavings": "Dinero líquido y sin riesgo que ya tienes reservado para imprevistos, por ejemplo en una cuenta remunerada. No cuentes inversiones en bolsa: pueden estar en pérdidas justo cuando las necesites.",
@@ -685,9 +685,9 @@
       "lowCostFinal": "Valor final con bajo coste",
       "highCostFinal": "Valor final con el fondo caro",
       "totalContributed": "Total aportado",
-      "highCostFees": "Comisiones totales del fondo caro",
-      "lowCostFees": "Comisiones totales del bajo coste",
-      "summary": "Con las mismas aportaciones y el mismo mercado, el fondo caro te deja {amount} menos al cabo de {years, plural, one {# año} other {# años}}.",
+      "highCostFees": "Lo que te quitan las comisiones del fondo caro (incl. rentabilidad perdida)",
+      "lowCostFees": "Lo que te quitan las comisiones del bajo coste (incl. rentabilidad perdida)",
+      "summary": "Con las mismas aportaciones y el mismo mercado, {direction, select, more {el fondo caro te deja {amount} más} other {el fondo caro te deja {amount} menos}} al cabo de {years, plural, one {# año} other {# años}}.",
       "chartTitle": "Evolución de la inversión en cada fondo",
       "seriesLow": "Fondo de bajo coste",
       "seriesHigh": "Fondo caro",
@@ -697,7 +697,7 @@
         "monthlyContribution": "Lo que añades cada mes. Déjalo en 0 si solo inviertes el capital inicial.",
         "grossReturn": "Lo que rinde el mercado antes de restar comisiones. Es el mismo para los dos fondos: lo único que cambia es lo que se queda cada gestora. La bolsa mundial ha rondado históricamente el 6-7 % nominal, pero no está garantizado.",
         "years": "Cuánto tiempo mantienes la inversión. Cuanto más largo el plazo, más pesa la diferencia de comisiones, porque también deja de capitalizarse.",
-        "highTer": "Gastos corrientes anuales (TER) del fondo caro, que se descuentan del valor del fondo cada día. Muchos fondos de gestión activa comercializados por bancos cobran un 1,5-2 % al año.",
+        "highTer": "Gastos corrientes anuales (TER) del fondo caro. Muchos fondos de gestión activa comercializados por bancos cobran un 1,5-2 % al año. La calculadora lo resta de la rentabilidad cada año (6 % − 1,8 % = 4,2 %), una aproximación algo prudente: en la realidad el fondo lo cobra a diario sobre su valor y el efecto es un poco mayor.",
         "lowTer": "TER del fondo indexado o ETF. Los que replican índices amplios suelen cobrar entre un 0,1 % y un 0,4 % al año.",
         "custodyFee": "Opcional. Algunos brókeres cobran una comisión anual de custodia por tener ETF; se suma al TER del bajo coste. Déjalo en 0 si no la hay."
       }
@@ -787,13 +787,13 @@
       "totalDebt": "Deuda total",
       "minimumsTotal": "Suma de cuotas mínimas",
       "infeasible": "Tu presupuesto no llega a las cuotas mínimas: suman {minimums} y te faltan {shortfall} al mes. Con un presupuesto así no hay plan posible; habla con tus acreedores antes de dejar de pagar ninguna cuota.",
-      "never": "Con este presupuesto las deudas no se terminan de pagar nunca: los intereses crecen al menos tan rápido como lo que pagas. Aumenta el presupuesto mensual.",
+      "never": "Con este presupuesto las deudas no se terminan de pagar en 100 años con al menos uno de los métodos. Normalmente es porque lo que pagas apenas cubre los intereses: aumenta el presupuesto mensual.",
       "chartTitle": "Deuda pendiente con cada método",
       "axisMonth": "Mes",
       "help": {
         "monthlyBudget": "El total que pagas cada mes entre todas las deudas. Tiene que cubrir las cuotas mínimas; lo que sobra va a la deuda objetivo de cada método, y cuando una se liquida, su cuota pasa a la siguiente.",
         "balance": "Lo que debes hoy. Deja el saldo en 0 si no tienes esta deuda.",
-        "annualRate": "El TIN anual: es el tipo con el que se calculan los intereses, que se cobran cada mes a un doceavo. La TAE es algo mayor porque incluye comisiones; si solo conoces la TAE, úsala y el cálculo será un poco pesimista.",
+        "annualRate": "El TIN anual: es el tipo con el que se calculan los intereses, que se cobran cada mes a un doceavo. La TAE es algo mayor porque incluye la capitalización mensual y las comisiones (un 22 % TIN es ya un 24,4 % TAE sin comisiones); si solo conoces la TAE, úsala y el cálculo será un poco pesimista.",
         "minPayment": "Lo mínimo que te exige pagar cada mes. En un préstamo es la cuota; en una tarjeta, la cuota mínima del extracto."
       }
     },

@@ -45,7 +45,12 @@ export default function FundCostCalculator() {
       results={
         <>
           <p className="rounded-xl border border-border bg-surface p-4 text-sm text-foreground">
-            {t("summary", { amount: formatEUR(result.feeCost), years: result.series.length - 1 })}
+            {t("summary", {
+              amount: formatEUR(Math.abs(result.feeCost)),
+              // A "high-fee" fund that is really the cheaper one leaves you better off, not "−X less".
+              direction: result.feeCost < 0 ? "more" : "less",
+              years: result.series.length - 1,
+            })}
           </p>
           <StatGrid>
             <Stat label={t("feeCost")} value={formatEUR(result.feeCost)} highlight />
