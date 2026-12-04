@@ -152,23 +152,73 @@ describe("parseDegiroCsv — idempotency keys", () => {
   });
 });
 
-describe("parseDegiroCsv — rows that are not trades", () => {
-  it("skips corporate-action rows (price 0 and no cash) with a reason", () => {
-    const action = `05-05-2024,08:00,EXAMPLE RIGHTS,ZZ0000000004,MAD,XMAD,7,"0,0000",EUR,"0,00",EUR,"0,00",,"0,00","0,00","0,00",`;
+describe("parseDegiroCsv — instruments it cannot import are blocked whole, never in part", () => {
+  // Dropping one row of an instrument would leave its FIFO history incomplete: every trade of that
+  // ISIN is left out and the instrument is reported with the reason and the first line.
+  const OTHER_BUY = `02-01-2024,09:00,OTHER FUND,ZZ0000000008,EAM,XAMS,1,"10,0000",EUR,"-10,00",EUR,"-10,00",,"0,00","0,00","-10,00",o-8`;
 
-    const { trades, skipped } = parseDegiroCsv(en(EUR_BUY, action));
+  it("skips a corporate-event row with no quantity and blocks an instrument with one that has units", () => {
+    const noUnits = `05-05-2024,08:00,EXAMPLE FUND,ZZ0000000009,MAD,XMAD,,"0,0000",EUR,"0,00",EUR,"0,00",,"0,00","0,00","0,00",`;
+    const withUnits = `05-05-2024,08:00,EXAMPLE RIGHTS,ZZ0000000008,MAD,XMAD,7,"0,0000",EUR,"0,00",EUR,"0,00",,"0,00","0,00","0,00",`;
 
-    expect(trades).toHaveLength(1);
+    const { trades, skipped, blocked } = parseDegiroCsv(en(EUR_BUY, noUnits, OTHER_BUY, withUnits));
+
+    expect(trades.map((t) => t.isin)).toEqual(["ZZ0000000009"]);
     expect(skipped).toEqual([{ line: 3, type: "", reason: "corporate_action" }]);
+    expect(blocked).toEqual([{ isin: "ZZ0000000008", name: "OTHER FUND", reason: "CORPORATE_ACTION", line: 5 }]);
   });
 
-  it("skips currencies the portfolio does not support", () => {
+  it("blocks an instrument in a currency the portfolio does not support", () => {
     const sek = `02-01-2024,09:00,EXAMPLE AB,ZZ0000000005,OMX,XSTO,10,"100,0000",SEK,"-1000,00",SEK,"-90,00","11,1111","-0,23","-1,00","-91,23",bbbbbbbb-0000-4000-8000-000000000002`;
 
-    const { trades, skipped } = parseDegiroCsv(en(EUR_BUY, sek));
+    const { trades, blocked } = parseDegiroCsv(en(EUR_BUY, sek));
 
     expect(trades).toHaveLength(1);
-    expect(skipped).toEqual([{ line: 3, type: "", reason: "unsupported_currency" }]);
+    expect(blocked).toEqual([{ isin: "ZZ0000000005", name: "EXAMPLE AB", reason: "UNSUPPORTED_CURRENCY", line: 3 }]);
+  });
+
+  it("blocks an instrument whose value is not quantity × price (a bond quoted in %, an option)", () => {
+    // 10 × 98.50 = 985.00, but a bond quoted in % of a 1,000 nominal is worth 98.50.
+    const bondBuy = `02-01-2024,09:00,EXAMPLE BOND,ZZ0000000007,TDG,XFRA,10,"98,5000",EUR,"-98,50",EUR,"-98,50",,"0,00","-2,00","-100,50",o-7`;
+    const bondSell = `03-01-2024,09:00,EXAMPLE BOND,ZZ0000000007,TDG,XFRA,-10,"99,0000",EUR,"99,00",EUR,"99,00",,"0,00","-2,00","97,00",o-7b`;
+
+    const { trades, blocked } = parseDegiroCsv(en(bondSell, EUR_BUY, bondBuy));
+
+    expect(trades.map((t) => t.isin)).toEqual(["ZZ0000000009"]);
+    expect(blocked).toEqual([
+      { isin: "ZZ0000000007", name: "EXAMPLE BOND", reason: "UNSUPPORTED_INSTRUMENT", line: 2 },
+    ]);
+  });
+
+  it("blocks an ISIN traded in two currencies and imports the rest of the file", () => {
+    const usd = EUR_BUY.replaceAll("EUR", "USD").replace(',,"0,00"', ',"1,0000","0,00"');
+
+    const { trades, blocked } = parseDegiroCsv(en(EUR_BUY, usd, OTHER_BUY));
+
+    expect(trades.map((t) => t.isin)).toEqual(["ZZ0000000008"]);
+    expect(blocked).toEqual([{ isin: "ZZ0000000009", name: "EXAMPLE FUND", reason: "MIXED_CURRENCY", line: 3 }]);
+  });
+});
+
+describe("parseDegiroCsv — London prices in pence (GBX)", () => {
+  // INTERPRETATION of the layout (not seen in a public export): DEGIRO quotes LSE shares in pence.
+  // The position is kept in pounds, a supported currency: price and value are divided by 100.
+  it("reads a price in GBX with the value in GBP as pounds", () => {
+    // 10 × 150p = 1,500p = £15.00; £15.00 / 0.85 GBP per EUR = €17.65. Fees (0.04 + 1.00) EUR × 0.85 = £0.884.
+    const row = `02-01-2024,09:00,EXAMPLE PLC,ZZ0000000010,LSE,XLON,10,"150,0000",GBX,"-15,00",GBP,"-17,65","0,8500","-0,04","-1,00","-18,69",o-g`;
+
+    const [trade] = parseDegiroCsv(en(row)).trades;
+
+    expect(trade).toMatchObject({ currency: "GBP", kind: "buy", quantity: "10", price: "1.5", fees: "0.884" });
+  });
+
+  it("reads a price and a value both in GBX as pounds", () => {
+    // The value 1,500.00p is £15.00; a rate quoted per pence (85 GBX per EUR) gives the same €17.65.
+    const row = `02-01-2024,09:00,EXAMPLE PLC,ZZ0000000010,LSE,XLON,10,"150,0000",GBX,"-1500,00",GBX,"-17,65","85,0000","-0,04","-1,00","-18,69",o-g`;
+
+    const [trade] = parseDegiroCsv(en(row)).trades;
+
+    expect(trade).toMatchObject({ currency: "GBP", price: "1.5", fees: "0.884" });
   });
 });
 
@@ -193,7 +243,6 @@ describe("parseDegiroCsv — files and rows it refuses", () => {
     ["a price currency other than the value's", EUR_BUY.replace('"-20,00",EUR,"-20,00"', '"-20,00",USD,"-20,00"')],
     ["a positive fee", EUR_BUY.replace('"-1,00","-21,00"', '"1,00","-21,00"')],
     ["a buy that receives cash", EUR_BUY.replace('"-20,00",EUR,"-20,00"', '"20,00",EUR,"20,00"')],
-    ["a value that is not quantity × price (e.g. a bond quoted in %)", EUR_BUY.replace('"-20,00",EUR', '"-0,20",EUR')],
     [
       "a foreign-currency row without its exchange rate",
       `03-10-2024,17:19,EXAMPLE TECH CORP,ZZ0000000001,NDQ,XNAS,10,"100,0000",USD,"-1000,00",USD,"-917,43",,"-2,29","-1,00","-920,72",x`,
@@ -209,10 +258,5 @@ describe("parseDegiroCsv — files and rows it refuses", () => {
   it("refuses a file that mixes decimal commas and points (a point could be a thousands separator)", () => {
     const dotRow = EUR_BUY.replace('"10,0000"', "10.0000");
     expect(parseError(en(EUR_BUY, dotRow))).toEqual({ code: "INVALID_ROW", line: 3 });
-  });
-
-  it("refuses an ISIN traded in two currencies in the same file", () => {
-    const usd = EUR_BUY.replaceAll("EUR", "USD").replace(',,"0,00"', ',"1,0000","0,00"');
-    expect(parseError(en(EUR_BUY, usd))).toEqual({ code: "MIXED_CURRENCY", line: 3 });
   });
 });
