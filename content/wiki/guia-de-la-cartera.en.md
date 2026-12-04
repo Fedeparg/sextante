@@ -18,6 +18,10 @@ brokers. It needs an account (you sign in with a link sent to your email, no
 password) and your data is stored on Sextante's server, not in your browser. This
 guide walks through the page from top to bottom.
 
+Want to see it before creating an account? The [sample portfolio](/portfolio/demo)
+shows the summary, the positions and the capital gains report with fictitious data,
+read-only.
+
 ## 1. Adding what you own
 
 In **Add position** you search for the security by name, symbol or **ISIN**, and

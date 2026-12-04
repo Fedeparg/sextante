@@ -9,6 +9,7 @@
 // create, so it is built once per locale and reused across renders.
 
 import { type Locale } from "@/i18n/types";
+import type { SupportedCurrency } from "@sextante/core/contracts";
 
 /** UI language → `Intl` locale. `en-GB` and `en-US` are identical for numbers/currency. */
 const INTL_LOCALE: Record<Locale, string> = { es: "es-ES", en: "en-GB" };
@@ -19,6 +20,28 @@ const INTL_LOCALE: Record<Locale, string> = { es: "es-ES", en: "en-GB" };
  * through as "0 €", which would be misleading.
  */
 const NON_FINITE = "—";
+
+/**
+ * Narrow symbol of each currency the app offers, fixed rather than read from `Intl`: the server
+ * (Node) and the browser ship different CLDR versions (Node 24 gives "Fr." for CHF, Chrome
+ * "CHF"), and a selector whose text differs on each side breaks hydration. CHF has no symbol of
+ * its own, so its label is the bare code. Any other currency still asks `Intl`. A `Map`, so a code
+ * such as "constructor" is not read from `Object.prototype`.
+ */
+const NARROW_SYMBOLS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    EUR: "€",
+    USD: "$",
+    GBP: "£",
+    JPY: "¥",
+    CHF: "CHF",
+    CAD: "$",
+    AUD: "$",
+    CNY: "¥",
+    HKD: "$",
+    SGD: "$",
+  } satisfies Record<SupportedCurrency, string>),
+);
 
 /** Set of formatters bound to a locale. Returned by `getFormatters` / `useFormat`. */
 export interface Formatters {
@@ -215,7 +238,7 @@ function build(locale: Locale): Formatters {
   };
 
   const currencySymbol = (currency: string): string => {
-    let symbol = currencySymbols.get(currency);
+    let symbol = NARROW_SYMBOLS.get(currency) ?? currencySymbols.get(currency);
     if (symbol === undefined) {
       const parts = currencyFormat({ style: "currency", currency, currencyDisplay: "narrowSymbol" })?.formatToParts(0);
       symbol = parts?.find((p) => p.type === "currency")?.value ?? currency;

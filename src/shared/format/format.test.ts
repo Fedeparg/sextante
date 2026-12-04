@@ -38,6 +38,23 @@ describe("formatCurrency", () => {
     expect(es.formatCurrency(12.5, "EURO")).toBe("12,50 EURO");
     expect(es.formatCompactCurrency(1_200_000, "EURO")).toMatch(/^1,2\sM EURO$/u);
     expect(es.currencySymbol("EURO")).toBe("EURO");
+    // An inherited object key is not a currency either.
+    expect(es.currencySymbol("toString")).toBe("toString");
+    expect(es.currencyLabel("constructor")).toBe("constructor");
+  });
+});
+
+describe("currencyLabel", () => {
+  // The server (Node) and the browser ship different CLDR versions: Node 24's narrow symbol for
+  // CHF is "Fr.", Chrome's is "CHF". A label that depends on it renders differently on each side
+  // and breaks hydration of every page with a currency selector.
+  it("is the same whatever the runtime's CLDR version, in both locales", () => {
+    const expected = ["€ EUR", "$ USD", "£ GBP", "¥ JPY", "CHF", "$ CAD", "$ AUD", "¥ CNY", "$ HKD", "$ SGD"];
+    for (const formatters of [es, en]) {
+      expect(
+        ["EUR", "USD", "GBP", "JPY", "CHF", "CAD", "AUD", "CNY", "HKD", "SGD"].map(formatters.currencyLabel),
+      ).toEqual(expected);
+    }
   });
 });
 

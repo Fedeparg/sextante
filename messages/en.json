@@ -21,7 +21,8 @@
       "tagline": "Take the helm of your money",
       "subcopy": "Clear calculators for every decision and all your investments in one place: bring together what you hold across different banks, track it with up-to-date prices and, if you like, connect it to your own AI assistant. The full picture of your money, so the decisions are yours.",
       "ctaCalculators": "Explore calculators",
-      "ctaPortfolio": "Create your portfolio"
+      "ctaPortfolio": "Create your portfolio",
+      "ctaDemo": "See a sample portfolio"
     },
     "pillars": {
       "heading": "Your instrument to find your bearings",
@@ -1308,7 +1309,9 @@
       "submit": "Send sign-in link",
       "sending": "Sending…",
       "sent": "If that email is valid, we've sent you a sign-in link. Check your inbox.",
-      "error": "We couldn't send the link. Please try again in a moment."
+      "error": "We couldn't send the link. Please try again in a moment.",
+      "demoPrompt": "Want to see the portfolio before creating an account?",
+      "demoLink": "Try the sample portfolio"
     },
     "verify": {
       "verifying": "Checking your link…",
@@ -1996,6 +1999,19 @@
       "subtitle": "What your investments add to each year's savings base: sales, dividends, interest, offsets and double taxation relief, with the box of every figure and where it comes from. Indicative: check it against your draft return.",
       "learnMore": "How to declare investments held with a foreign broker.",
       "loadError": "Your data could not be loaded. Reload the page in a moment; no report is shown so you don't get incomplete figures."
+    },
+    "demo": {
+      "summaryTitle": "Summary",
+      "positionsTitle": "Positions",
+      "title": "Sample portfolio",
+      "metaTitle": "Portfolio demo: investment tracking and capital gains",
+      "metaDescription": "Try the Sextante portfolio without an account: a sample portfolio of ETFs, funds and shares, its history and the capital gains report for the tax return.",
+      "intro": "This is the Sextante portfolio with sample data: a fictitious investor with ETFs, an index fund and Spanish and US shares across three brokers, in euros and US dollars.",
+      "bannerLabel": "Sample data",
+      "bannerBody": "Everything you see is fictitious: positions, trades, prices and exchange rates as of {date}, not real market data.",
+      "bannerReadOnly": "It is read-only: to add your positions, import your trades, save a goal or get alerts you need an account.",
+      "ctaSignUp": "Create my portfolio for free",
+      "ctaGuide": "Read the portfolio guide"
     }
   },
   "account": {

@@ -4,8 +4,7 @@ import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 
 import { Link, usePathname } from "@/i18n/navigation";
-import { useFormat } from "@/shared/format/use-format";
-import { SUPPORTED_CURRENCIES } from "@sextante/core/contracts";
+import DisplayCurrencySelect from "./DisplayCurrencySelect";
 import { usePortfolioData } from "./PortfolioDataProvider";
 
 type Tab = {
@@ -23,10 +22,8 @@ type Tab = {
  */
 export default function PortfolioTabs() {
   const t = useTranslations("portfolio.tabs");
-  const tSummary = useTranslations("portfolio.summary");
-  const { currencyLabel } = useFormat();
   const pathname = usePathname();
-  const { positions, display, setDisplay } = usePortfolioData();
+  const { positions } = usePortfolioData();
 
   const openPositions = positions.filter((p) => p.quantity > 0).length;
   const tabs: Tab[] = [
@@ -74,22 +71,7 @@ export default function PortfolioTabs() {
           );
         })}
       </nav>
-      {active?.usesDisplay !== false && (
-        <label className="flex items-center gap-2 self-end text-sm text-muted sm:pb-2">
-          {tSummary("displayIn")}
-          <select
-            value={display}
-            onChange={(e) => setDisplay(e.target.value)}
-            className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-foreground outline-hidden focus:border-brand focus:ring-2 focus:ring-brand/30"
-          >
-            {SUPPORTED_CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {currencyLabel(c)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {active?.usesDisplay !== false && <DisplayCurrencySelect className="self-end sm:pb-2" />}
     </div>
   );
 }

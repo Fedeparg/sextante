@@ -14,12 +14,9 @@ import {
   HISTORY_RANGES,
   type HistoryRangeKey,
 } from "@sextante/core/portfolio/history-series";
-import type { PortfolioHistoryDto } from "@sextante/core/portfolio/types";
 import { signedTone } from "@/shared/format/signed-tone";
 import { useFormat } from "@/shared/format/use-format";
-import { NO_STORE } from "@/shared/api/client";
-import { useApiQuery } from "@/shared/api/use-api-query";
-import { useTodayUtc } from "@/shared/ui/use-today-utc";
+import { usePortfolioHistory, usePortfolioToday } from "@/features/portfolio/portfolio-demo";
 import { usePortfolioData } from "./PortfolioDataProvider";
 
 type Props = {
@@ -36,7 +33,8 @@ type Status = "loading" | "ready" | "error";
  * point per day IN EUROS together with that day's FX rates and re-expresses it in the requested
  * currency using the rates of THAT day. That is why changing currency re-requests the series
  * instead of converting the result: converting here at today's rates would count as a gain an
- * exchange-rate move that never happened.
+ * exchange-rate move that never happened. In the public demo the sample serves it the same way
+ * (see `usePortfolioHistory`).
  *
  * While there are fewer than two points (a newly created account has none until tonight's
  * snapshot) no empty chart is drawn: we explain that the series is built daily, which is useful
@@ -48,17 +46,14 @@ export default function PortfolioHistoryChart({ display }: Props) {
   const [range, setRange] = useState<HistoryRangeKey>(DEFAULT_HISTORY_RANGE);
 
   const days = HISTORY_RANGES.find((r) => r.key === range)?.days ?? 365;
-  const query = useApiQuery<PortfolioHistoryDto>(
-    `/api/portfolio/history?days=${days}&display=${encodeURIComponent(display)}`,
-    { init: NO_STORE },
-  );
+  const query = usePortfolioHistory(days, display);
   const history = query.status === "ready" ? query.data : null;
   const status: Status = query.status;
 
   // Today's snapshot is written overnight: the live valuation (the same as the Summary's) closes
   // the series on today so the chart does not stop at yesterday.
   const { agg } = usePortfolioData();
-  const today = useTodayUtc();
+  const today = usePortfolioToday();
   const series = useMemo(() => {
     const live =
       agg.display === display

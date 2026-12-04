@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { Link } from "@/i18n/navigation";
+import { usePortfolioDemo } from "@/features/portfolio/portfolio-demo";
 import PortfolioBreakdown from "./PortfolioBreakdown";
 import { usePortfolioData, usePortfolioFreshness } from "./PortfolioDataProvider";
 import PortfolioGoalCard from "./PortfolioGoalCard";
@@ -15,6 +16,8 @@ export default function PortfolioSummaryTab() {
   const t = useTranslations("portfolio");
   const { positions, prices, rates, display, agg, fxAsOf } = usePortfolioData();
   const { pricesFetchedAt, pricesCheckedAt } = usePortfolioFreshness();
+  // The goal is a plan saved in the visitor's account: the demo has none to show.
+  const demo = usePortfolioDemo();
 
   if (positions.length === 0) {
     return (
@@ -48,7 +51,7 @@ export default function PortfolioSummaryTab() {
           <PortfolioHistoryChart display={display} />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
-          <PortfolioGoalCard marketValue={agg.marketValue} display={display} rates={rates} />
+          {!demo && <PortfolioGoalCard marketValue={agg.marketValue} display={display} rates={rates} />}
           <PortfolioBreakdown
             positions={positions.filter((p) => !p.isDerivative && p.quantity > 0)}
             prices={prices}

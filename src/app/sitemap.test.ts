@@ -37,6 +37,11 @@ describe("sitemap", () => {
     expect(new Set(urls).size).toBe(urls.length);
   });
 
+  it("lists the public portfolio demo but no private portfolio page", () => {
+    const urls = entries.map((e) => e.url);
+    expect(urls.filter((u) => u.includes("/portfolio"))).toEqual([absoluteUrl("/portfolio/demo")]);
+  });
+
   it("every entry declares es, en and x-default (Spanish) in alternates", () => {
     const entry = byPath("/aprende/a");
     expect(entry?.alternates?.languages).toEqual({

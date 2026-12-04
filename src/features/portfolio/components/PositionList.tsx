@@ -34,11 +34,12 @@ type Props = {
   total: number;
   /** Position whose panel is open, or null. */
   selectedId: string | null;
-  onSelect: (id: string) => void;
+  /** Opens a row's detail. Without it the rows are plain read-only items (the public demo). */
+  onSelect?: (id: string) => void;
   /** Ids of the positions whose price is still being fetched (see `isPricePending`). */
   pendingIds: ReadonlySet<string>;
   /** Id of the detail panel, for `aria-controls`. */
-  panelId: string;
+  panelId?: string;
 };
 
 /** The toggle's two options, in the order they are offered. */
@@ -50,13 +51,17 @@ const SORT_OPTIONS: readonly SortKey[] = ["invested", "name", "marketValue", "pn
 /** Desktop list columns: asset, weight, value and gain. */
 const COLUMNS = "md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.2fr)]";
 
+/** Layout of a row, whether it is a button (opens the detail) or a read-only item. */
+const ROW = `flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition md:grid md:px-5 ${COLUMNS}`;
+
 /**
  * Position list: asset, weight, current value and gain. Everything else (quantity, average price,
  * invested, trades) lives in the detail panel, which opens by clicking the row: this way the list
  * answers what people check daily and fits on a phone without horizontal scrolling.
  *
  * It is a list of buttons and not a `<table>`: each row is ONE action (open the detail), and on
- * mobile the same row stacks as a card without duplicating markup. Amounts are in each position's
+ * mobile the same row stacks as a card without duplicating markup. Without `onSelect` (the public
+ * demo, which has no detail to open) the rows are plain items. Amounts are in each position's
  * currency (converted if the price is quoted in another); the weight, in the total's currency.
  *
  * Sorting: by default, by amount invested from highest to lowest, which is the only data that
@@ -148,89 +153,94 @@ export default function PositionList({
         {sortedRows.map((row) => {
           const p = row.position;
           const selected = selectedId === p.id;
-          return (
-            <li key={p.id} className="border-b border-border last:border-0">
-              <button
-                type="button"
-                onClick={() => onSelect(p.id)}
-                aria-pressed={selected}
-                aria-controls={panelId}
-                className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition md:grid md:px-5 ${COLUMNS} ${
-                  selected ? "bg-brand-soft" : "hover:bg-surface-2"
-                }`}
-              >
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate text-sm font-semibold text-foreground">{p.name ?? p.ticker}</span>
-                  <span className="truncate text-xs text-muted">
-                    {/* On mobile there is no weight column: it goes here, before the symbol. */}
-                    {row.weight !== null && (
-                      <span className="md:hidden">{formatPercent(Math.round(row.weight))} · </span>
-                    )}
-                    {[p.ticker, p.broker].filter(Boolean).join(" · ")}
-                  </span>
+          const cells = (
+            <>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="truncate text-sm font-semibold text-foreground">{p.name ?? p.ticker}</span>
+                <span className="truncate text-xs text-muted">
+                  {/* On mobile there is no weight column: it goes here, before the symbol. */}
+                  {row.weight !== null && <span className="md:hidden">{formatPercent(Math.round(row.weight))} · </span>}
+                  {[p.ticker, p.broker].filter(Boolean).join(" · ")}
                 </span>
+              </span>
 
-                <span className="hidden items-center gap-2 text-sm text-foreground md:flex">
-                  {row.weight !== null ? (
-                    <>
-                      <span aria-hidden="true" className="h-1.5 w-14 overflow-hidden rounded-full bg-surface-2">
-                        <span
-                          className="block h-full rounded-full bg-brand"
-                          style={{ width: `${Math.min(100, row.weight)}%` }}
-                        />
-                      </span>
-                      {formatPercent(Math.round(row.weight))}
-                    </>
-                  ) : (
-                    <span className="text-muted">—</span>
-                  )}
-                </span>
-
-                {row.marketValue !== null ? (
+              <span className="hidden items-center gap-2 text-sm text-foreground md:flex">
+                {row.weight !== null ? (
                   <>
-                    <span className="hidden items-center justify-end gap-1 text-sm tabular-nums text-foreground md:flex">
-                      {formatCurrency(row.marketValue, p.currency)}
-                      {/* `stale` implies there is a price and a more recent date to compare it with. */}
-                      {row.stale && row.price && latestDate && (
-                        <StaleBadge
-                          label={t("stalePrice", {
-                            date: formatIsoDate(row.price.date),
-                            latest: formatIsoDate(latestDate),
-                          })}
-                        />
-                      )}
+                    <span aria-hidden="true" className="h-1.5 w-14 overflow-hidden rounded-full bg-surface-2">
+                      <span
+                        className="block h-full rounded-full bg-brand"
+                        style={{ width: `${Math.min(100, row.weight)}%` }}
+                      />
                     </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5 tabular-nums">
-                      {/* On mobile the value heads this column; on desktop it has its own. */}
-                      <span className="text-sm text-foreground md:hidden">
-                        {formatCurrency(row.marketValue, p.currency)}
-                      </span>
-                      {row.gain !== null ? (
-                        <>
-                          <span className={`hidden text-sm md:inline ${signedTone(row.gain.abs, "text-muted")}`}>
-                            {formatSignedCurrency(row.gain.abs, p.currency)}
-                          </span>
-                          {row.gain.pct !== null && (
-                            <span className={`text-xs ${signedTone(row.gain.pct, "text-muted")}`}>
-                              {formatSignedPercent(Math.round(row.gain.pct * 10) / 10)}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-xs text-muted">—</span>
-                      )}
-                    </span>
+                    {formatPercent(Math.round(row.weight))}
                   </>
                 ) : (
-                  <span className="flex shrink-0 justify-end md:col-span-2">
-                    {row.pending ? (
-                      <PendingPrice label={t("pricePending")} hint={t("pricePendingHint")} />
-                    ) : (
-                      <span className="text-xs text-muted">{p.isDerivative ? t("notTracked") : t("noPriceShort")}</span>
+                  <span className="text-muted">—</span>
+                )}
+              </span>
+
+              {row.marketValue !== null ? (
+                <>
+                  <span className="hidden items-center justify-end gap-1 text-sm tabular-nums text-foreground md:flex">
+                    {formatCurrency(row.marketValue, p.currency)}
+                    {/* `stale` implies there is a price and a more recent date to compare it with. */}
+                    {row.stale && row.price && latestDate && (
+                      <StaleBadge
+                        label={t("stalePrice", {
+                          date: formatIsoDate(row.price.date),
+                          latest: formatIsoDate(latestDate),
+                        })}
+                      />
                     )}
                   </span>
-                )}
-              </button>
+                  <span className="flex shrink-0 flex-col items-end gap-0.5 tabular-nums">
+                    {/* On mobile the value heads this column; on desktop it has its own. */}
+                    <span className="text-sm text-foreground md:hidden">
+                      {formatCurrency(row.marketValue, p.currency)}
+                    </span>
+                    {row.gain !== null ? (
+                      <>
+                        <span className={`hidden text-sm md:inline ${signedTone(row.gain.abs, "text-muted")}`}>
+                          {formatSignedCurrency(row.gain.abs, p.currency)}
+                        </span>
+                        {row.gain.pct !== null && (
+                          <span className={`text-xs ${signedTone(row.gain.pct, "text-muted")}`}>
+                            {formatSignedPercent(Math.round(row.gain.pct * 10) / 10)}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted">—</span>
+                    )}
+                  </span>
+                </>
+              ) : (
+                <span className="flex shrink-0 justify-end md:col-span-2">
+                  {row.pending ? (
+                    <PendingPrice label={t("pricePending")} hint={t("pricePendingHint")} />
+                  ) : (
+                    <span className="text-xs text-muted">{p.isDerivative ? t("notTracked") : t("noPriceShort")}</span>
+                  )}
+                </span>
+              )}
+            </>
+          );
+          return (
+            <li key={p.id} className="border-b border-border last:border-0">
+              {onSelect ? (
+                <button
+                  type="button"
+                  onClick={() => onSelect(p.id)}
+                  aria-pressed={selected}
+                  aria-controls={panelId}
+                  className={`${ROW} ${selected ? "bg-brand-soft" : "hover:bg-surface-2"}`}
+                >
+                  {cells}
+                </button>
+              ) : (
+                <div className={ROW}>{cells}</div>
+              )}
             </li>
           );
         })}

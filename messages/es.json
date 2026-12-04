@@ -21,7 +21,8 @@
       "tagline": "Toma el rumbo de tu dinero",
       "subcopy": "Calculadoras claras para cada decisión y toda tu inversión en un mismo sitio: reúne lo que tienes en distintos bancos, síguelo con cotizaciones al día y, si quieres, conéctalo a tu propio asistente de IA. La visión completa de tu dinero, para que las decisiones las tomes tú.",
       "ctaCalculators": "Explorar calculadoras",
-      "ctaPortfolio": "Crea tu cartera"
+      "ctaPortfolio": "Crea tu cartera",
+      "ctaDemo": "Ver una cartera de ejemplo"
     },
     "pillars": {
       "heading": "Tu instrumento para orientarte",
@@ -1308,7 +1309,9 @@
       "submit": "Enviar enlace de acceso",
       "sending": "Enviando…",
       "sent": "Si ese correo es válido, te hemos enviado un enlace de acceso. Revisa tu bandeja de entrada.",
-      "error": "No hemos podido enviar el enlace. Inténtalo de nuevo en un momento."
+      "error": "No hemos podido enviar el enlace. Inténtalo de nuevo en un momento.",
+      "demoPrompt": "¿Quieres ver la cartera antes de crear una cuenta?",
+      "demoLink": "Prueba la cartera de ejemplo"
     },
     "verify": {
       "verifying": "Comprobando tu enlace…",
@@ -1996,6 +1999,19 @@
       "subtitle": "Lo que tus inversiones aportan a la base del ahorro de cada ejercicio: ventas, dividendos, intereses, compensaciones y doble imposición, con la casilla de cada cifra y de dónde sale. Orientativo: contrástalo con tu borrador.",
       "learnMore": "Cómo declarar las inversiones de un bróker extranjero.",
       "loadError": "No se pudieron cargar tus datos. Recarga la página en unos momentos; no se muestra ningún informe para no darte cifras incompletas."
+    },
+    "demo": {
+      "summaryTitle": "Resumen",
+      "positionsTitle": "Posiciones",
+      "title": "Cartera de ejemplo",
+      "metaTitle": "Demo de la cartera: seguimiento de inversiones y plusvalías",
+      "metaDescription": "Prueba la cartera de Sextante sin cuenta: una cartera de ejemplo con ETF, fondos y acciones, su evolución y el informe de plusvalías para la Renta.",
+      "intro": "Así se ve la cartera de Sextante con datos de ejemplo: un inversor ficticio con ETF, un fondo indexado y acciones españolas y estadounidenses en tres brókers, en euros y en dólares.",
+      "bannerLabel": "Datos de ejemplo",
+      "bannerBody": "Todo lo que ves es ficticio: posiciones, operaciones, precios y tipos de cambio a {date}, no datos de mercado reales.",
+      "bannerReadOnly": "Es solo de lectura: para añadir tus posiciones, importar tus operaciones, guardar un objetivo o recibir avisos necesitas una cuenta.",
+      "ctaSignUp": "Crear mi cartera gratis",
+      "ctaGuide": "Leer la guía de la cartera"
     }
   },
   "account": {
