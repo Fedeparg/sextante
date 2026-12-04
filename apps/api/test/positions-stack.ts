@@ -27,6 +27,6 @@ export function buildPositionsStack(db: Database, overrides: PositionsStackOverr
   const { prices = pricesStub, positionsEvents = new EventEmitter2(), lotsEvents = new EventEmitter2() } = overrides;
   const lots = new PositionLotsService(db, lotsEvents);
   const positions = new PositionsService(db, prices, lots, positionsEvents);
-  const transfers = new FundTransfersService(db, lots, lotsEvents);
+  const transfers = new FundTransfersService(db, lots, positions, lotsEvents);
   return { positions, lots, transfers, prices, positionsEvents, lotsEvents };
 }
