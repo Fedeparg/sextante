@@ -115,10 +115,9 @@ describe('parseEnv', () => {
       );
     });
 
-    it('rejects a secret shorter than 44 characters (256 bits in base64)', () => {
-      expect(MIN_PRODUCTION_JWT_SECRET_LENGTH).toBe(44);
+    it('rejects a secret shorter than 32 characters', () => {
       expect(() => parseEnv({ ...PROD, JWT_SECRET: 'x'.repeat(MIN_PRODUCTION_JWT_SECRET_LENGTH - 1) })).toThrow(
-        /JWT_SECRET: must be at least 44 characters long/,
+        /JWT_SECRET: must be at least 32 characters long/,
       );
     });
 

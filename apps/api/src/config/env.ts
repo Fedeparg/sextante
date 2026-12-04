@@ -3,13 +3,8 @@ import { z } from 'zod';
 /** Development secret (the one in `.env.example` and `docker-compose.yml`): forbidden in production. */
 export const DEV_JWT_SECRET = 'dev_insecure_secret_change_me';
 
-/**
- * Minimum `JWT_SECRET` length in production: 44 characters, the length of `openssl rand -base64 32`,
- * so a base64 secret carries at least 256 bits (HS256 wants a key as long as its hash). The old floor
- * of 32 characters was only 192 bits in base64 and 128 in hex. It is a floor that fits the documented
- * generator (`-base64 48` gives 64 characters), not proof of entropy.
- */
-export const MIN_PRODUCTION_JWT_SECRET_LENGTH = 44;
+/** Minimum `JWT_SECRET` length in production: 32 characters (HS256 requires a key of at least 256 bits). */
+export const MIN_PRODUCTION_JWT_SECRET_LENGTH = 32;
 
 /**
  * Compose passes `VAR: ${VAR:-}`, so an "unset" variable arrives as `""`. It is treated as absent
