@@ -79,7 +79,12 @@ describe("buildDemoPortfolio", () => {
   });
 
   it("values the portfolio with the same core aggregation the live portfolio uses", () => {
-    const agg = aggregatePortfolio({ positions: demo.positions, prices: demo.prices, rates: demo.rates, display: "EUR" });
+    const agg = aggregatePortfolio({
+      positions: demo.positions,
+      prices: demo.prices,
+      rates: demo.rates,
+      display: "EUR",
+    });
     expect(agg.valued).toBe(demo.positions.length);
     expect(agg.marketValue).toBeGreaterThan(agg.invested);
   });
