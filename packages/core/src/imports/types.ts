@@ -17,7 +17,10 @@ export type ImportedTrade = {
   externalId: string;
   isin: string;
   name: string;
-  assetClass: ImportedAssetClass;
+  /** `null` when the export does not say (DEGIRO): the position is created without a class. */
+  assetClass: ImportedAssetClass | null;
+  /** Currency of `price` and `fees`, the position's (ISO 4217). */
+  currency: string;
   kind: "buy" | "sell";
   /** Always positive; `kind` gives the direction. */
   quantity: string;
@@ -59,6 +62,8 @@ export type ImportedIncome = {
 };
 
 export type ImportSkipReason =
+  /** Row with no price and no cash (rights, corporate events): it is not a buy or a sell. */
+  | "corporate_action"
   /** Provisional dividend reversed by TR, together with its reversal. */
   | "dividend_reversed"
   | "ipo_subscription"
@@ -102,7 +107,7 @@ export type SkippedSummary = { reason: ImportSkipReason; count: number };
 export type ImportPlanPosition = {
   isin: string;
   name: string;
-  assetClass: ImportedAssetClass;
+  assetClass: ImportedAssetClass | null;
   /** `create`: does not exist yet; `extend`: lots are added to the existing one. */
   action: "create" | "extend";
   newBuys: number;
