@@ -113,3 +113,24 @@ describe("resolveFundTransfers", () => {
     expect(sale?.gain).toBeCloseTo(8_290, 6);
   });
 });
+
+describe("resolveFundTransfers — fees", () => {
+  it("adds the transfer fees to the acquisition value of the units received (art. 35.1.b LIRPF)", () => {
+    // Interpretation (no DGT ruling found on transfer fees): the fee is a cost inherent to
+    // acquiring the new units, so it raises their acquisition value, spread per unit received.
+    const inLeg = { ...AEAT_IN, fees: 30 };
+    const fundX = [inLeg, lot({ id: "sell", kind: "sell", quantity: 200, price: 130, tradedAt: "2026-03-01" })];
+    const inherited = resolveFundTransfers([[...FUND_Z_PURCHASES, AEAT_OUT], fundX]);
+
+    // €30 over 500 units = €0.06 per unit on every piece; total 53,110 + 30 = €53,140.
+    const pieces = inherited.get("t1") ?? [];
+    expect(pieces.map((p) => p.feesPerUnit)).toEqual([0.06, 0.06, 0.06]);
+    const total = pieces.reduce((sum, p) => sum + p.quantity * (p.price + p.feesPerUnit), 0);
+    expect(total).toBeCloseTo(53_140, 6);
+
+    // The later sale of 200 units: acquisition 17,710 + 200 × 0.06 = €17,722; gain 26,000 − 17,722 = €8,278.
+    const sale = walkLots(fundX, { inherited }).sales[0];
+    expect(sale?.acquisitionValue).toBeCloseTo(17_722, 6);
+    expect(sale?.gain).toBeCloseTo(8_278, 6);
+  });
+});
