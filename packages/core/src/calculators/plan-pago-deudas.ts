@@ -56,7 +56,7 @@ export interface DebtPayoffPoint {
 export interface DebtPayoffResult {
   /** Sum of the balances today. */
   totalDebt: number;
-  /** Sum of the minimum payments of the debts that still have a balance. */
+  /** Sum of the minimum payments of the debts with a balance, each capped at what is owed after a month's interest. */
   minimumsTotal: number;
   /** `true` when the budget covers every minimum payment. */
   feasible: boolean;
@@ -74,6 +74,9 @@ const NOT_DONE: StrategyResult = { monthsToDebtFree: null, totalInterest: null, 
 
 /** Same cap as the credit-card calculator: 100 years without clearing the debts means never. */
 const MAX_MONTHS = 1200;
+
+/** A shortfall under half a cent is floating-point noise (0.1 + 0.2 > 0.3), not a real one. */
+const CENT_TOLERANCE = 0.005;
 
 /** Below this a balance is floating-point noise and counts as paid. */
 const PAID_EPSILON = 1e-6;
@@ -166,9 +169,11 @@ export function computeDebtPayoff(input: DebtPayoffInput): DebtPayoffResult {
     .filter((debt) => debt.balance > 0);
   const budget = nonNegative(input.monthlyBudget);
   const totalDebt = sum(debts.map((d) => d.balance));
-  const minimumsTotal = sum(debts.map((d) => d.minPayment));
+  // A minimum above what is owed after a month's interest only asks for what is owed (the
+  // simulation pays `min(minPayment, balance + interest)`), so feasibility uses the same cap.
+  const minimumsTotal = sum(debts.map((d) => Math.min(d.minPayment, d.balance * (1 + d.rate))));
 
-  const feasible = budget >= minimumsTotal;
+  const feasible = budget + CENT_TOLERANCE >= minimumsTotal;
   const notSimulated: Simulation = { result: NOT_DONE, totals: [] };
   // Below the minimums the plan is not a plan: the lender would charge arrears, which this does not model.
   const avalanche = feasible ? simulate(debts, budget, "avalanche") : notSimulated;
@@ -187,7 +192,7 @@ export function computeDebtPayoff(input: DebtPayoffInput): DebtPayoffResult {
     totalDebt,
     minimumsTotal,
     feasible,
-    shortfall: Math.max(0, minimumsTotal - budget),
+    shortfall: feasible ? 0 : minimumsTotal - budget,
     avalanche: avalanche.result,
     snowball: snowball.result,
     interestSaved:
