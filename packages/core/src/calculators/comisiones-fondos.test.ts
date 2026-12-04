@@ -23,7 +23,8 @@ describe("computeFundCost", () => {
     expect(r.lowCostFinal).toBeCloseTo(15_981.33, 2);
     expect(r.noFeesFinal).toBeCloseTo(16_288.95, 2);
     expect(r.feeCost).toBeCloseTo(2_542.16, 2);
-    expect(r.feeCostShare).toBeCloseTo(2_542.162787 / 15_981.326581, 9);
+    // Base-100 percentage, like every percentage in the calculators: 2,542.16 / 15,981.33 = 15.907 %.
+    expect(r.feeCostShare).toBeCloseTo((2_542.162787 / 15_981.326581) * 100, 7);
     // 16,288.95 − 13,439.16 and 16,288.95 − 15,981.33
     expect(r.highCostFees).toBeCloseTo(2_849.78, 2);
     expect(r.lowCostFees).toBeCloseTo(307.62, 2);

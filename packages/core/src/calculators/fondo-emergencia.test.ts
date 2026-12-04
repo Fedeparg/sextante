@@ -38,7 +38,8 @@ describe("computeEmergencyFund", () => {
       expect(r.targetAmount).toBe(4_500);
       expect(r.gap).toBe(3_500);
       expect(r.coveredMonths).toBeCloseTo(1_000 / 1_500, 12);
-      expect(r.progress).toBeCloseTo(1_000 / 4_500, 12);
+      // progress is a base-100 percentage: 1,000 / 4,500 = 22.2 %.
+      expect(r.progress).toBeCloseTo((1_000 / 4_500) * 100, 10);
       expect(r.monthsToTarget).toBe(12);
     });
 
@@ -65,7 +66,7 @@ describe("computeEmergencyFund", () => {
     it("already at or above the target: no gap, full progress, zero months", () => {
       const r = computeEmergencyFund({ monthlyExpenses: 1_500, currentSavings: 6_000, monthlySaving: 0 });
       expect(r.gap).toBe(0);
-      expect(r.progress).toBe(1);
+      expect(r.progress).toBe(100);
       expect(r.monthsToTarget).toBe(0);
       expect(r.coveredMonths).toBe(4);
     });
@@ -79,7 +80,7 @@ describe("computeEmergencyFund", () => {
       const r = computeEmergencyFund({ monthlyExpenses: 0, currentSavings: 500, monthlySaving: 100 });
       expect(r.targetAmount).toBe(0);
       expect(r.gap).toBe(0);
-      expect(r.progress).toBe(1);
+      expect(r.progress).toBe(100);
       expect(r.coveredMonths).toBeNull();
       expect(r.monthsToTarget).toBe(0);
     });
