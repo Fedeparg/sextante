@@ -3,6 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm';
 import { firstItem } from '@sextante/core/arrays';
 
+import { DomainError } from '../common/domain-error.js';
 import { retryOnDeadlock } from '../common/pg-error.js';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import { positionLots, positions, type PositionLot } from '../db/schema.js';
@@ -27,6 +28,15 @@ import { todayUtc } from '../common/dates.js';
  * the cap only turns a bug into an error instead of an endless loop.
  */
 const MAX_TRANSFER_CHAIN = 64;
+
+/** More chained fund transfers than `recompute` follows: a 400 with a code, never a 500. */
+export class TransferChainTooLongError extends DomainError {
+  readonly code = 'TRANSFER_CHAIN_TOO_LONG';
+  constructor() {
+    super('Hay demasiados traspasos encadenados entre tus fondos');
+    this.name = 'TransferChainTooLongError';
+  }
+}
 
 /** Is the lot a leg of a fund transfer? */
 export function isTransferLeg(lot: Pick<PositionLot, 'kind'>): boolean {
@@ -387,7 +397,7 @@ export class PositionLotsService {
     affected: Set<string> = new Set(),
     depth = 0,
   ): Promise<LotAggregate> {
-    if (depth > MAX_TRANSFER_CHAIN) throw new Error('Fund transfer chain too long');
+    if (depth > MAX_TRANSFER_CHAIN) throw new TransferChainTooLongError();
     // Locks the position row before re-reading the lots: without this, two concurrent mutations
     // (web + MCP, import + edit) each read the lots without the other's INSERT and the last
     // `UPDATE` wins (lost update). With the lock, the second one waits and, under READ COMMITTED,
