@@ -1,5 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { firstItem } from '@sextante/core/arrays';
 
@@ -338,6 +338,126 @@ describe('FundTransfersService (Postgres integration)', () => {
         false,
       );
       expect(createFundTransferSchema.safeParse({ ...base, newFund: { ticker: '' } }).success).toBe(false);
+    });
+  });
+
+  describe('concurrency: checks read locked rows', () => {
+    /** Waits until some query on the test database is blocked on a row lock. */
+    async function untilBlocked(): Promise<void> {
+      for (let i = 0; i < 200; i++) {
+        const [row] = await db.execute<{ n: number }>(
+          sql`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()`,
+        );
+        if ((row?.n ?? 0) > 0) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error('no query blocked on a lock');
+    }
+
+    /**
+     * Holds a transaction open on another connection: `work` runs inside it, then it waits for
+     * `release()` before committing. `ready` resolves once `work` is done.
+     */
+    function heldTransaction(on: Database, work: (tx: Database) => Promise<void>) {
+      let release = () => {};
+      let ready = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const done = new Promise<void>((resolve) => (ready = resolve));
+      const committed = on.transaction(async (tx) => {
+        await work(tx as unknown as Database);
+        ready();
+        await gate;
+      });
+      return { ready: done, release, committed };
+    }
+
+    /** Inserts both legs of a transfer inside `tx`, holding the source's row lock (as `create` does). */
+    async function transferInProgress(tx: Database, userId: string, sourceId: string, destinationId: string) {
+      await tx.select({ id: positions.id }).from(positions).where(eq(positions.id, sourceId)).for('no key update');
+      const out = firstItem(
+        await tx
+          .insert(positionLots)
+          .values({
+            positionId: sourceId,
+            userId,
+            kind: 'transfer_out',
+            quantity: '1',
+            price: '100',
+            tradedAt: '2026-02-01',
+          })
+          .returning(),
+      );
+      await tx.insert(positionLots).values({
+        positionId: destinationId,
+        userId,
+        kind: 'transfer_in',
+        quantity: '1',
+        price: '100',
+        tradedAt: '2026-02-01',
+        transferSourceLotId: out.id,
+      });
+    }
+
+    it.each([
+      [
+        'a currency change',
+        (stack: ReturnType<typeof buildPositionsStack>, userId: string, id: string) =>
+          stack.positions.update(userId, id, { currency: 'USD' }),
+      ],
+      [
+        'a delete',
+        (stack: ReturnType<typeof buildPositionsStack>, userId: string, id: string) =>
+          stack.positions.remove(userId, id),
+      ],
+    ])('%s that waits on a transfer in progress sees it and answers 409', async (_case, act) => {
+      const concurrent = createTestDb({ max: 4 });
+      try {
+        const stack = buildPositionsStack(concurrent.db);
+        const userId = await insertUser(db, 'a@example.com');
+        const z = await fund(userId, { ticker: 'FUNDZ', quantity: 10 });
+        const x = await fund(userId, { ticker: 'FUNDX', quantity: 1 });
+
+        const held = heldTransaction(concurrent.db, (tx) => transferInProgress(tx, userId, z.id, x.id));
+        await held.ready;
+        const result = act(stack, userId, z.id);
+        await untilBlocked();
+        held.release();
+        await held.committed;
+
+        await expect(result).rejects.toMatchObject({ response: { code: 'HAS_TRANSFERS' } });
+        expect(await positionRow(z.id)).toMatchObject({ currency: 'EUR' });
+      } finally {
+        await concurrent.close();
+      }
+    });
+
+    it('a transfer that waits on a currency change in progress sees the new currency', async () => {
+      const concurrent = createTestDb({ max: 4 });
+      try {
+        const stack = buildPositionsStack(concurrent.db);
+        const userId = await insertUser(db, 'a@example.com');
+        const z = await fund(userId, { ticker: 'FUNDZ', quantity: 10 });
+        const x = await fund(userId, { ticker: 'FUNDX', quantity: 1 });
+
+        const held = heldTransaction(concurrent.db, async (tx) => {
+          await tx.update(positions).set({ currency: 'USD' }).where(eq(positions.id, z.id));
+        });
+        await held.ready;
+        const result = stack.transfers.create(userId, z.id, {
+          toPositionId: x.id,
+          quantity: 1,
+          receivedQuantity: 1,
+          tradedAt: '2026-02-01',
+        });
+        await untilBlocked();
+        held.release();
+        await held.committed;
+
+        await expect(result).rejects.toMatchObject({ code: 'CURRENCY_MISMATCH' });
+        expect(await db.select().from(positionLots).where(eq(positionLots.kind, 'transfer_out'))).toEqual([]);
+      } finally {
+        await concurrent.close();
+      }
     });
   });
 });
