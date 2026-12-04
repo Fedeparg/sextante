@@ -131,10 +131,9 @@ describe('retryOnDeadlock', () => {
 
   it('runs the transaction again when Postgres aborts it as a deadlock victim', async () => {
     let calls = 0;
-    const result = await retryOnDeadlock(async () => {
+    const result = await retryOnDeadlock(() => {
       calls += 1;
-      if (calls < 3) throw deadlock();
-      return 'done';
+      return calls < 3 ? Promise.reject(deadlock()) : Promise.resolve('done');
     });
 
     expect(result).toBe('done');
@@ -144,18 +143,18 @@ describe('retryOnDeadlock', () => {
   it('gives up after the last attempt and never retries other errors', async () => {
     let calls = 0;
     await expect(
-      retryOnDeadlock(async () => {
+      retryOnDeadlock(() => {
         calls += 1;
-        throw deadlock();
+        return Promise.reject(deadlock());
       }, 3),
     ).rejects.toThrow('failed query');
     expect(calls).toBe(3);
 
     calls = 0;
     await expect(
-      retryOnDeadlock(async () => {
+      retryOnDeadlock(() => {
         calls += 1;
-        throw new Error('other');
+        return Promise.reject(new Error('other'));
       }),
     ).rejects.toThrow('other');
     expect(calls).toBe(1);
