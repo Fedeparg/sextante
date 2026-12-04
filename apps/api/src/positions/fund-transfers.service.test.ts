@@ -7,6 +7,7 @@ import type { Database } from '../db/database.module.js';
 import { positionLots, positions } from '../db/schema.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { buildPositionsStack } from '../../test/positions-stack.js';
+import { createFundTransferSchema } from './dto/create-fund-transfer.dto.js';
 import type { CreatePositionDto } from './dto/create-position.dto.js';
 import type { FundTransfersService } from './fund-transfers.service.js';
 import type { PositionLotsService } from './position-lots.service.js';
@@ -228,6 +229,63 @@ describe('FundTransfersService (Postgres integration)', () => {
           response: { code: 'HAS_TRANSFERS' },
         });
       }
+    });
+  });
+
+  describe('into a fund not held yet', () => {
+    it('creates the destination fund with only the units received', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const z = await fund(userId, { ticker: 'FUNDZ', quantity: 10, avgPrice: 100, broker: 'MyInvestor' });
+
+      const { inLeg } = await transfers.create(userId, z.id, {
+        newFund: { ticker: ' fundx ', name: 'Fund X', broker: 'MyInvestor' },
+        quantity: 10,
+        receivedQuantity: 500,
+        tradedAt: '2026-02-01',
+      });
+
+      // 10 × 100 = 1,000 carried over 500 units = 2 per unit.
+      const created = await positionRow(inLeg.positionId);
+      expect(created).toMatchObject({
+        userId,
+        ticker: 'FUNDX',
+        name: 'Fund X',
+        broker: 'MyInvestor',
+        currency: 'EUR',
+        assetClass: 'fund',
+        quantity: '500.000000',
+        avgPrice: '2.000000',
+      });
+      expect((await lots.listByPosition(userId, created.id)).map((l) => l.kind)).toEqual(['transfer_in']);
+    });
+
+    it('refuses a new fund the user already has at that broker (409) and writes nothing', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const z = await fund(userId, { ticker: 'FUNDZ', quantity: 10, broker: 'MyInvestor' });
+      await fund(userId, { ticker: 'FUNDX', quantity: 1, broker: 'MyInvestor' });
+
+      await expect(
+        transfers.create(userId, z.id, {
+          newFund: { ticker: 'FUNDX', broker: 'myinvestor' },
+          quantity: 1,
+          receivedQuantity: 1,
+          tradedAt: '2026-02-01',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(await db.select().from(positions).where(eq(positions.userId, userId))).toHaveLength(2);
+      expect(await db.select().from(positionLots).where(eq(positionLots.kind, 'transfer_out'))).toEqual([]);
+    });
+
+    it('takes exactly one destination: an existing position or a new fund', () => {
+      const base = { quantity: 1, receivedQuantity: 1, tradedAt: '2026-02-01' };
+      const id = '00000000-0000-4000-8000-000000000000';
+      expect(createFundTransferSchema.safeParse({ ...base, toPositionId: id }).success).toBe(true);
+      expect(createFundTransferSchema.safeParse({ ...base, newFund: { ticker: 'X' } }).success).toBe(true);
+      expect(createFundTransferSchema.safeParse(base).success).toBe(false);
+      expect(createFundTransferSchema.safeParse({ ...base, toPositionId: id, newFund: { ticker: 'X' } }).success).toBe(
+        false,
+      );
+      expect(createFundTransferSchema.safeParse({ ...base, newFund: { ticker: '' } }).success).toBe(false);
     });
   });
 });
