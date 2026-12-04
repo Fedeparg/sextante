@@ -344,3 +344,70 @@ describe("buildRealisedGainsReport — two-month rule (art. 33.5.f LIRPF)", () =
     expect(year.deferred).toBeCloseTo(-4800, 6);
   });
 });
+
+describe("buildRealisedGainsReport — fund transfers (traspasos, art. 94.1.a LIRPF)", () => {
+  // AEAT Manual práctico de Renta 2025, ch. 11, "Régimen especial de diferimiento de la tributación":
+  // 3 @ 4,270 (1998) + 3 @ 4,900 (2000) + 4 @ 6,400 (2004) of fund Z = €53,110, transferred on
+  // 10/07/2025 to fund X; here X is worth €120, so the €60,000 buys 500 units of X.
+  const fundZ = position({
+    id: "z",
+    lots: [
+      buy("z1", 3, 4270, "1998-04-02"),
+      buy("z2", 3, 4900, "2000-02-03"),
+      buy("z3", 4, 6400, "2004-06-05"),
+      lot({ id: "out", kind: "transfer_out", transferId: "t1", quantity: 10, price: 0, tradedAt: "2025-07-10" }),
+    ],
+  });
+  const fundX = (sale: TradeLot[]) =>
+    position({
+      id: "x",
+      lots: [
+        lot({ id: "in", kind: "transfer_in", transferId: "t1", quantity: 500, price: 0, tradedAt: "2025-07-10" }),
+        ...sale,
+      ],
+    });
+
+  it("computes nothing in the year of the transfer", () => {
+    expect(build([fundZ, fundX([])]).years).toEqual([]);
+  });
+
+  it("a later sale of the destination computes its gain against the inherited cost", () => {
+    const report = build([fundZ, fundX([sell("s", 200, 130, "2026-03-01")])]);
+
+    // 150 units of the 1998 piece (150 × 85.40 = 12,810) + 50 of the 2000 piece (50 × 98 = 4,900):
+    // acquisition 17,710; transfer 200 × 130 = 26,000; gain 26,000 − 17,710 = 8,290.
+    expect(report.years.map((y) => y.year)).toEqual([2026]);
+    const year = firstItem(report.years);
+    expect(year.net).toBeCloseTo(8_290, 6);
+    expect(firstItem(year.sales).matched.map((m) => m.tradedAt)).toEqual(["1998-04-02", "2000-02-03"]);
+  });
+
+  it("requests rates from the inherited purchase dates and converts them at those dates", () => {
+    const z = position({
+      id: "z",
+      currency: "USD",
+      lots: [
+        buy("z1", 10, 100, "2019-01-02"),
+        lot({ id: "out", kind: "transfer_out", transferId: "t1", quantity: 10, price: 0, tradedAt: "2021-01-04" }),
+      ],
+    });
+    const x = position({
+      id: "x",
+      currency: "USD",
+      lots: [
+        lot({ id: "in", kind: "transfer_in", transferId: "t1", quantity: 10, price: 0, tradedAt: "2021-01-04" }),
+        sell("s", 10, 150, "2022-01-03"),
+      ],
+    });
+
+    // The sale matches units bought in 2019: the purchase rate is needed from 2019-01-02.
+    expect(referenceRatesNeeded([z, x])).toEqual({ currencies: ["USD"], from: "2019-01-02" });
+
+    // Gain in USD: 1,500 − 1,000 = 500 → at 1.25 USD/EUR on the sale date = €400.
+    // FX difference: 1,000 USD cost 1,000 / 1.0 = €1,000 in 2019 and are worth 1,000 / 1.25 = €800: −€200.
+    const report = build([z, x], usd({ "2019-01-02": 1.0, "2022-01-03": 1.25 }));
+    const sale = firstItem(firstItem(report.years).sales);
+    expect(sale.eur?.gain).toBeCloseTo(400, 9);
+    expect(sale.eur?.fxDifference).toBeCloseTo(-200, 9);
+  });
+});
