@@ -336,8 +336,8 @@ export function walkLots(lots: readonly TradeLot[], options: WalkLotsOptions = {
 }
 
 /** Open purchase lots after applying the recorded sales (see `walkLots`). */
-export function buildOpenLots(lots: readonly TradeLot[]): OpenLot[] {
-  return walkLots(lots).open;
+export function buildOpenLots(lots: readonly TradeLot[], inherited?: WalkLotsOptions["inherited"]): OpenLot[] {
+  return walkLots(lots, inherited ? { inherited } : {}).open;
 }
 
 /** Simulation input: the position's history and the hypothetical sale. */
@@ -350,6 +350,11 @@ export interface SaleSimulationInput {
   price: number;
   /** Sale fees. Defaults to 0. */
   fees?: number;
+  /**
+   * Pieces inherited by the position's fund transfer in-legs (`resolveFundTransfers` over the
+   * user's history). Without them, an in-leg counts at its carried average cost on its date.
+   */
+  inherited?: WalkLotsOptions["inherited"];
 }
 
 /**
@@ -357,12 +362,18 @@ export interface SaleSimulationInput {
  * (non-finite quantity or price, quantity ≤ 0, negative price): better no result than a made-up
  * number.
  */
-export function simulateSale({ lots, quantity, price, fees = 0 }: SaleSimulationInput): SaleSimulation | null {
+export function simulateSale({
+  lots,
+  quantity,
+  price,
+  fees = 0,
+  inherited,
+}: SaleSimulationInput): SaleSimulation | null {
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
   if (!Number.isFinite(price) || price < 0) return null;
   const sellFees = cleanFees(fees);
 
-  const open = buildOpenLots(lots);
+  const open = buildOpenLots(lots, inherited);
   const availableQuantity = open.reduce((sum, lot) => sum + lot.quantity, 0);
   const insufficient = quantity > availableQuantity + QUANTITY_EPSILON;
   const sale = matchSale(open, quantity, price, sellFees);
