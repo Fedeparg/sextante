@@ -2,11 +2,30 @@
 // situation, how far current savings are from that, and how long the monthly saving takes to
 // close the gap. Pure core.
 
+import { nonNegative } from "../inputs.js";
+
 export const EMPLOYMENT_TYPES = ["employee", "self-employed"] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 
 export const INCOME_STABILITY = ["stable", "variable"] as const;
 export type IncomeStability = (typeof INCOME_STABILITY)[number];
+
+/**
+ * Months of essential expenses by situation, the common guidance in Spanish personal finance: 3
+ * for an employee and 6 for the self-employed (no unemployment benefit by default, irregular
+ * collections), 3 more with a variable income, and one more per dependant up to 3. Range: 3 to 12.
+ */
+export const EMERGENCY_FUND_MONTHS = {
+  base: { employee: 3, "self-employed": 6 },
+  variableIncome: 3,
+  perDependant: 1,
+  maxDependantMonths: 3,
+} as const satisfies {
+  base: Record<EmploymentType, number>;
+  variableIncome: number;
+  perDependant: number;
+  maxDependantMonths: number;
+};
 
 export interface EmergencyFundInput {
   /** Essential monthly expenses: housing, food, utilities, insurance, debt payments. */
@@ -48,10 +67,21 @@ export interface EmergencyFundResult {
   monthsToTarget: number | null;
 }
 
-export function computeEmergencyFund(_input: EmergencyFundInput): EmergencyFundResult {
+function recommendedBreakdown(input: EmergencyFundInput): EmergencyFundMonths {
+  const rules = EMERGENCY_FUND_MONTHS;
+  const dependants = Math.floor(nonNegative(input.dependants ?? 0));
   return {
-    recommendedMonths: 0,
-    breakdown: { base: 0, variableIncome: 0, dependants: 0 },
+    base: rules.base[input.employment ?? "employee"],
+    variableIncome: input.incomeStability === "variable" ? rules.variableIncome : 0,
+    dependants: Math.min(rules.maxDependantMonths, dependants * rules.perDependant),
+  };
+}
+
+export function computeEmergencyFund(input: EmergencyFundInput): EmergencyFundResult {
+  const breakdown = recommendedBreakdown(input);
+  return {
+    recommendedMonths: breakdown.base + breakdown.variableIncome + breakdown.dependants,
+    breakdown,
     targetAmount: 0,
     gap: 0,
     coveredMonths: null,
