@@ -114,6 +114,8 @@ export type ImportPlanPosition = {
   isin: string;
   name: string;
   assetClass: ImportedAssetClass | null;
+  /** Currency of the trades and of `resultingAvgPrice`. */
+  currency: string;
   /** `create`: does not exist yet; `extend`: lots are added to the existing one. */
   action: "create" | "extend";
   newBuys: number;

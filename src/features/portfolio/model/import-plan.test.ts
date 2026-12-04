@@ -7,6 +7,7 @@ const position = (overrides: Partial<ImportPlanPosition>): ImportPlanPosition =>
   isin: "IE00B4L5Y983",
   name: "iShares Core MSCI World",
   assetClass: "fund",
+  currency: "EUR",
   action: "create",
   newBuys: 0,
   newSells: 0,

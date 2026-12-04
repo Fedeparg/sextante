@@ -62,6 +62,7 @@ export class TradeImportPlanner {
         isin: group.isin,
         name: group.name,
         assetClass: group.assetClass,
+        currency: group.currency,
         action: current ? 'extend' : 'create',
         newBuys: group.fresh.filter((trade) => trade.kind === 'buy').length,
         newSells: group.fresh.filter((trade) => trade.kind === 'sell').length,
