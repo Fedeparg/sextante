@@ -316,7 +316,8 @@ too.
 - **Order of a deployment.** The job builds every image first, with the old stack still
   serving, then takes the pre-migration dump (below) and starts every service except
   `web`: `migrate` applies the migrations and `api` is recreated while the old `web` keeps
-  serving pages (only its `/api` calls fail during the API's ~1 s restart). Once `api` is
+  serving pages (only its `/api` calls fail, for a few seconds, while `migrate` runs and the
+  new `api` starts: ~5 s measured locally). Once `api` is
   healthy it recreates `web` alone, so the public site is down only while `web` restarts
   (under a second, measured locally; a single `up` used to keep it down for ~7 s, through
   the migration and the API's start).
