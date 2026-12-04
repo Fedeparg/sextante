@@ -39,12 +39,16 @@ export default function DemoPortfolio() {
         rates={DEMO.rates}
         fxAsOf={DEMO.asOf}
       >
+        {/* The summary and tax titles are labels, not headings: the components inside already
+            open with their own <h2> ("Valor actual", "Ventas del ejercicio"…), as on the private
+            tabs, and a heading around them at the same level would flatten the outline. Each
+            <section> is still a region named by its title. */}
         <div className="flex flex-col gap-10">
           <section aria-labelledby={summaryId} className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id={summaryId} className="text-xl font-semibold text-foreground">
+              <p id={summaryId} className="text-xl font-semibold text-foreground">
                 {t("summaryTitle")}
-              </h2>
+              </p>
               <DisplayCurrencySelect />
             </div>
             <PortfolioSummaryTab />
@@ -59,9 +63,9 @@ export default function DemoPortfolio() {
 
           <section aria-labelledby={taxId} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
-              <h2 id={taxId} className="text-xl font-semibold text-foreground">
+              <p id={taxId} className="text-xl font-semibold text-foreground">
                 {tTax("title")}
-              </h2>
+              </p>
               <p className="text-sm text-muted">{tTax("subtitle")}</p>
             </div>
             <RealisedGainsReport
