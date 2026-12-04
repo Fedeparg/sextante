@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { asc, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { firstItem } from '@sextante/core/arrays';
 
 import { DomainError } from '../common/domain-error.js';
@@ -17,6 +17,7 @@ import {
 } from './position-events.js';
 import { PositionLotsService } from './position-lots.service.js';
 import { PositionsService } from './positions.service.js';
+import { PriceHistoryService } from '../prices/price-history.service.js';
 import { toPositionLotResponse, type PositionLotResponse } from './position.mapper.js';
 
 export type FundTransferErrorCode = 'SAME_POSITION' | 'CURRENCY_MISMATCH' | 'NOT_A_FUND' | 'NO_DESTINATION';
@@ -51,6 +52,7 @@ export class FundTransfersService {
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly lots: PositionLotsService,
     private readonly positions: PositionsService,
+    private readonly prices: PriceHistoryService,
     private readonly events: EventEmitter2,
   ) {}
 
@@ -60,7 +62,7 @@ export class FundTransfersService {
    * user's. With `newFund`, the destination fund is created in that same transaction.
    */
   async create(userId: string, sourceId: string, dto: CreateFundTransferDto): Promise<FundTransferResponse> {
-    let createdFund = false;
+    let createdFund: { ticker: string; currency: string } | null = null;
     const transfer = await this.db
       .transaction(async (tx) => {
         const source = await findOwnedPosition(tx, userId, sourceId);
@@ -70,7 +72,7 @@ export class FundTransfersService {
         let destination;
         if (dto.newFund !== undefined) {
           destination = await this.positions.createEmptyFund(tx, userId, { ...dto.newFund, currency: source.currency });
-          createdFund = true;
+          createdFund = { ticker: destination.ticker, currency: destination.currency };
         } else if (dto.toPositionId !== undefined) {
           destination = await findOwnedPosition(tx, userId, dto.toPositionId);
         } else {
@@ -131,8 +133,7 @@ export class FundTransfersService {
         const legs = await tx
           .select()
           .from(positionLots)
-          .where(inArray(positionLots.id, [outLeg.id, inLeg.id]))
-          .orderBy(asc(positionLots.createdAt));
+          .where(inArray(positionLots.id, [outLeg.id, inLeg.id]));
         const [out, into] = [legs.find((l) => l.id === outLeg.id), legs.find((l) => l.id === inLeg.id)];
         return {
           outLeg: toPositionLotResponse(out ?? outLeg, destination.id),
@@ -147,7 +148,11 @@ export class FundTransfersService {
         throw error;
       });
 
-    if (createdFund) this.events.emit(POSITION_CREATED_EVENT, { userId } satisfies PositionCreatedEvent);
+    if (createdFund) {
+      // As `PositionsService.create`: the price on the fly, outside the transaction, fault-tolerant.
+      await this.prices.primeSymbol(createdFund.ticker, createdFund.currency);
+      this.events.emit(POSITION_CREATED_EVENT, { userId } satisfies PositionCreatedEvent);
+    }
     for (const positionId of [transfer.outLeg.positionId, transfer.inLeg.positionId]) {
       this.events.emit(LOT_CHANGED_EVENT, { userId, positionId } satisfies LotChangedEvent);
     }
