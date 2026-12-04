@@ -65,6 +65,23 @@ describe("formatEUR", () => {
   });
 });
 
+describe("formatEURColumn", () => {
+  it("always groups thousands, also for four digits, so a block of amounts reads alike", () => {
+    expect(es.formatEURColumn(1950)).toMatch(/^1\.950,00\s€$/u);
+    expect(es.formatEURColumn(23124.4)).toMatch(/^23\.124,40\s€$/u);
+    expect(en.formatEURColumn(1950)).toBe("€1,950.00");
+  });
+
+  it("always shows cents, without a '-0,00 €' for a rounded small negative", () => {
+    expect(es.formatEURColumn(5)).toMatch(/^5,00\s€$/u);
+    expect(es.formatEURColumn(-0.004)).toMatch(/^0,00\s€$/u);
+  });
+
+  it("returns the '—' placeholder for non-finite values", () => {
+    expect(es.formatEURColumn(Number.NaN)).toBe("—");
+  });
+});
+
 describe("formatCompactEUR", () => {
   it("places the symbol according to the locale", () => {
     expect(es.formatCompactEUR(1_200_000)).toMatch(/^1,2\sM\s€$/u);

@@ -13,7 +13,7 @@ import NetSalaryCalculator from "./NetSalaryCalculator";
 vi.mock("./ScenarioPanel", () => ({ default: () => null }));
 
 const texts = es.calc["salario-bruto-neto"];
-const { formatEUR } = getFormatters("es");
+const { formatEURColumn } = getFormatters("es");
 
 function renderNetSalary() {
   return renderWithIntl(
@@ -55,6 +55,6 @@ describe("NetSalaryCalculator (grouped CalculatorLayout)", () => {
       pensionContribution: 0,
     });
     const stat = screen.getByText(texts.netAnnual).parentElement?.textContent ?? "";
-    expect(stat.replace(texts.netAnnual, "")).toBe(formatEUR(expected.netAnnual));
+    expect(stat.replace(texts.netAnnual, "")).toBe(formatEURColumn(expected.netAnnual));
   });
 });
