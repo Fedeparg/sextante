@@ -4,7 +4,12 @@ import { describe, it } from "vitest";
 import { PROPERTY_PARAMS } from "../test-support/property-config.js";
 import { computeFire, fireTargets } from "./fire.js";
 import type { RetirementPlanInput } from "./fire-plan.js";
-import { simulateFire, withdrawalSensitivity, type MonteCarloInput } from "./fire-montecarlo.js";
+import {
+  classicTargetSuccessRate,
+  simulateFire,
+  withdrawalSensitivity,
+  type MonteCarloInput,
+} from "./fire-montecarlo.js";
 import { firstItem } from "../arrays.js";
 
 // Each simulation takes milliseconds: fewer cases and fewer paths than in the other properties.
@@ -228,6 +233,16 @@ describe("simulateFire — properties", () => {
         const plain = { ...i, ...p };
         const fixed = retired ? { ...plain, currentSavings: targetToday(plain) } : plain;
         return simulateFire({ ...fixed, ...g }, OPTIONS).successRate >= simulateFire(fixed, OPTIONS).successRate;
+      }),
+      PARAMS,
+    );
+  });
+
+  it("without other income or tax, retiring at the classic target is the headline success rate", () => {
+    fc.assert(
+      fc.property(anyModel, guardrail, (i, g) => {
+        const input = { ...i, ...g };
+        return classicTargetSuccessRate(input, OPTIONS) === simulateFire(input, OPTIONS).successRate;
       }),
       PARAMS,
     );

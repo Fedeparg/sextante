@@ -410,33 +410,52 @@ export function withdrawalSensitivity(
 ): SensitivityRow[] {
   if (rates.length === 0) return [];
   const setup = setupSimulation(input, options);
-  const { paths, currentSavings, retirementYears, horizon, drawPath } = setup;
-  const scenarios = rates.map((rate) => ({
-    rate,
-    fireNumber: fireFor(setup, rate).fireNumber,
-    params: stepParams(setup, rate),
-    successes: 0,
-  }));
+  const rows = rates.map((rate) => ({ rate, fireNumber: fireFor(setup, rate).fireNumber }));
+  const successes = replaySuccesses(
+    setup,
+    rates.map((rate) => stepParams(setup, rate)),
+  );
+  return rows.map((row, i) => ({ ...row, successRate: itemAt(successes, i) / setup.paths }));
+}
 
+/**
+ * Success probability if you retire when wealth reaches the classic target (spending / rate, as if
+ * there were no other income or tax) and then withdraw what the plan needs. Same lives as
+ * `simulateFire` with the same options. It shows the trade-off of the plan's own target, which
+ * retires as soon as the bridge to the pension is exactly funded: earlier, but with less margin.
+ * Without other income or tax it equals `simulateFire`'s `successRate`.
+ */
+export function classicTargetSuccessRate(input: MonteCarloInput, options: MonteCarloOptions = {}): number {
+  const setup = setupSimulation(input, options);
+  const params = {
+    ...stepParams(setup, input.withdrawalRate),
+    targets: fireTargets(setup.annualExpenses, input.withdrawalRate, {}),
+  };
+  return itemAt(replaySuccesses(setup, [params]), 0) / setup.paths;
+}
+
+/**
+ * Successful lives for each set of step parameters, replaying every drawn life for all of them (a
+ * life's returns do not depend on the parameters, see `DRAWS_PER_PATH`), without building the
+ * percentile series.
+ */
+function replaySuccesses(setup: SimulationSetup, scenarios: readonly StepParams[]): number[] {
+  const { paths, currentSavings, retirementYears, horizon, drawPath } = setup;
+  const successes = scenarios.map(() => 0);
   const returns = new Float64Array(DRAWS_PER_PATH);
   for (let path = 0; path < paths; path++) {
     drawPath(returns);
-    for (const scenario of scenarios) {
-      const state = initialState(currentSavings, scenario.params);
+    scenarios.forEach((params, i) => {
+      const state = initialState(currentSavings, params);
       for (let year = 1; year <= horizon; year++) {
-        step(state, year, itemAt(returns, year - 1), scenario.params);
+        step(state, year, itemAt(returns, year - 1), params);
         // The outcome is settled: depleted, never retiring (FIRE is only checked up to
         // FIRE_SEARCH_MAX_YEARS), or retirement fully lived. Later steps cannot change it.
         if (state.depletedAt !== null) break;
         if (state.retiredAt === null ? year >= FIRE_SEARCH_MAX_YEARS : year >= state.retiredAt + retirementYears) break;
       }
-      if (succeeded(state, retirementYears)) scenario.successes++;
-    }
+      if (succeeded(state, retirementYears)) successes[i] = itemAt(successes, i) + 1;
+    });
   }
-
-  return scenarios.map(({ rate, fireNumber, successes }) => ({ rate, fireNumber, successRate: successes / paths }));
-}
-
-export function classicTargetSuccessRate(input: MonteCarloInput, options: MonteCarloOptions = {}): number {
-  return simulateFire(input, options).successRate;
+  return successes;
 }
