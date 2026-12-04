@@ -254,6 +254,8 @@
     "label": "Comunidad autónoma",
     "help": "Cada comunidad de régimen común aprueba su propia escala autonómica del IRPF y puede subir el mínimo personal y familiar, así que el resultado cambia bastante según dónde residas. Escalas del ejercicio 2025, vigentes también en 2026. Si no indicas comunidad se aplica la escala supletoria del art. 65 LIRPF, la misma que rige en Ceuta y Melilla. No se incluyen las deducciones autonómicas.",
     "none": "Sin especificar (escala supletoria)",
+    "prompt": "Elige tu comunidad autónoma para ver tu cifra: sin elegirla, el resultado usa la escala supletoria del Estado, que puede no coincidir con la de tu comunidad.",
+    "unsupportedNote": "Si resides en el País Vasco o Navarra (régimen foral) o en Ceuta y Melilla, este cálculo no se aplica a tu caso.",
     "name": {
       "andalucia": "Andalucía",
       "aragon": "Aragón",
