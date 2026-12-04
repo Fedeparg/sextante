@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { computeFundCost } from '@sextante/core/calculators/comisiones-fondos';
+import { computeFire } from '@sextante/core/calculators/fire';
 import { computeEmergencyFund, type EmergencyFundInput } from '@sextante/core/calculators/fondo-emergencia';
 import { computeMortgage } from '@sextante/core/calculators/hipoteca';
 import { computeDebtPayoff, type DebtPayoffInput } from '@sextante/core/calculators/plan-pago-deudas';
@@ -75,6 +76,39 @@ describe('CALCULATORS', () => {
     expect(runCalculator('simulador-montecarlo', { ...input, ...options, historicalStockShare: 60 })).toEqual(
       simulateFire({ ...input, returnModel: { kind: 'historical', stockShare: 60 } }, options),
     );
+  });
+
+  it('FIRE and the Monte Carlo take the retirement plan: other income, tax and guardrail', () => {
+    const plan = {
+      currentAge: 45,
+      statePensionMonthly: 1200,
+      statePensionAge: 67,
+      partTimeMonthly: 600,
+      partTimeUntilAge: 55,
+      withdrawalGainShare: 50,
+    };
+    const fire = SAMPLES['independencia-financiera'];
+    expect(runCalculator('independencia-financiera', { ...fire, ...plan })).toEqual(computeFire({ ...fire, ...plan }));
+
+    const input: MonteCarloInput = {
+      annualExpenses: 24_000,
+      currentSavings: 100_000,
+      monthlySavings: 1500,
+      annualReturn: 5,
+      volatility: 15,
+      withdrawalRate: 4,
+      retirementYears: 30,
+      ...plan,
+      guardrailCut: 10,
+      guardrailDrawdown: 20,
+    };
+    const options = { paths: 200, seed: 7 };
+    expect(runCalculator('simulador-montecarlo', { ...input, ...options })).toEqual(
+      simulateFire({ ...input, returnModel: { kind: 'lognormal' } }, options),
+    );
+    // A pension at 67 lowers the FIRE number below the classic 24,000 / 4% = 600,000.
+    const result = runCalculator('simulador-montecarlo', { ...input, ...options }) as { fireNumber: number };
+    expect(result.fireNumber).toBeLessThan(600_000);
   });
 
   it('adds the sensitivity table only when asked', () => {
