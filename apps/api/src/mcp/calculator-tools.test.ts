@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { computeFundCost } from '@sextante/core/calculators/comisiones-fondos';
-import { computeEmergencyFund } from '@sextante/core/calculators/fondo-emergencia';
+import { computeEmergencyFund, type EmergencyFundInput } from '@sextante/core/calculators/fondo-emergencia';
 import { computeMortgage } from '@sextante/core/calculators/hipoteca';
-import { computeDebtPayoff } from '@sextante/core/calculators/plan-pago-deudas';
+import { computeDebtPayoff, type DebtPayoffInput } from '@sextante/core/calculators/plan-pago-deudas';
 import { simulateFire, type MonteCarloInput } from '@sextante/core/calculators/fire-montecarlo';
 import { estimateNetSalary } from '@sextante/core/fiscal/irpf';
 
@@ -38,7 +38,14 @@ describe('CALCULATORS', () => {
   });
 
   it('the emergency fund is the web one and only accepts the known situations', () => {
-    const input = SAMPLES['fondo-emergencia'] as Parameters<typeof computeEmergencyFund>[0];
+    const input: EmergencyFundInput = {
+      monthlyExpenses: 1500,
+      employment: 'self-employed',
+      incomeStability: 'variable',
+      dependants: 1,
+      currentSavings: 4000,
+      monthlySaving: 400,
+    };
     expect(runCalculator('fondo-emergencia', input)).toEqual(computeEmergencyFund(input));
     expect(() => runCalculator('fondo-emergencia', { ...input, employment: 'retired' })).toThrow(/employment/);
   });
@@ -112,7 +119,13 @@ describe('CALCULATORS', () => {
   });
 
   it('the debt payoff plan is the web one, with the monthly series summarised by year', () => {
-    const input = SAMPLES['plan-pago-deudas'] as Parameters<typeof computeDebtPayoff>[0];
+    const input: DebtPayoffInput = {
+      debts: [
+        { balance: 3000, annualRate: 22, minPayment: 90 },
+        { balance: 8000, annualRate: 7, minPayment: 160 },
+      ],
+      monthlyBudget: 600,
+    };
     const { series, ...web } = computeDebtPayoff(input);
     const result = runCalculator('plan-pago-deudas', input) as typeof web & { yearlySeries: { month: number }[] };
 
