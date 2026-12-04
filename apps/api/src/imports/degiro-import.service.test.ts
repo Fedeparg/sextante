@@ -152,12 +152,18 @@ describe('DEGIRO import (Postgres integration)', () => {
       .values({ userId: b, ticker: ETF, quantity: '0', avgPrice: '0', broker: 'DEGIRO', currency: 'EUR' });
 
     const plan = await service.preview(a, FIXTURE, DEGIRO_IMPORT);
-    expect(plan.positions.find((p) => p.isin === STOCK)).toMatchObject({ action: 'extend', blockedBy: 'CURRENCY_MISMATCH' });
+    expect(plan.positions.find((p) => p.isin === STOCK)).toMatchObject({
+      action: 'extend',
+      blockedBy: 'CURRENCY_MISMATCH',
+    });
     // B's ETF position is not A's: for A the ETF is new.
     expect(plan.positions.find((p) => p.isin === ETF)).toMatchObject({ action: 'create', blockedBy: null });
 
     const result = await service.confirm(a, FIXTURE, DEGIRO_IMPORT);
-    expect(result.positions.find((p) => p.isin === STOCK)).toMatchObject({ status: 'failed', failure: 'CURRENCY_MISMATCH' });
+    expect(result.positions.find((p) => p.isin === STOCK)).toMatchObject({
+      status: 'failed',
+      failure: 'CURRENCY_MISMATCH',
+    });
     expect(await lotsOf(b)).toEqual([]);
     expect((await positionsOf(b)).map((p) => p.quantity)).toEqual(['0.000000']);
   });

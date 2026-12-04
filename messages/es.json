@@ -1734,10 +1734,11 @@
       "downloadIncome": "CSV de cobros de {year}"
     },
     "import": {
-      "link": "Importar de Trade Republic",
+      "link": "Importar de un bróker",
       "back": "← Volver a la cartera",
-      "title": "Importar desde Trade Republic",
-      "subtitle": "Sube la exportación de transacciones de Trade Republic y Sextante creará tus posiciones y registrará cada compra y venta con su fecha, para ver su evolución y preparar las plusvalías.",
+      "title": "Importar operaciones de tu bróker",
+      "subtitle": "Sube la exportación de operaciones de Trade Republic o DEGIRO y Sextante creará tus posiciones y registrará cada compra y venta con su fecha, para ver su evolución y preparar las plusvalías.",
+      "brokerLabel": "Bróker",
       "howTo": {
         "title": "Cómo conseguir el fichero",
         "step1": "En la app de Trade Republic, abre Perfil.",
@@ -1755,6 +1756,26 @@
         "derivatives": "Los derivados (knock-outs, warrants y similares) se importan con sus operaciones, pero Sextante no sigue su precio: van a una sección aparte y no suman a los totales."
       },
       "privacy": "El fichero se procesa solo para esta importación y no se guarda. Los datos de terceros que incluye (contrapartes, IBAN, referencias de pago) se descartan al leerlo.",
+      "degiro": {
+        "fileLabel": "Fichero CSV de Transacciones de DEGIRO",
+        "privacy": "El fichero se procesa solo para esta importación y no se guarda.",
+        "howTo": {
+          "title": "Cómo conseguir el fichero",
+          "step1": "En la web de DEGIRO, abre Buzón y entra en Transacciones.",
+          "step2": "Elige el periodo desde la apertura de la cuenta.",
+          "step3": "Pulsa Exportar y elige el formato CSV.",
+          "step4": "Sube el fichero aquí abajo.",
+          "fullHistory": "Importa siempre el histórico completo: si falta una compra, una venta posterior dejaría esa posición en negativo y no se podría importar. Puedes volver a subir un periodo que se solape: lo ya importado no se duplica."
+        },
+        "scope": {
+          "title": "Qué se importa y qué no",
+          "included": "Se importan las compras y ventas de acciones, ETF y fondos, en euros o en otra divisa admitida (cada posición en la divisa del valor). Vale la exportación en español o en inglés, con coma o punto decimal.",
+          "fees": "La comisión de la operación y la de AutoFX se guardan como coste, convertidas a la divisa del valor con el tipo de cambio de la propia fila.",
+          "notYet": "No se importan dividendos, intereses ni movimientos de efectivo: están en otro fichero (Estado de cuenta) que todavía no se lee.",
+          "assetClass": "La exportación no dice si es una acción, un ETF o un fondo: indícalo en cada posición para que el informe de la Renta la ponga en su casilla.",
+          "strict": "Si alguna fila no se puede leer, no se importa nada y te decimos cuál: así ninguna posición se queda a medias."
+        }
+      },
       "file": {
         "label": "Fichero CSV de Trade Republic",
         "hint": "Máximo 2 MB. Al elegirlo, verás una vista previa antes de importar nada."
@@ -1763,6 +1784,9 @@
       "importing": "Importando…",
       "errorTooLarge": "El fichero supera los 2 MB. Comprueba que has elegido la exportación de transacciones.",
       "errorNotTradeRepublic": "Este fichero no parece una exportación de transacciones de Trade Republic. Comprueba que has elegido «Exportación de transacciones».",
+      "errorNotDegiro": "Este fichero no parece una exportación de Transacciones de DEGIRO en español o en inglés. Comprueba que has elegido Transacciones (no Estado de cuenta) y el formato CSV.",
+      "errorInvalidRow": "La fila {line} del fichero no se puede leer, así que no se ha importado nada. Comprueba que es la exportación de Transacciones sin modificar.",
+      "errorMixedCurrency": "En la fila {line}, un mismo ISIN aparece en otra divisa: haría falta una posición para cada una. No se ha importado nada.",
       "errorEmpty": "El fichero no contiene operaciones.",
       "errorMalformed": "El fichero no es un CSV válido.",
       "errorTooManyRows": "El fichero tiene demasiadas filas (el máximo es 20.000).",
@@ -1783,7 +1807,7 @@
         "colDuplicates": "Ya importadas",
         "colResulting": "Cantidad final",
         "colAvgPrice": "Precio medio",
-        "avgPriceNote": "Precio medio de coste tras importar, con el precio al que se ejecutó cada operación según Trade Republic. Cada compra y venta se ve después en el detalle de la posición.",
+        "avgPriceNote": "Precio medio de coste tras importar, con el precio al que se ejecutó cada operación según el bróker. Cada compra y venta se ve después en el detalle de la posición.",
         "closed": "Cerrada (0)",
         "action": {
           "create": "Se crea",
@@ -1792,6 +1816,7 @@
         "blocked": {
           "NEGATIVE_QUANTITY": "Las ventas superan lo comprado: falta historial anterior. Esta posición no se importará.",
           "OVERFLOW": "La cantidad resultante es demasiado grande. Esta posición no se importará.",
+          "CURRENCY_MISMATCH": "Ya tienes esta posición del mismo bróker en otra divisa. Esta posición no se importará.",
           "UNEXPECTED": "No se puede importar esta posición."
         },
         "confirm": "Importar {count, plural, one {# operación} other {# operaciones}}",
@@ -1816,7 +1841,8 @@
         "migration_unbalanced": "Cambios de custodia sin pareja",
         "bonus_issue_cancelled": "Ampliaciones liberadas canceladas (se anulan con su emisión)",
         "crypto": "Criptomonedas (aún no admitidas)",
-        "unsupported_currency": "Operaciones en una divisa distinta del euro",
+        "unsupported_currency": "Operaciones en una divisa no admitida",
+        "corporate_action": "Eventos corporativos sin precio ni efectivo (derechos, canjes)",
         "duplicate_row": "Filas repetidas",
         "invalid_row": "Filas no válidas",
         "unknown_type": "Tipos de operación desconocidos",
@@ -1836,6 +1862,7 @@
           "NEGATIVE_QUANTITY": "Las ventas superan lo comprado: falta historial anterior.",
           "OVERFLOW": "La cantidad resultante es demasiado grande.",
           "CONFLICT": "Otra importación del mismo fichero se hizo a la vez. Vuelve a importarlo para completarla.",
+          "CURRENCY_MISMATCH": "Ya tienes esta posición del mismo bróker en otra divisa.",
           "UNEXPECTED": "Error inesperado. Inténtalo de nuevo más tarde."
         },
         "pricesNote": "Los precios de las posiciones nuevas pueden tardar unos minutos en aparecer.",

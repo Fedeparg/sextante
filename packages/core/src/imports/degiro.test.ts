@@ -51,7 +51,8 @@ describe("parseDegiroCsv — the synthetic exports", () => {
     expect(income).toEqual([]);
     expect(skipped).toEqual([]);
     expect(warnings).toEqual([]);
-    expect(trades.map(({ externalId: _id, ...trade }) => trade)).toEqual([
+    // The ids are checked on their own below.
+    expect(trades.map((trade) => ({ ...trade, externalId: undefined }))).toEqual([
       // Two fills of one order in the same minute: the file is newest first, so the lower one
       // (line 5) is the older and goes first.
       {

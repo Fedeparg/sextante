@@ -1734,10 +1734,11 @@
       "downloadIncome": "{year} payouts CSV"
     },
     "import": {
-      "link": "Import from Trade Republic",
+      "link": "Import from a broker",
       "back": "← Back to the portfolio",
-      "title": "Import from Trade Republic",
-      "subtitle": "Upload your Trade Republic transaction export and Sextante will create your positions and record every buy and sell with its date, so you can follow their evolution and prepare capital gains.",
+      "title": "Import trades from your broker",
+      "subtitle": "Upload the trade export from Trade Republic or DEGIRO and Sextante will create your positions and record every buy and sell with its date, so you can follow their evolution and prepare capital gains.",
+      "brokerLabel": "Broker",
       "howTo": {
         "title": "How to get the file",
         "step1": "In the Trade Republic app, open Profile.",
@@ -1755,6 +1756,26 @@
         "derivatives": "Derivatives (knock-outs, warrants and the like) are imported with their transactions, but Sextante does not track their price: they go to a separate section and do not count in the totals."
       },
       "privacy": "The file is processed only for this import and is not stored. Third-party data it contains (counterparties, IBANs, payment references) is discarded as it is read.",
+      "degiro": {
+        "fileLabel": "DEGIRO Transactions CSV file",
+        "privacy": "The file is processed only for this import and is not stored.",
+        "howTo": {
+          "title": "How to get the file",
+          "step1": "On the DEGIRO website, open Inbox and go to Transactions.",
+          "step2": "Choose the period since the account was opened.",
+          "step3": "Click Export and choose the CSV format.",
+          "step4": "Upload the file below.",
+          "fullHistory": "Always import the full history: if a buy is missing, a later sell would leave that position negative and it could not be imported. You can upload an overlapping period again: what is already imported is not duplicated."
+        },
+        "scope": {
+          "title": "What is imported and what is not",
+          "included": "Buys and sells of shares, ETFs and funds are imported, in euros or another supported currency (each position in the security's currency). The export works in Spanish or English, with a decimal comma or point.",
+          "fees": "The trade fee and the AutoFX fee are stored as costs, converted to the security's currency with the exchange rate of the row itself.",
+          "notYet": "Dividends, interest and cash movements are not imported: they are in another file (Account statement) that is not read yet.",
+          "assetClass": "The export does not say whether it is a share, an ETF or a fund: set it on each position so the tax return report puts it in the right box.",
+          "strict": "If any row cannot be read, nothing is imported and we tell you which one: that way no position is left half done."
+        }
+      },
       "file": {
         "label": "Trade Republic CSV file",
         "hint": "Up to 2 MB. When you pick it, you will see a preview before anything is imported."
@@ -1763,6 +1784,9 @@
       "importing": "Importing…",
       "errorTooLarge": "The file is larger than 2 MB. Check that you picked the transaction export.",
       "errorNotTradeRepublic": "This file does not look like a Trade Republic transaction export. Check that you picked \"Transaction export\".",
+      "errorNotDegiro": "This file does not look like a DEGIRO Transactions export in Spanish or English. Check that you chose Transactions (not Account statement) and the CSV format.",
+      "errorInvalidRow": "Row {line} of the file cannot be read, so nothing was imported. Check that it is the unmodified Transactions export.",
+      "errorMixedCurrency": "In row {line}, the same ISIN appears in another currency: each would need its own position. Nothing was imported.",
       "errorEmpty": "The file contains no transactions.",
       "errorMalformed": "The file is not a valid CSV.",
       "errorTooManyRows": "The file has too many rows (the maximum is 20,000).",
@@ -1783,7 +1807,7 @@
         "colDuplicates": "Already imported",
         "colResulting": "Final quantity",
         "colAvgPrice": "Average price",
-        "avgPriceNote": "Average cost after importing, using the price each trade was executed at according to Trade Republic. Every buy and sell shows up afterwards in the position details.",
+        "avgPriceNote": "Average cost after importing, using the price each trade was executed at according to the broker. Every buy and sell shows up afterwards in the position details.",
         "closed": "Closed (0)",
         "action": {
           "create": "Created",
@@ -1792,6 +1816,7 @@
         "blocked": {
           "NEGATIVE_QUANTITY": "Sales exceed purchases: earlier history is missing. This position will not be imported.",
           "OVERFLOW": "The resulting quantity is too large. This position will not be imported.",
+          "CURRENCY_MISMATCH": "You already have this position at the same broker in another currency. This position will not be imported.",
           "UNEXPECTED": "This position cannot be imported."
         },
         "confirm": "Import {count, plural, one {# transaction} other {# transactions}}",
@@ -1816,7 +1841,8 @@
         "migration_unbalanced": "Custody migrations without a pair",
         "bonus_issue_cancelled": "Cancelled bonus issues (they cancel out their issue)",
         "crypto": "Cryptocurrencies (not supported yet)",
-        "unsupported_currency": "Transactions in a currency other than the euro",
+        "unsupported_currency": "Transactions in an unsupported currency",
+        "corporate_action": "Corporate events with no price or cash (rights, exchanges)",
         "duplicate_row": "Repeated rows",
         "invalid_row": "Invalid rows",
         "unknown_type": "Unknown transaction types",
@@ -1836,6 +1862,7 @@
           "NEGATIVE_QUANTITY": "Sales exceed purchases: earlier history is missing.",
           "OVERFLOW": "The resulting quantity is too large.",
           "CONFLICT": "Another import of the same file ran at the same time. Import it again to complete it.",
+          "CURRENCY_MISMATCH": "You already have this position at the same broker in another currency.",
           "UNEXPECTED": "Unexpected error. Please try again later."
         },
         "pricesNote": "Prices for the new positions may take a few minutes to appear.",

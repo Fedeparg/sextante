@@ -8,7 +8,7 @@ import { MAX_IMPORT_BYTES } from "@sextante/core/imports/limits";
 import type { ImportPlan, ImportResult } from "@sextante/core/imports/types";
 import { trackEvent } from "@/shared/analytics/track";
 import Notice from "@/shared/ui/Notice";
-import { importErrorKey, type ImportErrorKey } from "@/features/portfolio/model/import-errors";
+import { importErrorKey, importErrorLine, type ImportErrorKey } from "@/features/portfolio/model/import-errors";
 import { apiJson } from "@/shared/api/client";
 import { useApiErrorText } from "@/shared/api/use-api-error-text";
 import { useApiMutation } from "@/shared/api/use-api-mutation";
@@ -16,12 +16,13 @@ import ImportPlanView from "./ImportPlanView";
 import ImportResultView from "./ImportResultView";
 import { inputClass } from "@/shared/ui/field-classes";
 
-/** Broker slug for analytics (no user data). */
-const BROKER_SLUG = "trade-republic";
+/** Brokers with an importer; the slug is also the API route and the analytics value (no user data). */
+export const IMPORT_BROKERS = ["trade-republic", "degiro"] as const;
+export type ImportBroker = (typeof IMPORT_BROKERS)[number];
 
-/** API routes. The CSV travels as `text/csv` (see `read-text-body.ts` in the API). */
-const PREVIEW_URL = "/api/imports/trade-republic/preview";
-const CONFIRM_URL = "/api/imports/trade-republic/confirm";
+/** API routes of a broker. The CSV travels as `text/csv` (see `read-text-body.ts` in the API). */
+const previewUrl = (broker: ImportBroker) => `/api/imports/${broker}/preview`;
+const confirmUrl = (broker: ImportBroker) => `/api/imports/${broker}/confirm`;
 
 type Step =
   | { kind: "idle" }
@@ -32,14 +33,21 @@ type Step =
 
 const fileInputClass = `${inputClass} text-sm file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground`;
 
+type Props = {
+  broker: ImportBroker;
+  /** Label of the file field, which names the broker's export. */
+  fileLabel: string;
+};
+
 /**
- * Import flow from Trade Republic: pick file → preview → confirm → result.
+ * Import flow from a broker's CSV export: pick file → preview → confirm → result. The broker's
+ * own instructions are rendered by the page (`ImportGuides`); the flow is the same for all.
  *
  * The server stores NOTHING between the preview and the confirmation (it is stateless), so the
  * `File` is kept here and sent again on confirm. Authorization and isolation between users are
  * always decided by the API; this component only orchestrates and translates.
  */
-export default function TradeRepublicImport() {
+export default function BrokerImport({ broker, fileLabel }: Props) {
   const t = useTranslations("portfolio.import");
   const errorText = useApiErrorText(t);
   const router = useRouter();
@@ -56,6 +64,14 @@ export default function TradeRepublicImport() {
     : upload.error === null
       ? null
       : importErrorKey(upload.error);
+  // DEGIRO refuses the whole file over one row and says which: the message names the line.
+  const errorLine = upload.error === null ? null : importErrorLine(upload.error);
+  const errorMessage = (key: ImportErrorKey) =>
+    key === "errorInvalidRow" || key === "errorMixedCurrency"
+      ? errorLine === null
+        ? errorText("errorGeneric")
+        : t(key, { line: errorLine })
+      : errorText(key);
 
   /** Sends the CSV to an API route (`text/csv`, see `read-text-body.ts` in the API). */
   function postCsv<T>(url: string, csv: File) {
@@ -76,7 +92,7 @@ export default function TradeRepublicImport() {
     }
 
     setStep({ kind: "analysing" });
-    const outcome = await postCsv<ImportPlan>(PREVIEW_URL, chosen);
+    const outcome = await postCsv<ImportPlan>(previewUrl(broker), chosen);
     setStep(outcome.ok ? { kind: "preview", plan: outcome.data } : { kind: "idle" });
   }
 
@@ -85,7 +101,7 @@ export default function TradeRepublicImport() {
     const { plan } = step;
     setStep({ kind: "importing", plan });
 
-    const outcome = await postCsv<ImportResult>(CONFIRM_URL, file);
+    const outcome = await postCsv<ImportResult>(confirmUrl(broker), file);
     if (!outcome.ok) {
       setStep({ kind: "preview", plan });
       return;
@@ -93,7 +109,7 @@ export default function TradeRepublicImport() {
     const result = outcome.data;
     setStep({ kind: "done", result });
     if (result.totals.lotsCreated > 0) {
-      trackEvent({ name: "broker-import-completed", data: { broker: BROKER_SLUG } });
+      trackEvent({ name: "broker-import-completed", data: { broker } });
     }
     // Re-requests the portfolio from the server: on returning to /portfolio it already includes the import.
     router.refresh();
@@ -103,36 +119,9 @@ export default function TradeRepublicImport() {
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-labelledby={`${uid}-howto`} className="rounded-2xl border border-border bg-surface p-6">
-        <h2 id={`${uid}-howto`} className="text-lg font-semibold text-foreground">
-          {t("howTo.title")}
-        </h2>
-        <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-foreground">
-          <li>{t("howTo.step1")}</li>
-          <li>{t("howTo.step2")}</li>
-          <li>{t("howTo.step3")}</li>
-          <li>{t("howTo.step4")}</li>
-        </ol>
-        <p className="mt-3 text-sm text-muted">{t("howTo.fullHistory")}</p>
-      </section>
-
-      <section aria-labelledby={`${uid}-scope`} className="rounded-2xl border border-border bg-surface p-6">
-        <h2 id={`${uid}-scope`} className="text-lg font-semibold text-foreground">
-          {t("scope.title")}
-        </h2>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-foreground">
-          <li>{t("scope.included")}</li>
-          <li>{t("scope.notYet")}</li>
-          <li>{t("scope.derivatives")}</li>
-          <li>{t("scope.migrations")}</li>
-          <li>{t("scope.tax")}</li>
-        </ul>
-        <p className="mt-3 text-sm text-muted">{t("privacy")}</p>
-      </section>
-
       <section className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-6">
         <label htmlFor={`${uid}-file`} className="text-sm font-medium text-foreground">
-          {t("file.label")}
+          {fileLabel}
         </label>
         <input
           id={`${uid}-file`}
@@ -153,7 +142,7 @@ export default function TradeRepublicImport() {
         </div>
         {errorKey && (
           <p role="alert" className="text-sm text-warning">
-            {errorText(errorKey)}
+            {errorMessage(errorKey)}
           </p>
         )}
       </section>
