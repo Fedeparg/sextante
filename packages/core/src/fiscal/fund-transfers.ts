@@ -4,24 +4,28 @@
 
 import { compareTradeLots, transferIdOf, walkLots, type OpenLot, type TradeLot } from "./plusvalias.js";
 
+/** Sanitised fee: non-finite or negative counts as 0. */
+const feeOf = (lot: TradeLot) => (Number.isFinite(lot.fees) && lot.fees > 0 ? lot.fees : 0);
+
 /**
  * Turns the source pieces of a transfer into destination pieces: the in-leg's units are shared
  * among the pieces in proportion to their units (the last one takes the remainder, so none is
- * lost to rounding), and each piece keeps its total acquisition value and its date. The in-leg's
- * fees are a cost of acquiring the new units (art. 35.1.b LIRPF): they are spread per unit received.
+ * lost to rounding), and each piece keeps its total acquisition value and its date. The fees of
+ * either leg are a cost of acquiring the new units (art. 35.1.b LIRPF; interpretation, see
+ * README): they are spread per unit received.
  *
- * If the out-leg matched fewer units than it asked for (inconsistent history), only that share of
- * the in-leg's units inherits a cost: the rest is ignored, as an oversell is.
+ * If the out-leg matched fewer units than it asked for (inconsistent history), the in-leg's units
+ * for the unmatched share are not dropped: they enter as a purchase at the in-leg's own price (the
+ * cost the API carried) on the transfer date, so no unit and no later sale disappears.
  */
-function toDestinationPieces(source: readonly OpenLot[], outQuantity: number, inLot: TradeLot): OpenLot[] {
+function toDestinationPieces(source: readonly OpenLot[], outLot: TradeLot, inLot: TradeLot): OpenLot[] {
   const matched = source.reduce((sum, piece) => sum + piece.quantity, 0);
-  if (matched <= 0 || outQuantity <= 0) return [];
-  const units = (inLot.quantity * matched) / outQuantity;
-  const fees = Number.isFinite(inLot.fees) && inLot.fees > 0 ? inLot.fees : 0;
-  const feesPerUnit = fees / inLot.quantity;
+  const share = outLot.quantity > 0 ? Math.min(1, matched / outLot.quantity) : 0;
+  const units = inLot.quantity * share;
+  const feesPerUnit = (feeOf(inLot) + feeOf(outLot)) / inLot.quantity;
 
   let assigned = 0;
-  return source.map((piece, i) => {
+  const pieces: OpenLot[] = source.map((piece, i) => {
     const quantity = i === source.length - 1 ? units - assigned : (units * piece.quantity) / matched;
     assigned += quantity;
     const ratio = piece.quantity / quantity;
@@ -33,6 +37,12 @@ function toDestinationPieces(source: readonly OpenLot[], outQuantity: number, in
       feesPerUnit: piece.feesPerUnit * ratio + feesPerUnit,
     };
   });
+  const unmatched = inLot.quantity - units;
+  if (unmatched > 0) {
+    const price = Number.isFinite(inLot.price) && inLot.price > 0 ? inLot.price : 0;
+    pieces.push({ lotId: inLot.id, tradedAt: inLot.tradedAt, quantity: unmatched, price, feesPerUnit });
+  }
+  return pieces;
 }
 
 /**
@@ -43,10 +53,17 @@ function toDestinationPieces(source: readonly OpenLot[], outQuantity: number, in
  * round trip (A → B → A) sees, when walking each source, the transfers into it that came before.
  * An out-leg's pieces only depend on the history before it, and an in-leg never precedes its
  * out-leg (the API enforces it), so each source walk only needs the transfers already resolved.
- * A leg without its pair is ignored here (`walkLots` then treats an in-leg as a purchase).
+ * A leg without its pair is ignored here (`walkLots` then treats an in-leg as a purchase), and so
+ * is a transfer the API would refuse: an in-leg dated before its out-leg (the units would exist in
+ * both funds at once) or, when `currencies` (one per security) is given, between two currencies
+ * (cost in one currency must not be read in another).
  */
-export function resolveFundTransfers(securities: readonly (readonly TradeLot[])[]): Map<string, OpenLot[]> {
+export function resolveFundTransfers(
+  securities: readonly (readonly TradeLot[])[],
+  currencies?: readonly string[],
+): Map<string, OpenLot[]> {
   const sourceOf = new Map<string, number>();
+  const securityOf = new Map<string, number>();
   const inLegs = new Map<string, TradeLot>();
   const outLegs: TradeLot[] = [];
   for (const [index, lots] of securities.entries()) {
@@ -56,6 +73,7 @@ export function resolveFundTransfers(securities: readonly (readonly TradeLot[])[
         sourceOf.set(lot.id, index);
       } else if (lot.kind === "transfer_in") {
         inLegs.set(transferIdOf(lot), lot);
+        securityOf.set(lot.id, index);
       }
     }
   }
@@ -66,9 +84,13 @@ export function resolveFundTransfers(securities: readonly (readonly TradeLot[])[
     const inLot = inLegs.get(transferId);
     const source = securities[sourceOf.get(out.id) ?? -1];
     if (!inLot || !source || !Number.isFinite(inLot.quantity) || inLot.quantity <= 0) continue;
+    if (inLot.tradedAt < out.tradedAt) continue;
+    const sourceCurrency = currencies?.[sourceOf.get(out.id) ?? -1];
+    const destinationCurrency = currencies?.[securityOf.get(inLot.id) ?? -1];
+    if (sourceCurrency !== destinationCurrency) continue;
 
     const leg = walkLots(source, { inherited }).transfers.find((t) => t.lotId === out.id);
-    if (leg) inherited.set(transferId, toDestinationPieces(leg.matched, out.quantity, inLot));
+    inherited.set(transferId, toDestinationPieces(leg?.matched ?? [], out, inLot));
   }
   return inherited;
 }

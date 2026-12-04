@@ -164,7 +164,10 @@ function groupBySecurity(positions: readonly RealisedGainsPosition[]): RealisedG
 
 /** Fund transfers resolved across every security (a transfer links two different ones). */
 function resolveTransfers(groups: readonly RealisedGainsPosition[][]): Map<string, OpenLot[]> {
-  return resolveFundTransfers(groups.map((group) => group.flatMap((p) => p.lots)));
+  return resolveFundTransfers(
+    groups.map((group) => group.flatMap((p) => p.lots)),
+    groups.map((group) => firstItem(group).currency),
+  );
 }
 
 /** Reference rates the report needs: currencies and the date to request them from. */

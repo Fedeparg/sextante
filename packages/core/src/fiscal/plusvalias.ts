@@ -231,7 +231,8 @@ function takeFifo(open: OpenLot[], quantity: number): OpenLot[] {
  */
 function insertByAcquisitionDate(open: OpenLot[], pieces: readonly OpenLot[]): void {
   for (const piece of pieces) {
-    if (!(piece.quantity > QUANTITY_EPSILON)) continue;
+    // Any positive amount, however small: dropping it would drop its cost too.
+    if (!(piece.quantity > 0)) continue;
     const index = open.findIndex((lot) => lot.tradedAt > piece.tradedAt);
     open.splice(index === -1 ? open.length : index, 0, { ...piece });
   }
@@ -312,7 +313,7 @@ export function walkLots(lots: readonly TradeLot[], options: WalkLotsOptions = {
 
     if (lot.kind === "transfer_in") {
       const pieces = options.inherited?.get(transferIdOf(lot));
-      if (pieces) {
+      if (pieces?.length) {
         insertByAcquisitionDate(open, pieces);
       } else {
         // Without its source history (a single position's lots), the in-leg is a purchase at its
