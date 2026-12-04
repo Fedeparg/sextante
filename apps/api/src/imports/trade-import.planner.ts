@@ -17,19 +17,14 @@ import { positionLots, positions, type Position, type PositionLot } from '../db/
 import { IncomeService } from '../income/income.service.js';
 import { aggregateLots, LotAggregateError } from '../positions/lot-aggregate.js';
 import { brokerEquals } from '../positions/position-access.js';
-import {
-  externalIdOf,
-  incomeExternalIdOf,
-  sum,
-  TRADE_REPUBLIC_BROKER,
-  type InstrumentGroup,
-} from './trade-republic-import.model.js';
+import type { BrokerImport } from './brokers.js';
+import { externalIdOf, incomeExternalIdOf, sum, type InstrumentGroup } from './trade-import.model.js';
 import { findImportedIds } from './imported-ids.js';
 
 /** Cap on distinct ISINs: a real export has dozens; prevents a huge `IN (...)` from a malicious file. */
 const MAX_INSTRUMENTS = 2_000;
 
-/** The file's instruments, already split into new/duplicate, with their Trade Republic position if any. */
+/** The file's instruments, already split into new/duplicate, with their position at that broker if any. */
 export type LoadedInstruments = {
   groups: InstrumentGroup[];
   /** Existing position by ISIN. */
@@ -37,27 +32,31 @@ export type LoadedInstruments = {
 };
 
 /**
- * READ side of the Trade Republic import: groups the trades by ISIN, separates what was already
- * imported and computes the preview (what the confirm would do) without writing anything. The
- * confirm reuses `loadInstruments` to start from exactly the same split.
+ * READ side of a broker import: groups the trades by ISIN, separates what was already imported
+ * and computes the preview (what the confirm would do) without writing anything. The confirm
+ * reuses `loadInstruments` to start from exactly the same split.
  */
 @Injectable()
-export class TradeRepublicImportPlanner {
+export class TradeImportPlanner {
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly income: IncomeService,
   ) {}
 
   /** Import plan: which positions are created or extended, with what result, and which payments go in. */
-  async plan(userId: string, parsed: ImportParseResult): Promise<ImportPlan> {
-    const { groups, existing } = await this.loadInstruments(userId, parsed.trades);
+  async plan(userId: string, parsed: ImportParseResult, broker: BrokerImport): Promise<ImportPlan> {
+    const { groups, existing } = await this.loadInstruments(userId, parsed.trades, broker);
     const lotsByPosition = await this.selectLotsByPosition([...existing.values()]);
 
     const planned: ImportPlanPosition[] = [];
     for (const group of groups) {
       const current = existing.get(group.isin);
       const currentLots = current ? (lotsByPosition.get(current.id) ?? []) : [];
-      const simulation = simulate(currentLots, group.fresh);
+      // An existing position in another currency cannot take these trades (amounts would mix).
+      const simulation =
+        current && current.currency !== group.currency
+          ? ({ ok: false, failure: 'CONFLICT' } as const)
+          : simulate(currentLots, group.fresh);
 
       planned.push({
         isin: group.isin,
@@ -76,31 +75,40 @@ export class TradeRepublicImportPlanner {
     }
 
     return {
-      broker: TRADE_REPUBLIC_BROKER,
+      broker: broker.broker,
       positions: planned,
       totals: {
         newLots: sum(planned.map((p) => p.newBuys + p.newSells)),
         duplicates: sum(planned.map((p) => p.duplicates)),
       },
-      income: await this.planIncome(userId, parsed.income),
+      income: await this.planIncome(userId, parsed.income, broker),
       skipped: summarizeSkipped(parsed),
       warnings: parsed.warnings,
     };
   }
 
   /**
-   * Groups the trades by ISIN (separating what was already imported) and loads the Trade Republic
+   * Groups the trades by ISIN (separating what was already imported) and loads the broker's
    * positions of those ISINs in a single query, instead of one (or two) per instrument.
    */
-  async loadInstruments(userId: string, trades: readonly ImportedTrade[]): Promise<LoadedInstruments> {
-    const groups = await this.groupByInstrument(userId, trades);
-    return { groups, existing: await this.findExistingPositions(userId, groups) };
+  async loadInstruments(
+    userId: string,
+    trades: readonly ImportedTrade[],
+    broker: BrokerImport,
+  ): Promise<LoadedInstruments> {
+    const groups = await this.groupByInstrument(userId, trades, broker);
+    return { groups, existing: await this.findExistingPositions(userId, groups, broker) };
   }
 
   /** Which income payments from the file would be created. */
-  private async planIncome(userId: string, items: readonly ImportedIncome[]): Promise<ImportIncomeSummary> {
-    const known = await this.income.findImportedIds(userId, items.map(incomeExternalIdOf));
-    const fresh = items.filter((item) => !known.has(incomeExternalIdOf(item)));
+  private async planIncome(
+    userId: string,
+    items: readonly ImportedIncome[],
+    broker: BrokerImport,
+  ): Promise<ImportIncomeSummary> {
+    const idOf = (item: ImportedIncome) => incomeExternalIdOf(broker, item);
+    const known = await this.income.findImportedIds(userId, items.map(idOf));
+    const fresh = items.filter((item) => !known.has(idOf(item)));
     return {
       created: fresh.length,
       duplicates: items.length - fresh.length,
@@ -109,7 +117,11 @@ export class TradeRepublicImportPlanner {
   }
 
   /** Groups by ISIN and separates what was already imported from what is new. */
-  private async groupByInstrument(userId: string, trades: readonly ImportedTrade[]): Promise<InstrumentGroup[]> {
+  private async groupByInstrument(
+    userId: string,
+    trades: readonly ImportedTrade[],
+    broker: BrokerImport,
+  ): Promise<InstrumentGroup[]> {
     const isins = new Set(trades.map((trade) => trade.isin));
     if (isins.size > MAX_INSTRUMENTS) {
       throw new BadRequestException({
@@ -118,20 +130,22 @@ export class TradeRepublicImportPlanner {
       });
     }
 
-    const known = await findImportedIds(this.db, positionLots, userId, trades.map(externalIdOf));
+    const idOf = (trade: ImportedTrade) => externalIdOf(broker, trade);
+    const known = await findImportedIds(this.db, positionLots, userId, trades.map(idOf));
     const groups = new Map<string, InstrumentGroup>();
     for (const trade of trades) {
       const group = groups.get(trade.isin) ?? {
         isin: trade.isin,
         name: trade.name,
         assetClass: trade.assetClass,
+        currency: trade.currency,
         fresh: [],
         duplicates: 0,
       };
       // Trades arrive sorted: the name and class of the LAST one are the current ones.
       group.name = trade.name || group.name;
       group.assetClass = trade.assetClass;
-      if (known.has(externalIdOf(trade))) group.duplicates++;
+      if (known.has(idOf(trade))) group.duplicates++;
       else group.fresh.push(trade);
       groups.set(trade.isin, group);
     }
@@ -141,6 +155,7 @@ export class TradeRepublicImportPlanner {
   private async findExistingPositions(
     userId: string,
     groups: readonly InstrumentGroup[],
+    broker: BrokerImport,
   ): Promise<Map<string, Position>> {
     if (groups.length === 0) return new Map();
     const rows = await this.db
@@ -153,7 +168,7 @@ export class TradeRepublicImportPlanner {
             positions.ticker,
             groups.map((group) => group.isin),
           ),
-          brokerEquals(TRADE_REPUBLIC_BROKER),
+          brokerEquals(broker.broker),
         ),
       );
     return new Map(rows.map((row) => [row.ticker, row]));

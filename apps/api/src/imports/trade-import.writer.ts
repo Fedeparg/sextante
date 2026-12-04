@@ -3,6 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { firstItem } from '@sextante/core/arrays';
 import type { ImportedIncome, ImportFailureCode, ImportIncomeSummary } from '@sextante/core/imports/types';
 
+import { DomainError } from '../common/domain-error.js';
 import { isPgError, PG_UNIQUE_VIOLATION } from '../common/pg-error.js';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import { positions, type Position } from '../db/schema.js';
@@ -10,23 +11,28 @@ import { IncomeService } from '../income/income.service.js';
 import { LotAggregateError } from '../positions/lot-aggregate.js';
 import { brokerEquals, type DatabaseOrTransaction } from '../positions/position-access.js';
 import { PositionLotsService } from '../positions/position-lots.service.js';
-import {
-  incomeExternalIdOf,
-  toLotInput,
-  TRADE_REPUBLIC_BROKER,
-  type InstrumentGroup,
-} from './trade-republic-import.model.js';
+import type { BrokerImport } from './brokers.js';
+import { incomeExternalIdOf, toLotInput, type InstrumentGroup } from './trade-import.model.js';
 
 /** `positions.name` is `varchar(100)`. */
 const NAME_MAX_LENGTH = 100;
+
+/** The broker's position for that ISIN is in another currency: the trades cannot join it. */
+export class ImportCurrencyConflictError extends DomainError {
+  readonly code = 'CONFLICT';
+  constructor() {
+    super('La posición existente está en otra divisa');
+    this.name = 'ImportCurrencyConflictError';
+  }
+}
 
 /** Outcome of writing one instrument: the position as it ended up and how many lots went in. */
 export type InstrumentWriteOutcome = { position: Position; wasCreated: boolean; inserted: number };
 
 /**
- * WRITE side of the Trade Republic import: creates or extends each instrument's position (one
- * transaction per position, so one that goes negative only rolls back its own) and stores the
- * income payments. Lots go in through `PositionLotsService.appendImported`, so the position is
+ * WRITE side of a broker import: creates or extends each instrument's position (one transaction
+ * per position, so one that goes negative only rolls back its own) and stores the income
+ * payments. Lots go in through `PositionLotsService.appendImported`, so the position is
  * recomputed with the same `recompute` as manual entries. Idempotent by `external_id`.
  */
 @Injectable()
@@ -42,8 +48,9 @@ export class TradeImportWriter {
     userId: string,
     group: InstrumentGroup,
     existing: Position | undefined,
+    broker: BrokerImport,
   ): Promise<InstrumentWriteOutcome> {
-    return this.db.transaction((tx) => this.writeInstrument(tx, userId, group, existing));
+    return this.db.transaction((tx) => this.writeInstrument(tx, userId, group, existing, broker));
   }
 
   /** Gives the broker's asset class to a position imported before it was stored; returns the position. */
@@ -52,22 +59,25 @@ export class TradeImportWriter {
   }
 
   /**
-   * Stores the income payments in one transaction, linking each to the Trade Republic position of
-   * its ISIN when there is one. Idempotent by `external_id`.
+   * Stores the income payments in one transaction, linking each to the broker's position of its
+   * ISIN when there is one. Idempotent by `external_id`.
    */
-  async importIncome(userId: string, items: readonly ImportedIncome[]): Promise<ImportIncomeSummary> {
+  async importIncome(
+    userId: string,
+    items: readonly ImportedIncome[],
+    broker: BrokerImport,
+  ): Promise<ImportIncomeSummary> {
     if (items.length === 0) return { created: 0, duplicates: 0, reportedToAeat: 0 };
-    const known = await this.income.findImportedIds(userId, items.map(incomeExternalIdOf));
-    const fresh = items.filter((item) => !known.has(incomeExternalIdOf(item)));
+    const idOf = (item: ImportedIncome) => incomeExternalIdOf(broker, item);
+    const known = await this.income.findImportedIds(userId, items.map(idOf));
+    const fresh = items.filter((item) => !known.has(idOf(item)));
     const isins = [...new Set(fresh.map((item) => item.isin).filter((isin): isin is string => isin !== null))];
     const positionByIsin = new Map<string, string>();
     if (isins.length > 0) {
       const rows = await this.db
         .select({ id: positions.id, ticker: positions.ticker })
         .from(positions)
-        .where(
-          and(eq(positions.userId, userId), inArray(positions.ticker, isins), brokerEquals(TRADE_REPUBLIC_BROKER)),
-        );
+        .where(and(eq(positions.userId, userId), inArray(positions.ticker, isins), brokerEquals(broker.broker)));
       for (const row of rows) positionByIsin.set(row.ticker, row.id);
     }
 
@@ -77,7 +87,7 @@ export class TradeImportWriter {
         userId,
         fresh.map((item) => ({
           ...item,
-          externalId: incomeExternalIdOf(item),
+          externalId: idOf(item),
           positionId: item.isin ? (positionByIsin.get(item.isin) ?? null) : null,
         })),
       ),
@@ -95,7 +105,9 @@ export class TradeImportWriter {
     userId: string,
     group: InstrumentGroup,
     existing: Position | undefined,
+    broker: BrokerImport,
   ): Promise<InstrumentWriteOutcome> {
+    if (existing && existing.currency !== group.currency) throw new ImportCurrencyConflictError();
     let position = existing;
     const wasCreated = position === undefined;
 
@@ -110,8 +122,8 @@ export class TradeImportWriter {
             // `appendImported` writes the real snapshot when it recomputes; this is just the placeholder.
             quantity: '0',
             avgPrice: '0',
-            broker: TRADE_REPUBLIC_BROKER,
-            currency: 'EUR',
+            broker: broker.broker,
+            currency: group.currency,
             isDerivative: group.assetClass === 'derivative',
             assetClass: group.assetClass,
           })
@@ -124,7 +136,7 @@ export class TradeImportWriter {
     const { inserted } = await this.lots.appendImported(tx, {
       positionId: position.id,
       userId,
-      lots: group.fresh.map(toLotInput),
+      lots: group.fresh.map((trade) => toLotInput(broker, trade)),
     });
 
     if (wasCreated && inserted === 0) {
@@ -143,7 +155,7 @@ export class TradeImportWriter {
     position: Position | undefined,
     group: InstrumentGroup,
   ): Promise<Position | undefined> {
-    if (!position || position.assetClass !== null) return position;
+    if (!position || position.assetClass !== null || group.assetClass === null) return position;
     const [updated] = await db
       .update(positions)
       .set({ assetClass: group.assetClass })
@@ -160,6 +172,6 @@ export function failureOf(error: unknown): ImportFailureCode {
   }
   // Another import of the same file inserted a lot with the same `external_id` at the same time:
   // not an unexpected failure, importing again is enough (deduplication will complete it).
-  if (isPgError(error, PG_UNIQUE_VIOLATION)) return 'CONFLICT';
+  if (isPgError(error, PG_UNIQUE_VIOLATION) || error instanceof ImportCurrencyConflictError) return 'CONFLICT';
   return 'UNEXPECTED';
 }

@@ -7,39 +7,39 @@ import type {
 } from '@sextante/core/imports/types';
 
 import type { ImportedLotInput } from '../positions/position-lots.service.js';
+import type { BrokerImport } from './brokers.js';
 
 /**
- * Shared pieces of the Trade Republic import used by the planner (preview), the writer (confirm)
- * and the orchestrator: the broker, the external ids and the grouping by ISIN.
+ * Shared pieces of a broker import used by the planner (preview), the writer (confirm) and the
+ * orchestrator: the external ids and the grouping by ISIN.
  */
-
-/** Import broker: the position's broker name and the prefix of the external ids. */
-export const TRADE_REPUBLIC_BROKER = 'Trade Republic';
-const EXTERNAL_ID_PREFIX = 'trade-republic:';
 
 /** Trades of one ISIN, split between those still to import and those already imported. */
 export type InstrumentGroup = {
   isin: string;
   name: string;
-  assetClass: ImportedAssetClass;
+  /** `null` if the export does not say. */
+  assetClass: ImportedAssetClass | null;
+  /** Currency of the trades: the position's. A parser never mixes two for one ISIN. */
+  currency: string;
   fresh: ImportedTrade[];
   duplicates: number;
 };
 
 /** A trade's `external_id`: broker prefix + id from the file (idempotency). */
-export function externalIdOf(trade: ImportedTrade): string {
-  return `${EXTERNAL_ID_PREFIX}${trade.externalId}`;
+export function externalIdOf(broker: BrokerImport, trade: ImportedTrade): string {
+  return `${broker.externalIdPrefix}${trade.externalId}`;
 }
 
 /** An income payment's `external_id`, with the same prefix as the trades. */
-export function incomeExternalIdOf(item: ImportedIncome): string {
-  return `${EXTERNAL_ID_PREFIX}${item.externalId}`;
+export function incomeExternalIdOf(broker: BrokerImport, item: ImportedIncome): string {
+  return `${broker.externalIdPrefix}${item.externalId}`;
 }
 
 /** A trade from the file as a lot for `PositionLotsService.appendImported`. */
-export function toLotInput(trade: ImportedTrade): ImportedLotInput {
+export function toLotInput(broker: BrokerImport, trade: ImportedTrade): ImportedLotInput {
   return {
-    externalId: externalIdOf(trade),
+    externalId: externalIdOf(broker, trade),
     kind: trade.kind,
     quantity: trade.quantity,
     price: trade.price,

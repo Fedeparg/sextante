@@ -15,8 +15,8 @@ import { buildPositionsStack, pricesStub } from '../../test/positions-stack.js';
 import { ImportsService } from './imports.service.js';
 import { PostImportTasks } from './post-import.tasks.js';
 import { TradeImportWriter } from './trade-import.writer.js';
-import { TRADE_REPUBLIC_BROKER } from './trade-republic-import.model.js';
-import { TradeRepublicImportPlanner } from './trade-republic-import.planner.js';
+import { TRADE_REPUBLIC_IMPORT } from './brokers.js';
+import { TradeImportPlanner } from './trade-import.planner.js';
 import { stub } from '../../test/factories.js';
 
 /** Resolution with market data has its own test; here it does nothing. */
@@ -26,7 +26,7 @@ const dividendsStub = stub<DividendResolutionService>({ resolvePending: () => Pr
 function buildImportsService(db: Database, events: EventEmitter2 = new EventEmitter2()): ImportsService {
   const income = new IncomeService(db);
   return new ImportsService(
-    new TradeRepublicImportPlanner(db, income),
+    new TradeImportPlanner(db, income),
     new TradeImportWriter(db, buildPositionsStack(db).lots, income),
     new PostImportTasks(pricesStub, events, dividendsStub),
     events,
@@ -119,7 +119,7 @@ describe('ImportsService (Postgres integration)', () => {
     expect(position).toMatchObject({
       ticker: ETF,
       name: `Instrument ${ETF}`,
-      broker: TRADE_REPUBLIC_BROKER,
+      broker: TRADE_REPUBLIC_IMPORT.broker,
       currency: 'EUR',
       quantity: '4.000000',
       avgPrice: '105.000000',

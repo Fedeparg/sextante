@@ -215,6 +215,8 @@ describe('REST authorization (HTTP)', () => {
     'PUT /tax-return/pending-balances',
     'GET /portfolio/history',
     'POST /imports/trade-republic/preview',
+    'POST /imports/degiro/confirm',
+    'POST /imports/degiro/preview',
     'POST /imports/trade-republic/confirm',
     'GET /prices',
     'GET /prices/fx',
