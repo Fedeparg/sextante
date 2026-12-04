@@ -358,10 +358,30 @@
         "savings": "How much you save and invest each period until you reach FIRE.",
         "annualReturn": "Annual return after inflation (the 'real' return). Often estimated around 4-5%.",
         "withdrawalRate": "The percentage of your wealth you withdraw each year in retirement. The 4% rule (Trinity) is the prudent standard: a higher rate lowers the target but raises the risk of running out of money.",
-        "savingsGrowth": "If you raise your contribution each year (with salary or inflation), enter it. Leave at 0 if fixed."
+        "savingsGrowth": "If you raise your contribution each year (with salary or inflation), enter it. Leave at 0 if fixed.",
+        "currentAge": "Places the pension and the part-time work in time.",
+        "statePensionMonthly": "The pension you expect, net and in today's euros, for each of the 14 yearly payments. It is indexed to the CPI, so it keeps its value in real terms. From the starting age it reduces what you withdraw from the portfolio. Leave it at 0 if you don't want to count on it.",
+        "statePensionAge": "The ordinary retirement age is 67, or 65 if you have contributed for at least 38 years and 6 months.",
+        "partTimeMonthly": "Net monthly income from part-time work once retired (so-called Barista FIRE), in today's euros. It reduces what you withdraw from the portfolio until the age you set. Leave it at 0 if you don't plan to work.",
+        "partTimeUntilAge": "The age at which you stop that work: from that year the portfolio covers that spending again.",
+        "withdrawalTax": "When you sell to withdraw money, the gain is taxed in the savings base: 19% up to €6,000, 21% up to €50,000, 23% up to €200,000, 27% up to €300,000 and 30% above. With this option the portfolio pays your spending plus that tax, so the target rises.",
+        "withdrawalGainShare": "How much of each euro you sell is gain; the rest is what you put in and is not taxed. One estimate is (current value − amount contributed) ÷ current value of your portfolio. It tends to rise over the years."
       },
       "savingsGrowth": "Annual savings growth (%)",
-      "monteCarloLink": "What if the market doesn't return the same every year? Try the Monte Carlo simulator."
+      "monteCarloLink": "What if the market doesn't return the same every year? Try the Monte Carlo simulator.",
+      "planTitle": "Income and taxes in retirement",
+      "currentAge": "Current age",
+      "statePensionMonthly": "Net state pension (€/month, 14 payments)",
+      "statePensionAge": "Pension starting age",
+      "partTimeMonthly": "Part-time work (€/month, net)",
+      "partTimeUntilAge": "Part-time work until age",
+      "withdrawalTax": "Tax on withdrawals",
+      "withdrawalTaxModes": {
+        "none": "No tax",
+        "savings": "Savings-base IRPF (19-30%)"
+      },
+      "withdrawalGainShare": "Share of each withdrawal that is gain (%)",
+      "planTargetNote": "With other income or taxes, the target depends on the year you retire (the chart's line): the FIRE number is the one for the year you reach it."
     },
     "simulador-montecarlo": {
       "title": "FIRE Monte Carlo simulator",
@@ -400,7 +420,14 @@
         "withdrawalRate": "The percentage of your wealth you withdraw in your first year of retirement. It sets your FIRE number: at 4%, you need 25 times your annual spending.",
         "retirementYears": "How many years your money has to last once you retire. If you retire at 40, think 50 or more.",
         "model": "Random draws each year from the mean and volatility you set. Historical chains together real 10-year stretches ({from}–{to}), so it includes crises like 1929, 1973 or 2008 exactly as they happened.",
-        "stockShare": "How much of the portfolio is in stocks; the rest is in 10-year Treasury bonds. Rebalanced every year."
+        "stockShare": "How much of the portfolio is in stocks; the rest is in 10-year Treasury bonds. Rebalanced every year.",
+        "currentAge": "Places the pension and the part-time work in time.",
+        "statePensionMonthly": "The pension you expect, net and in today's euros, for each of the 14 yearly payments. It is indexed to the CPI, so it keeps its value in real terms. From the starting age it reduces what you withdraw from the portfolio. Leave it at 0 if you don't want to count on it.",
+        "statePensionAge": "The ordinary retirement age is 67, or 65 if you have contributed for at least 38 years and 6 months.",
+        "partTimeMonthly": "Net monthly income from part-time work once retired (so-called Barista FIRE), in today's euros. It reduces what you withdraw from the portfolio until the age you set. Leave it at 0 if you don't plan to work.",
+        "partTimeUntilAge": "The age at which you stop that work: from that year the portfolio covers that spending again.",
+        "withdrawalTax": "When you sell to withdraw money, the gain is taxed in the savings base: 19% up to €6,000, 21% up to €50,000, 23% up to €200,000, 27% up to €300,000 and 30% above. With this option the portfolio pays your spending plus that tax, so the target rises.",
+        "withdrawalGainShare": "How much of each euro you sell is gain; the rest is what you put in and is not taxed. One estimate is (current value − amount contributed) ÷ current value of your portfolio. It tends to rise over the years."
       },
       "model": "Return model",
       "models": {
@@ -412,7 +439,19 @@
       "sensitivityRate": "Withdrawal rate",
       "sensitivityTarget": "FIRE number",
       "historicalSource": "Historical data: Robert J. Shiller, “U.S. Stock Markets 1871-Present”, real returns from {from} to {to}. It is the US market, one of the best-performing in the world: the past does not guarantee the future.",
-      "recalculating": "Recalculating…"
+      "recalculating": "Recalculating…",
+      "planTitle": "Income and taxes in retirement",
+      "currentAge": "Current age",
+      "statePensionMonthly": "Net state pension (€/month, 14 payments)",
+      "statePensionAge": "Pension starting age",
+      "partTimeMonthly": "Part-time work (€/month, net)",
+      "partTimeUntilAge": "Part-time work until age",
+      "withdrawalTax": "Tax on withdrawals",
+      "withdrawalTaxModes": {
+        "none": "No tax",
+        "savings": "Savings-base IRPF (19-30%)"
+      },
+      "withdrawalGainShare": "Share of each withdrawal that is gain (%)"
     },
     "hipoteca-fija": {
       "title": "Fixed-rate mortgage calculator",

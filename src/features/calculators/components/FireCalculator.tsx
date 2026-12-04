@@ -12,6 +12,7 @@ import CalculatorLayout from "@/features/calculators/components/CalculatorLayout
 import { useBoundNumberField, useBoundOptionField } from "./CalculatorState";
 import NumField from "./NumField";
 import GrowthCharts from "./GrowthCharts";
+import { RetirementPlanFields, useRetirementPlanFields } from "./RetirementPlanFields";
 import { useInputs } from "./use-inputs";
 
 export default function FireCalculator() {
@@ -36,7 +37,9 @@ export default function FireCalculator() {
     withdrawalRate,
     savingsGrowth,
   });
-  const result = useMemo(() => computeFire(inputs), [inputs]);
+  const retirement = useRetirementPlanFields();
+  const { plan } = retirement;
+  const result = useMemo(() => computeFire({ ...inputs, ...plan }), [inputs, plan]);
 
   const yearsLabel =
     result.yearsToFire === null
@@ -67,6 +70,7 @@ export default function FireCalculator() {
           <NumField field={annualReturn} step={0.5} max={100} />
           <NumField field={withdrawalRate} step={0.1} min={1} max={100} />
           <NumField field={savingsGrowth} step={0.5} max={100} />
+          <RetirementPlanFields fields={retirement.fields} />
         </>
       }
       results={
@@ -75,6 +79,7 @@ export default function FireCalculator() {
             <Stat label={t("fireNumber")} value={formatEUR(result.fireNumber)} highlight />
             <Stat label={t("yearsToFire")} value={yearsLabel} />
           </div>
+          {retirement.active && <p className="text-sm text-muted">{t("planTargetNote")}</p>}
 
           <GrowthCharts
             series={result.series}
