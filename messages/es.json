@@ -64,6 +64,16 @@
     "heading": "Aprende",
     "subheading": "Guías claras sobre inversión, interés compuesto, hipotecas e independencia financiera. Pensadas para empezar de cero.",
     "empty": "Todavía no hay artículos publicados.",
+    "startHere": {
+      "title": "Empieza aquí",
+      "intro": "Si es tu primera vez, lee estas guías en orden: de organizar tu dinero a saber cuánto necesitas para vivir de tus inversiones."
+    },
+    "search": {
+      "label": "Buscar en las guías",
+      "placeholder": "Busca un tema: inflación, hipoteca, FIRE…",
+      "results": "{count, plural, =0 {Ninguna guía coincide con tu búsqueda.} one {# guía coincide con tu búsqueda.} other {# guías coinciden con tu búsqueda.}}",
+      "matchedHeading": "Sección: {heading}"
+    },
     "level": {
       "basico": "Básico",
       "intermedio": "Intermedio",

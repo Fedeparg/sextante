@@ -64,6 +64,16 @@
     "heading": "Learn",
     "subheading": "Clear guides on investing, compound interest, mortgages and financial independence. Written to start from scratch.",
     "empty": "No articles have been published yet.",
+    "startHere": {
+      "title": "Start here",
+      "intro": "New here? Read these guides in order: from organising your money to knowing how much you need to live off your investments."
+    },
+    "search": {
+      "label": "Search the guides",
+      "placeholder": "Search a topic: inflation, mortgage, FIRE…",
+      "results": "{count, plural, =0 {No guide matches your search.} one {# guide matches your search.} other {# guides match your search.}}",
+      "matchedHeading": "Section: {heading}"
+    },
     "level": {
       "basico": "Beginner",
       "intermedio": "Intermediate",
