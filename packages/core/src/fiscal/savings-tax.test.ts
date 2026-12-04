@@ -94,6 +94,13 @@ describe("grossUpForSavingsTax", () => {
     expect(gross - estimateSavingsTax(gross).tax).toBeCloseTo(20000, 6);
   });
 
+  it("clamps the gain share like other percentages: above 100 or +Infinity is 100, NaN or below 0 is untaxed", () => {
+    expect(grossUpForSavingsTax(4860, 150)).toBeCloseTo(6000, 9);
+    expect(grossUpForSavingsTax(4860, Number.POSITIVE_INFINITY)).toBeCloseTo(6000, 9);
+    expect(grossUpForSavingsTax(4860, Number.NaN)).toBe(4860);
+    expect(grossUpForSavingsTax(4860, -5)).toBe(4860);
+  });
+
   it("reaches the top 30% bracket", () => {
     // Net at the 300,000 edge: 300,000 − 71,880 = 228,120; above it each gross euro nets 0.70.
     const gross = grossUpForSavingsTax(228120 + 7000, 100);
