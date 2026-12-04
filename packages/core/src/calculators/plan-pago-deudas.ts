@@ -79,6 +79,7 @@ const MAX_MONTHS = 1200;
 const PAID_EPSILON = 1e-6;
 
 interface CleanDebt {
+  /** Position in the caller's `debts` (zero-balance debts are dropped, so positions shift). */
   index: number;
   balance: number;
   rate: number;
@@ -89,14 +90,19 @@ interface CleanDebt {
 /**
  * Target order of each strategy, fixed at the start. Avalanche: highest rate first, ties to the
  * smaller balance. Snowball: smallest balance first, ties to the higher rate. Remaining ties keep
- * the input order.
+ * the input order. Returns positions in `debts`.
  */
-function targetOrder(debts: readonly CleanDebt[], strategy: PayoffStrategy): CleanDebt[] {
+function targetOrder(debts: readonly CleanDebt[], strategy: PayoffStrategy): number[] {
   const byRate = (a: CleanDebt, b: CleanDebt) => b.annualRate - a.annualRate;
   const byBalance = (a: CleanDebt, b: CleanDebt) => a.balance - b.balance;
   const [first, second] = strategy === "avalanche" ? [byRate, byBalance] : [byBalance, byRate];
-  return [...debts].sort((a, b) => first(a, b) || second(a, b) || a.index - b.index);
+  return debts
+    .map((debt, position) => ({ debt, position }))
+    .sort((a, b) => first(a.debt, b.debt) || second(a.debt, b.debt) || a.position - b.position)
+    .map(({ position }) => position);
 }
+
+const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
 interface Simulation {
   result: StrategyResult;
@@ -106,43 +112,45 @@ interface Simulation {
 
 function simulate(debts: readonly CleanDebt[], budget: number, strategy: PayoffStrategy): Simulation {
   const order = targetOrder(debts, strategy);
-  const balances = new Map(debts.map((d) => [d.index, d.balance]));
-  const totals = [debts.reduce((sum, d) => sum + d.balance, 0)];
+  const balances = debts.map((d) => d.balance);
+  const totals = [sum(balances)];
   const payoffOrder: PayoffEvent[] = [];
+  const paid = new Set<number>();
   let totalInterest = 0;
   let totalPaid = 0;
   let month = 0;
 
-  while (payoffOrder.length < debts.length && month < MAX_MONTHS) {
+  while (paid.size < debts.length && month < MAX_MONTHS) {
     month++;
     let available = budget;
-    for (const debt of debts) {
-      const balance = balances.get(debt.index) ?? 0;
-      if (balance <= 0) continue;
+    // (1) interest and (2) minimums, on every debt still owed.
+    debts.forEach((debt, i) => {
+      const balance = balances[i] ?? 0;
+      if (paid.has(i)) return;
       const interest = balance * debt.rate;
-      totalInterest += interest;
       const minimum = Math.min(debt.minPayment, balance + interest);
+      totalInterest += interest;
       available -= minimum;
-      balances.set(debt.index, balance + interest - minimum);
-    }
-    for (const debt of order) {
-      const balance = balances.get(debt.index) ?? 0;
-      if (balance <= 0 && payoffOrder.some((e) => e.debt === debt.index)) continue;
-      const extra = Math.min(Math.max(0, available), balance);
+      balances[i] = balance + interest - minimum;
+    });
+    // (3) the rest of the budget, target by target; a debt cleared by its own minimum is recorded
+    // here too, in this month.
+    for (const i of order) {
+      if (paid.has(i)) continue;
+      const extra = Math.min(Math.max(0, available), balances[i] ?? 0);
       available -= extra;
-      const remaining = balance - extra;
-      if (remaining <= PAID_EPSILON) {
-        balances.set(debt.index, 0);
-        payoffOrder.push({ debt: debt.index, month });
-      } else {
-        balances.set(debt.index, remaining);
+      balances[i] = (balances[i] ?? 0) - extra;
+      if ((balances[i] ?? 0) <= PAID_EPSILON) {
+        balances[i] = 0;
+        paid.add(i);
+        payoffOrder.push({ debt: debts[i]?.index ?? i, month });
       }
     }
-    totalPaid += budget - Math.max(0, available);
-    totals.push([...balances.values()].reduce((sum, b) => sum + b, 0));
+    totalPaid += budget - available;
+    totals.push(sum(balances));
   }
 
-  if (payoffOrder.length < debts.length) return { result: NOT_DONE, totals: [] };
+  if (paid.size < debts.length) return { result: NOT_DONE, totals: [] };
   return { result: { monthsToDebtFree: month, totalInterest, totalPaid, payoffOrder }, totals };
 }
 
@@ -157,8 +165,8 @@ export function computeDebtPayoff(input: DebtPayoffInput): DebtPayoffResult {
     }))
     .filter((debt) => debt.balance > 0);
   const budget = nonNegative(input.monthlyBudget);
-  const totalDebt = debts.reduce((sum, d) => sum + d.balance, 0);
-  const minimumsTotal = debts.reduce((sum, d) => sum + d.minPayment, 0);
+  const totalDebt = sum(debts.map((d) => d.balance));
+  const minimumsTotal = sum(debts.map((d) => d.minPayment));
 
   const feasible = budget >= minimumsTotal;
   const notSimulated: Simulation = { result: NOT_DONE, totals: [] };
