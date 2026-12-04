@@ -203,21 +203,34 @@ describe('FundTransfersService (Postgres integration)', () => {
       expect(await positionRow(x.id)).toMatchObject({ quantity: '41.000000', avgPrice: '17.073171' });
     });
 
-    it('deleting the source or the destination position removes the transfer from the other one', async () => {
+    it('changing the currency or the asset class of a fund with transfers is refused: 409 HAS_TRANSFERS', async () => {
       const userId = await insertUser(db, 'a@example.com');
-      const first = await transferred(userId);
-      await service.remove(userId, first.z.id);
-      // X back to its own buy only.
-      expect(await positionRow(first.x.id)).toMatchObject({ quantity: '1.000000', avgPrice: '100.000000' });
-      expect(await lots.listByPosition(userId, first.x.id)).toHaveLength(1);
+      const { z, x } = await transferred(userId);
 
-      await resetDb(db);
-      const other = await insertUser(db, 'a@example.com');
-      const second = await transferred(other);
-      await service.remove(other, second.x.id);
-      // Z gets its 4 units back.
-      expect(await positionRow(second.z.id)).toMatchObject({ quantity: '10.000000', avgPrice: '100.000000' });
-      expect(await lots.listByPosition(other, second.z.id)).toHaveLength(1);
+      for (const id of [z.id, x.id]) {
+        for (const change of [{ currency: 'USD' as const }, { assetClass: 'stock' as const }]) {
+          await expect(service.update(userId, id, change)).rejects.toMatchObject({
+            response: { code: 'HAS_TRANSFERS' },
+          });
+        }
+        // Renaming is still fine.
+        await expect(service.update(userId, id, { name: 'Renamed' })).resolves.toMatchObject({ name: 'Renamed' });
+      }
+      expect(await positionRow(z.id)).toMatchObject({ currency: 'EUR', assetClass: 'fund' });
+    });
+
+    it('deleting a fund with transfers is refused until they are deleted: 409 HAS_TRANSFERS', async () => {
+      const userId = await insertUser(db, 'a@example.com');
+      const { z, x, outLeg } = await transferred(userId);
+
+      for (const id of [z.id, x.id]) {
+        await expect(service.remove(userId, id)).rejects.toMatchObject({ response: { code: 'HAS_TRANSFERS' } });
+      }
+      expect(await positionRow(z.id)).toMatchObject({ quantity: '6.000000' });
+
+      await lots.remove(userId, z.id, outLeg.id);
+      await service.remove(userId, x.id);
+      expect(await positionRow(z.id)).toMatchObject({ quantity: '10.000000' });
     });
 
     it('declaring the amounts by hand is refused while the position has transfers: 409 HAS_TRANSFERS', async () => {
