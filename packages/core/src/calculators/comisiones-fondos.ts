@@ -42,7 +42,7 @@ export interface FundCostResult {
   noFeesFinal: number;
   /** Euros lost by choosing the high-fee fund: `lowCostFinal − highCostFinal`. */
   feeCost: number;
-  /** `feeCost` as a fraction of `lowCostFinal` (0.15 = 15 %); 0 when that value is 0. */
+  /** `feeCost` as a percentage of `lowCostFinal` (15 = 15 %); 0 when that value is 0. */
   feeCostShare: number;
   /** Everything the high-fee fund's fees took: `noFeesFinal − highCostFinal`. */
   highCostFees: number;
@@ -84,7 +84,7 @@ export function computeFundCost(input: FundCostInput): FundCostResult {
     lowCostFinal: low.finalValue,
     noFeesFinal: gross.finalValue,
     feeCost,
-    feeCostShare: low.finalValue > 0 ? feeCost / low.finalValue : 0,
+    feeCostShare: low.finalValue > 0 ? (feeCost / low.finalValue) * 100 : 0,
     highCostFees: gross.finalValue - high.finalValue,
     lowCostFees: gross.finalValue - low.finalValue,
     series,

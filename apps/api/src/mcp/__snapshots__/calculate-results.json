@@ -257,7 +257,7 @@
     "lowCostFinal": 119566.8746,
     "noFeesFinal": 122759.0812,
     "feeCost": 22434.27543,
-    "feeCostShare": 0.1876295212,
+    "feeCostShare": 18.76295212,
     "highCostFees": 25626.48206,
     "lowCostFees": 3192.20664,
     "series": [
@@ -1641,7 +1641,7 @@
     "targetAmount": 15000,
     "gap": 11000,
     "coveredMonths": 2.666666667,
-    "progress": 0.2666666667,
+    "progress": 26.66666667,
     "monthsToTarget": 28
   },
   "deposito-plazo-fijo": {

@@ -61,7 +61,7 @@ export interface EmergencyFundResult {
   gap: number;
   /** Months of expenses the current savings already cover; `null` with no expenses. */
   coveredMonths: number | null;
-  /** Fraction of the target already saved, from 0 to 1. */
+  /** Percentage of the target already saved, from 0 to 100. */
   progress: number;
   /** Whole months of saving to close the gap; 0 if reached, `null` if nothing is saved each month. */
   monthsToTarget: number | null;
@@ -103,7 +103,7 @@ export function computeEmergencyFund(input: EmergencyFundInput): EmergencyFundRe
     targetAmount,
     gap,
     coveredMonths: expenses > 0 ? saved / expenses : null,
-    progress: targetAmount > 0 ? Math.min(1, saved / targetAmount) : 1,
+    progress: targetAmount > 0 ? Math.min(100, (saved / targetAmount) * 100) : 100,
     monthsToTarget,
   };
 }
