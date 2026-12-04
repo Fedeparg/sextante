@@ -1251,6 +1251,10 @@
     }
   },
   "calculator": {
+    "summary": {
+      "label": "Result",
+      "jump": "See the full result"
+    },
     "share": {
       "title": "Share or save this calculation",
       "copyLink": "Copy link",
