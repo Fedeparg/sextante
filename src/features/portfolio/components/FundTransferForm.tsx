@@ -34,7 +34,10 @@ export default function FundTransferForm({ currency, broker, destinations, submi
   const t = useTranslations("portfolio.lots");
   // The user's funds first, then "a fund I do not hold yet" (created with the transfer).
   const options = [...destinations.map((p) => p.id), NEW_FUND];
-  const [destination, setDestination] = useState(options[0] ?? NEW_FUND);
+  // The user's pick, if any; derived rather than stored so a list that loads later, or a fund deleted
+  // elsewhere, never leaves a stale destination selected.
+  const [choice, setChoice] = useState<string | null>(null);
+  const destination = choice !== null && options.includes(choice) ? choice : (options[0] ?? NEW_FUND);
   const [newTicker, setNewTicker] = useState("");
   const [newName, setNewName] = useState("");
   const [tradedAt, setTradedAt] = useState(todayUtc);
@@ -89,7 +92,7 @@ export default function FundTransferForm({ currency, broker, destinations, submi
                 value={destination}
                 options={options}
                 optionLabel={labelOf}
-                onChange={setDestination}
+                onChange={setChoice}
                 className={inputClass}
               />
             )}
