@@ -65,6 +65,22 @@ describe("the public portfolio demo page", () => {
     },
   );
 
+  it.each([
+    ["es", ""],
+    ["en", "/en"],
+  ] as const)("shows the sample-data banner and the calls to action in %s", async (locale, prefix) => {
+    await renderPage(locale);
+    const demo = MESSAGES[locale].portfolio.demo;
+
+    const banner = screen.getByRole("note", { name: demo.bannerLabel });
+    expect(banner).toHaveTextContent(demo.bannerReadOnly);
+    expect(screen.getByRole("link", { name: demo.ctaSignUp })).toHaveAttribute("href", `${prefix}/entrar`);
+    expect(screen.getByRole("link", { name: demo.ctaGuide })).toHaveAttribute(
+      "href",
+      `${prefix}/aprende/guia-de-la-cartera`,
+    );
+  });
+
   it("is indexable, with its own canonical URL", async () => {
     const { generateMetadata } = await import("@/app/[locale]/portfolio/demo/page");
     const metadata = await generateMetadata({ params: Promise.resolve({ locale: "en" }) });
