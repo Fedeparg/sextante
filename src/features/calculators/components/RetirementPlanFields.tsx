@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
+import { DEFAULT_GUARDRAIL_DRAWDOWN, type MonteCarloInput } from "@sextante/core/calculators/fire-montecarlo";
 import {
   DEFAULT_CURRENT_AGE,
   DEFAULT_PART_TIME_UNTIL_AGE,
@@ -23,6 +24,11 @@ const TAX_MODES = ["none", "savings"] as const;
 type TaxMode = (typeof TAX_MODES)[number];
 /** Gain share suggested when the tax is turned on: a middle value until the user enters theirs. */
 const DEFAULT_GAIN_SHARE = 50;
+
+const SPENDING_RULES = ["fixed", "guardrail"] as const;
+type SpendingRule = (typeof SPENDING_RULES)[number];
+/** Cut suggested when flexible spending is turned on. */
+const DEFAULT_GUARDRAIL_CUT = 10;
 
 type PlanFields = {
   currentAge: FieldBinding<number>;
@@ -98,6 +104,56 @@ export function RetirementPlanFields({ fields }: { fields: PlanFields }) {
       />
       {/* Only meaningful with the tax on; its value is kept in the URL meanwhile. */}
       {withdrawalTax.value === "savings" && <NumField field={fields.withdrawalGainShare} min={0} max={100} step={5} />}
+    </>
+  );
+}
+
+type GuardrailFields = {
+  spendingRule: FieldBinding<SpendingRule>;
+  guardrailCut: FieldBinding<number>;
+  guardrailDrawdown: FieldBinding<number>;
+};
+
+type GuardrailInput = Pick<MonteCarloInput, "guardrailCut" | "guardrailDrawdown">;
+
+/** Bound fields for the Monte Carlo's flexible spending and the core input they produce. */
+export function useGuardrailFields(): { fields: GuardrailFields; guardrail: GuardrailInput } {
+  const spendingRule = useBoundOptionField<SpendingRule>("spendingRule", "fixed", SPENDING_RULES);
+  const guardrailCut = useBoundNumberField("guardrailCut", DEFAULT_GUARDRAIL_CUT);
+  const guardrailDrawdown = useBoundNumberField("guardrailDrawdown", DEFAULT_GUARDRAIL_DRAWDOWN);
+
+  const fields: GuardrailFields = { spendingRule, guardrailCut, guardrailDrawdown };
+  const values = useInputs(fields);
+  const guardrail = useMemo<GuardrailInput>(
+    () =>
+      values.spendingRule === "guardrail"
+        ? { guardrailCut: values.guardrailCut, guardrailDrawdown: values.guardrailDrawdown }
+        : {},
+    [values],
+  );
+  return { fields, guardrail };
+}
+
+export function GuardrailFields({ fields }: { fields: GuardrailFields }) {
+  const calculatorSlug = useCalculatorSlug();
+  const t = useTranslations(`calc.${calculatorSlug}`);
+  const { spendingRule } = fields;
+
+  return (
+    <>
+      <SelectField
+        label={t(spendingRule.key)}
+        value={spendingRule.value}
+        onChange={spendingRule.set}
+        options={SPENDING_RULES.map((rule) => ({ value: rule, label: t(`spendingRules.${rule}`) }))}
+        help={t(`help.${spendingRule.key}`)}
+      />
+      {spendingRule.value === "guardrail" && (
+        <>
+          <NumField field={fields.guardrailCut} min={0} max={100} step={5} />
+          <NumField field={fields.guardrailDrawdown} min={0} max={100} step={5} />
+        </>
+      )}
     </>
   );
 }

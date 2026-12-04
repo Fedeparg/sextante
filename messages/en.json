@@ -410,9 +410,9 @@
       "seriesMedian": "Median scenario",
       "seriesDeterministic": "No volatility",
       "seriesTarget": "FIRE target",
-      "note": "Indicative simulation of 5,000 scenarios, using random returns or real years of the US market depending on the chosen model, in today's euros and without taxes or fees. It does not predict the future and is not financial advice.",
+      "note": "Indicative simulation of 5,000 scenarios, using random returns or real years of the US market depending on the chosen model, in today's euros and without fees; taxes only if you turn them on. It does not predict the future and is not financial advice.",
       "help": {
-        "annualExpenses": "How much you need to spend per year, in today's euros, once financially independent. It is also what you withdraw each year in retirement.",
+        "annualExpenses": "How much you need to spend per year, in today's euros, once financially independent. It is what you withdraw each year in retirement, less the pension or part-time work and plus taxes if you turn them on.",
         "currentSavings": "The money you already have invested.",
         "monthlySavings": "How much you invest per month until you reach FIRE. It is added once a year.",
         "annualReturn": "Average annual return after inflation. A global equity portfolio has returned around 5% real over the long run.",
@@ -427,7 +427,10 @@
         "partTimeMonthly": "Net monthly income from part-time work once retired (so-called Barista FIRE), in today's euros. It reduces what you withdraw from the portfolio until the age you set. Leave it at 0 if you don't plan to work.",
         "partTimeUntilAge": "The age at which you stop that work: from that year the portfolio covers that spending again.",
         "withdrawalTax": "When you sell to withdraw money, the gain is taxed in the savings base: 19% up to €6,000, 21% up to €50,000, 23% up to €200,000, 27% up to €300,000 and 30% above. With this option the portfolio pays your spending plus that tax, so the target rises.",
-        "withdrawalGainShare": "How much of each euro you sell is gain; the rest is what you put in and is not taxed. One estimate is (current value − amount contributed) ÷ current value of your portfolio. It tends to rise over the years."
+        "withdrawalGainShare": "How much of each euro you sell is gain; the rest is what you put in and is not taxed. One estimate is (current value − amount contributed) ÷ current value of your portfolio. It tends to rise over the years.",
+        "spendingRule": "With flexible spending, in every retirement year that starts with the portfolio further below its peak since you retired than you set, you spend less. Many people would do this in a crisis, and it improves the probability of success. It does not change when you retire.",
+        "guardrailCut": "How much you lower spending in those years. The pension and part-time work are not cut.",
+        "guardrailDrawdown": "How far the portfolio must have fallen from its peak (since you retired) for you to cut. With 20, you cut in the years that start 20% or more below it."
       },
       "model": "Return model",
       "models": {
@@ -451,7 +454,14 @@
         "none": "No tax",
         "savings": "Savings-base IRPF (19-30%)"
       },
-      "withdrawalGainShare": "Share of each withdrawal that is gain (%)"
+      "withdrawalGainShare": "Share of each withdrawal that is gain (%)",
+      "spendingRule": "Spending in retirement",
+      "spendingRules": {
+        "fixed": "Fixed",
+        "guardrail": "Flexible: cut after a fall"
+      },
+      "guardrailCut": "Spending cut (%)",
+      "guardrailDrawdown": "After a fall from the peak of (%)"
     },
     "hipoteca-fija": {
       "title": "Fixed-rate mortgage calculator",
