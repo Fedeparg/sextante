@@ -1988,7 +1988,7 @@
       "positionsTitle": "Positions",
       "title": "Sample portfolio",
       "metaTitle": "Portfolio demo: investment tracking and capital gains",
-      "metaDescription": "Try the Sextante portfolio without an account: a sample portfolio with ETFs, an index fund and Spanish and US shares, with its history, its breakdown and the capital gains report for the Spanish tax return.",
+      "metaDescription": "Try the Sextante portfolio without an account: a sample portfolio of ETFs, funds and shares, its history and the capital gains report for the tax return.",
       "intro": "This is the Sextante portfolio with sample data: a fictitious investor with ETFs, an index fund and Spanish and US shares across three brokers, in euros and US dollars.",
       "bannerLabel": "Sample data",
       "bannerBody": "Everything you see is fictitious: positions, trades, prices and exchange rates as of {date}, not real market data.",
