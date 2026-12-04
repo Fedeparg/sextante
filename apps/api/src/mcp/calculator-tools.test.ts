@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { computeFundCost } from '@sextante/core/calculators/comisiones-fondos';
+import { computeEmergencyFund } from '@sextante/core/calculators/fondo-emergencia';
 import { computeMortgage } from '@sextante/core/calculators/hipoteca';
 import { computeDebtPayoff } from '@sextante/core/calculators/plan-pago-deudas';
 import { simulateFire, type MonteCarloInput } from '@sextante/core/calculators/fire-montecarlo';
@@ -34,6 +35,12 @@ describe('CALCULATORS', () => {
 
     const salary = { grossAnnual: 35_000, region: 'madrid' as const };
     expect(runCalculator('salario-bruto-neto', salary)).toEqual(estimateNetSalary(salary));
+  });
+
+  it('the emergency fund is the web one and only accepts the known situations', () => {
+    const input = SAMPLES['fondo-emergencia'] as Parameters<typeof computeEmergencyFund>[0];
+    expect(runCalculator('fondo-emergencia', input)).toEqual(computeEmergencyFund(input));
+    expect(() => runCalculator('fondo-emergencia', { ...input, employment: 'retired' })).toThrow(/employment/);
   });
 
   it('the fund cost comparison is the web one', () => {
