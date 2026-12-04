@@ -4,6 +4,7 @@ import { CALCULATORS } from "@/features/calculators/registry";
 import { LOCALES } from "@/i18n/types";
 import { getArticleSlugs, getContentUpdatedDates, getLegalSlugs } from "@/features/wiki/content";
 import { getChangelogLastUpdated } from "@/features/changelog/content";
+import { PORTFOLIO_DEMO_HREF } from "@/features/portfolio/demo/href";
 import { absoluteUrl } from "@/shared/seo/site";
 import { localizedPath } from "@/shared/seo/seo";
 
@@ -11,7 +12,8 @@ import { localizedPath } from "@/shared/seo/seo";
  * Dynamic sitemap. Emits ONE entry per page with its locale variants in
  * `alternates.languages` (hreflang es/en + x-default), instead of listing es and en
  * as separate URLs. Private routes and routes with no indexing value
- * (portfolio, login, callbacks, gracias, oauth) are left out on purpose.
+ * (portfolio, login, callbacks, gracias, oauth) are left out on purpose; the
+ * public portfolio demo is the exception under `/portfolio`.
  *
  * The sources are the same ones that feed the app: the calculator registry and
  * the wiki/legal Markdown files, so adding content updates the sitemap without
@@ -68,6 +70,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // release), so `lastmod` is emitted.
     entry("/novedades", 0.5, "weekly", changelogDate),
     entry("/sobre-mi", 0.3, "yearly"),
+    entry(PORTFOLIO_DEMO_HREF, 0.6, "monthly"),
     ...CALCULATORS.map((c) => entry(`/calculadoras/${c.slug}`, 0.8, "monthly")),
     ...articleSlugs.map((slug) => entry(`/aprende/${slug}`, 0.7, "monthly", articleDates.get(slug))),
     ...legalSlugs.map((slug) => entry(`/legal/${slug}`, 0.2, "yearly", legalDates.get(slug))),
