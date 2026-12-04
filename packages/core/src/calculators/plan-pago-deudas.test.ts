@@ -84,4 +84,99 @@ describe("computeDebtPayoff", () => {
     ]);
     expect(r.interestSaved).toBe(0);
   });
+
+  describe("budget limits", () => {
+    it("a budget below the minimums is infeasible: it says by how much and computes no plan", () => {
+      // Minimums 50 + 25 = 75; a 60 budget falls 15 short.
+      const r = computeDebtPayoff({ debts: [A, B], monthlyBudget: 60 });
+
+      expect(r.feasible).toBe(false);
+      expect(r.shortfall).toBe(15);
+      expect(r.avalanche.monthsToDebtFree).toBeNull();
+      expect(r.snowball.monthsToDebtFree).toBeNull();
+      expect(r.avalanche.payoffOrder).toEqual([]);
+      expect(r.interestSaved).toBeNull();
+      expect(r.series).toEqual([]);
+    });
+
+    it("a budget exactly equal to the minimums is feasible and rolls each freed minimum over", () => {
+      // 0 % rates, minimums 100 + 100 = 200 = budget, so there is no extra at first.
+      // B (300) is paid in month 3; A has 600 − 3 × 100 = 300 left and now gets all 200:
+      // month 4 leaves 100, month 5 clears it.
+      const r = computeDebtPayoff({
+        debts: [
+          { balance: 600, annualRate: 0, minPayment: 100 },
+          { balance: 300, annualRate: 0, minPayment: 100 },
+        ],
+        monthlyBudget: 200,
+      });
+
+      expect(r.feasible).toBe(true);
+      expect(r.shortfall).toBe(0);
+      expect(r.snowball.payoffOrder).toEqual([
+        { debt: 1, month: 3 },
+        { debt: 0, month: 5 },
+      ]);
+      expect(r.avalanche.monthsToDebtFree).toBe(5);
+      expect(r.snowball.totalPaid).toBe(900);
+    });
+
+    it("a budget that only covers the interest never clears the debt", () => {
+      // 1,000 at 24 % accrues 20 a month; a 20 minimum and budget leave the balance where it was.
+      const r = computeDebtPayoff({ debts: [{ balance: 1_000, annualRate: 24, minPayment: 20 }], monthlyBudget: 20 });
+
+      expect(r.feasible).toBe(true);
+      expect(r.avalanche.monthsToDebtFree).toBeNull();
+      expect(r.avalanche.totalInterest).toBeNull();
+      expect(r.snowball.totalPaid).toBeNull();
+      expect(r.interestSaved).toBeNull();
+      expect(r.series).toEqual([]);
+    });
+  });
+
+  describe("edge cases", () => {
+    it("a debt already at zero is left out: its minimum is not required and it is not in the order", () => {
+      // Only B counts: 500 at 0 % with a 25 budget → 20 months.
+      const r = computeDebtPayoff({
+        debts: [
+          { balance: 0, annualRate: 20, minPayment: 50 },
+          { balance: 500, annualRate: 0, minPayment: 25 },
+        ],
+        monthlyBudget: 25,
+      });
+
+      expect(r.minimumsTotal).toBe(25);
+      expect(r.feasible).toBe(true);
+      expect(r.snowball.payoffOrder).toEqual([{ debt: 1, month: 20 }]);
+      expect(r.avalanche.payoffOrder).toEqual([{ debt: 1, month: 20 }]);
+    });
+
+    it("with no debt at all you are already debt-free", () => {
+      const r = computeDebtPayoff({ debts: [{ balance: 0, annualRate: 10, minPayment: 0 }], monthlyBudget: 0 });
+
+      expect(r.totalDebt).toBe(0);
+      expect(r.feasible).toBe(true);
+      expect(r.avalanche).toEqual({ monthsToDebtFree: 0, totalInterest: 0, totalPaid: 0, payoffOrder: [] });
+      expect(r.snowball.monthsToDebtFree).toBe(0);
+      expect(r.interestSaved).toBe(0);
+      expect(r.series).toEqual([{ month: 0, avalanche: 0, snowball: 0 }]);
+    });
+
+    it("a debt cleared by its own minimum is recorded in the month it ends", () => {
+      // Avalanche targets A (12 %). B owes 20 with a 25 minimum, so month 1's minimum (capped at
+      // the 20 owed) clears it although it is not the target; A gets 100 − 25 − 20 = 55 extra.
+      const r = computeDebtPayoff({
+        debts: [
+          { balance: 1_000, annualRate: 12, minPayment: 25 },
+          { balance: 20, annualRate: 0, minPayment: 25 },
+        ],
+        monthlyBudget: 100,
+      });
+
+      expect(r.avalanche.payoffOrder[0]).toEqual({ debt: 1, month: 1 });
+      // A after month 1: 1,000 × 1.01 − 25 − 55 = 930; B is 0.
+      expect(r.series[1]?.avalanche).toBeCloseTo(930, 9);
+      expect(r.avalanche.payoffOrder.map((e) => e.debt)).toEqual([1, 0]);
+    });
+  });
 });
