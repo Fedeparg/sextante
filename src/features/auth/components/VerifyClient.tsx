@@ -35,9 +35,10 @@ export default function VerifyClient() {
   useEffect(() => {
     if (!token) return;
     // Take the single-use token out of the URL before any request: otherwise it stays in the
-    // history and travels in the `Referer` of the requests below. `history.state` is kept as is
-    // because Next's router stores its own state there.
-    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.hash);
+    // history and travels in the `Referer` of the requests below. Passing `null` (not Next's own
+    // state) lets Next's patched replaceState copy its internal state AND re-sync the router, so
+    // `useSearchParams` and later router updates no longer carry the token either.
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
     const controller = new AbortController();
     void (async () => {
       // The preview does not consume the token, so a double run (StrictMode) is harmless.
