@@ -9,6 +9,7 @@
 // create, so it is built once per locale and reused across renders.
 
 import { type Locale } from "@/i18n/types";
+import type { SupportedCurrency } from "@sextante/core/contracts";
 
 /** UI language → `Intl` locale. `en-GB` and `en-US` are identical for numbers/currency. */
 const INTL_LOCALE: Record<Locale, string> = { es: "es-ES", en: "en-GB" };
@@ -20,12 +21,41 @@ const INTL_LOCALE: Record<Locale, string> = { es: "es-ES", en: "en-GB" };
  */
 const NON_FINITE = "—";
 
+/**
+ * Narrow symbol of each currency the app offers, fixed rather than read from `Intl`: the server
+ * (Node) and the browser ship different CLDR versions (Node 24 gives "Fr." for CHF, Chrome
+ * "CHF"), and a selector whose text differs on each side breaks hydration. CHF has no symbol of
+ * its own, so its label is the bare code. Any other currency still asks `Intl`. A `Map`, so a code
+ * such as "constructor" is not read from `Object.prototype`.
+ */
+const NARROW_SYMBOLS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    EUR: "€",
+    USD: "$",
+    GBP: "£",
+    JPY: "¥",
+    CHF: "CHF",
+    CAD: "$",
+    AUD: "$",
+    CNY: "¥",
+    HKD: "$",
+    SGD: "$",
+  } satisfies Record<SupportedCurrency, string>),
+);
+
 /** Set of formatters bound to a locale. Returned by `getFormatters` / `useFormat`. */
 export interface Formatters {
   /** Currency (EUR) without decimals (large figures: net worth, totals). */
   formatEUR: (n: number) => string;
   /** Currency (EUR) with 2 decimals (installments, small amounts). */
   formatEURCents: (n: number) => string;
+  /**
+   * Currency (EUR) for a block of amounts read side by side (a result card grid, a column):
+   * always two decimals and thousands ALWAYS grouped. Spanish usage drops the separator in
+   * four-digit figures except in columns next to longer ones (RAE), which is this case: "1950 €"
+   * beside "23.124 €" reads as two formats. Use one formatter for every amount in the block.
+   */
+  formatEURColumn: (n: number) => string;
   /** Integer with the locale's thousands separator. */
   formatNumber: (n: number) => string;
   /** Quantity of securities (fund units, shares, crypto): up to 6 decimals. */
@@ -81,6 +111,14 @@ function build(locale: Locale): Formatters {
     currency: "EUR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+    signDisplay: "negative",
+  });
+  const eurColumn = new Intl.NumberFormat(l, {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    useGrouping: "always",
     signDisplay: "negative",
   });
   const num = new Intl.NumberFormat(l, { maximumFractionDigits: 0, signDisplay: "negative" });
@@ -200,7 +238,7 @@ function build(locale: Locale): Formatters {
   };
 
   const currencySymbol = (currency: string): string => {
-    let symbol = currencySymbols.get(currency);
+    let symbol = NARROW_SYMBOLS.get(currency) ?? currencySymbols.get(currency);
     if (symbol === undefined) {
       const parts = currencyFormat({ style: "currency", currency, currencyDisplay: "narrowSymbol" })?.formatToParts(0);
       symbol = parts?.find((p) => p.type === "currency")?.value ?? currency;
@@ -212,6 +250,7 @@ function build(locale: Locale): Formatters {
   return {
     formatEUR: (n) => (Number.isFinite(n) ? eur.format(n) : NON_FINITE),
     formatEURCents: (n) => (Number.isFinite(n) ? eurCents.format(n) : NON_FINITE),
+    formatEURColumn: (n) => (Number.isFinite(n) ? eurColumn.format(n) : NON_FINITE),
     formatNumber: (n) => (Number.isFinite(n) ? num.format(n) : NON_FINITE),
     formatQuantity: (n) => (Number.isFinite(n) ? quantity.format(n) : NON_FINITE),
     formatMultiplier: (n) => (Number.isFinite(n) ? multiplier.format(n) : NON_FINITE),

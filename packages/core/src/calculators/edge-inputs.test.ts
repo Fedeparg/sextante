@@ -3,14 +3,21 @@
 // ±Infinity, and with all of them at once, none throws; and with finite inputs (0 / negative)
 // every output figure is finite.
 
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 import { computeEarlyRepayment } from "./amortizacion-anticipada.js";
 import { computeRetirement } from "./ahorro-jubilacion.js";
+import { computeDebtPayoff } from "./plan-pago-deudas.js";
+import { computeFundCost } from "./comisiones-fondos.js";
 import { computePensionRelief } from "./desgravacion-plan-pensiones.js";
 import { computeDeposit } from "./deposito.js";
 import { computeDividends } from "./dividendos.js";
 import { simulateFire } from "./fire-montecarlo.js";
 import { computeFire } from "./fire.js";
+import { computeEmergencyFund } from "./fondo-emergencia.js";
 import { computeAffordability } from "./hipoteca-asequible.js";
 import { computeBuyVsRent } from "./hipoteca-vs-alquiler.js";
 import { computeMortgage } from "./hipoteca.js";
@@ -67,6 +74,19 @@ const CASES: readonly Case[] = [
     },
   },
   {
+    name: "comisiones-fondos",
+    run: computeFundCost,
+    baseline: {
+      initial: 10000,
+      monthlyContribution: 200,
+      grossReturn: 6,
+      years: 20,
+      highTer: 1.8,
+      lowTer: 0.2,
+      custodyFee: 0.1,
+    },
+  },
+  {
     name: "deposito",
     run: computeDeposit,
     baseline: { principal: 10000, apr: 3, years: 2, withholdingRate: 19, inflationRate: 2 },
@@ -92,6 +112,14 @@ const CASES: readonly Case[] = [
       volatility: 15,
       withdrawalRate: 4,
       retirementYears: 30,
+      currentAge: 40,
+      statePensionMonthly: 1200,
+      statePensionAge: 67,
+      partTimeMonthly: 600,
+      partTimeUntilAge: 55,
+      withdrawalGainShare: 50,
+      guardrailCut: 10,
+      guardrailDrawdown: 20,
     },
     // If no path reaches FIRE (e.g. a −100% return), survival has no answer: it is `NaN` on
     // purpose and the web app renders it as "—" (see `fire-montecarlo.test.ts`).
@@ -107,8 +135,26 @@ const CASES: readonly Case[] = [
       annualReturn: 6,
       withdrawalRate: 4,
       savingsGrowth: 2,
+      currentAge: 40,
+      statePensionMonthly: 1200,
+      statePensionAge: 67,
+      partTimeMonthly: 600,
+      partTimeUntilAge: 55,
+      withdrawalGainShare: 50,
     },
     // With an unreachable target the result is `null`, not a non-finite number.
+  },
+  {
+    name: "fondo-emergencia",
+    run: computeEmergencyFund,
+    baseline: {
+      monthlyExpenses: 1500,
+      employment: "self-employed",
+      incomeStability: "variable",
+      dependants: 2,
+      currentSavings: 4000,
+      monthlySaving: 300,
+    },
   },
   {
     name: "hipoteca-asequible",
@@ -189,6 +235,17 @@ const CASES: readonly Case[] = [
     name: "irpf-nomina",
     run: computePayrollWithholding,
     baseline: { grossAnnual: 40000, payments: 14, pensionContribution: 500, age: 40, children: 1 },
+  },
+  {
+    name: "plan-pago-deudas",
+    run: computeDebtPayoff,
+    baseline: {
+      debts: [
+        { balance: 3000, annualRate: 22, minPayment: 90 },
+        { balance: 8000, annualRate: 7, minPayment: 160 },
+      ],
+      monthlyBudget: 500,
+    },
   },
   {
     name: "presupuesto",
@@ -292,6 +349,21 @@ function nonFinitePaths(value: unknown, prefix = ""): string[] {
 
 const FINITE_EDGES = [0, -1, -100] as const;
 const NON_FINITE_EDGES = [Number.NaN, Infinity, -Infinity] as const;
+
+/** Calculators whose edge cases live in a dedicated `describe` below instead of `CASES`. */
+const DEDICATED_SUITES = new Set(["tarjeta-credito"]);
+
+describe("coverage", () => {
+  it("every calculator module (one exporting a `compute*`/`simulate*` function) is in the table", () => {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const calculators = readdirSync(dir)
+      .filter((file) => file.endsWith(".ts") && !/\.(test|schema|characterization|property)\.ts$/.test(file))
+      .filter((file) => /^export function (compute|simulate)[A-Z]/m.test(readFileSync(path.join(dir, file), "utf8")))
+      .map((file) => file.replace(/\.ts$/, ""));
+    const covered = new Set([...CASES.map((c) => c.name), ...DEDICATED_SUITES]);
+    expect(calculators.filter((name) => !covered.has(name))).toEqual([]);
+  });
+});
 
 describe("non-finite detector", () => {
   it("finds any deeply nested non-finite number and respects null", () => {

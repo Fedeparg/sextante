@@ -1,8 +1,8 @@
 "use client";
 
 import { lotErrorKey } from "@/features/portfolio/model/lots";
-import type { LotPayload, PositionLot } from "@sextante/core/portfolio/types";
-import { deleteLot, lotsPath, saveLot } from "@/features/portfolio/api";
+import type { LotPayload, PositionLot, TransferPayload } from "@sextante/core/portfolio/types";
+import { createTransfer, deleteLot, lotsPath, saveLot } from "@/features/portfolio/api";
 import { NO_STORE } from "@/shared/api/client";
 import { useApiMutation } from "@/shared/api/use-api-mutation";
 import { useApiQuery } from "@/shared/api/use-api-query";
@@ -43,6 +43,9 @@ export function usePositionLots(positionId: string, onMutated: () => void) {
     submitting: mutation.status === "pending",
     /** Creates (`lotId === null`) or edits. `true` if the API accepted it. */
     save: (lotId: string | null, payload: LotPayload) => mutate(() => saveLot(positionId, lotId, payload)),
+    /** Deletes a lot; a fund transfer leg takes its pair in the other fund with it. */
     remove: (lotId: string) => mutate(() => deleteLot(positionId, lotId)),
+    /** Records a fund transfer out of this position. `true` if the API accepted it. */
+    transfer: (payload: TransferPayload) => mutate(() => createTransfer(positionId, payload)),
   };
 }

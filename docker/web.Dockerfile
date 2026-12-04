@@ -8,7 +8,7 @@
 # context small and any `.env` out.
 
 # ---- Common base ----
-# Exact Node patch (same in the runtime stage): the deploy runs `up --build` without
+# Exact Node patch (same in the runtime stage): the deploy runs `compose build` without
 # `--pull`, so a floating `24-slim` would keep the cached base and never get runtime fixes.
 FROM node:24.22.1-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS base
 ENV CI=true
@@ -70,7 +70,19 @@ ENV NEXT_PUBLIC_ANALYTICS_WEBSITE_ID=$NEXT_PUBLIC_ANALYTICS_WEBSITE_ID
 # Frontend code and build. `pnpm build` builds @sextante/core first (its `dist/`
 # is not in the context: .dockerignore excludes it). `output: "standalone"`
 # produces .next/standalone (server.js + minimal node_modules) and .next/static separately.
-COPY . .
+# Only what `next build` reads is copied, not the whole context: with `COPY . .` a change to
+# the API, the docs or CI invalidated this layer and re-ran the whole Next build on every
+# deploy. The list must be kept complete by hand, and a missing input does not always fail
+# the build: an optional one (a root `instrumentation.ts`, `mdx-components.tsx`, a new
+# content directory read through `fs`, which counts as empty when absent) just drops out of
+# the image. `src/web-dockerfile.test.ts` fails when a tracked root-level entry is neither
+# copied here nor listed there as not needed by the build.
+COPY packages/core ./packages/core
+COPY next.config.ts next-env.d.ts tsconfig.json postcss.config.mjs ./
+COPY messages ./messages
+COPY content ./content
+COPY public ./public
+COPY src ./src
 RUN pnpm build
 
 # ---- Runtime ----

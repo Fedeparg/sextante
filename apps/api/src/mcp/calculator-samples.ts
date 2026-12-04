@@ -16,6 +16,14 @@ export const SAMPLES: Record<string, Record<string, unknown>> = {
   },
   dividendos: { shares: 100, dividendPerShare: 2, sharePrice: 50, years: 5 },
   roi: { initial: 1000, final: 1500, years: 3 },
+  'comisiones-fondos': {
+    initial: 10_000,
+    monthlyContribution: 200,
+    grossReturn: 6,
+    years: 20,
+    highTer: 1.8,
+    lowTer: 0.2,
+  },
   staking: { principal: 5000, apy: 6, years: 3 },
   'independencia-financiera': {
     annualExpenses: 24_000,
@@ -78,6 +86,14 @@ export const SAMPLES: Record<string, Record<string, unknown>> = {
     managementRate: 15,
     annualExpenses: 4000,
   },
+  'fondo-emergencia': {
+    monthlyExpenses: 1500,
+    employment: 'self-employed',
+    incomeStability: 'variable',
+    dependants: 1,
+    currentSavings: 4000,
+    monthlySaving: 400,
+  },
   'deposito-plazo-fijo': { principal: 10_000, apr: 2.5, years: 1 },
   'cuenta-remunerada': { principal: 10_000, apr: 2.5, years: 1 },
   'salario-bruto-neto': { grossAnnual: 35_000, region: 'madrid' },
@@ -87,6 +103,14 @@ export const SAMPLES: Record<string, Record<string, unknown>> = {
   'impuesto-donaciones': { amount: 100_000, kinship: 'grupoI_II' },
   'impuesto-patrimonio': { totalWealth: 2_000_000, primaryResidenceValue: 400_000 },
   'intereses-tarjeta-credito': { balance: 3000, annualRate: 22, monthlyPayment: 150 },
+  'plan-pago-deudas': {
+    debts: [
+      { balance: 3000, annualRate: 22, minPayment: 90 },
+      { balance: 8000, annualRate: 7, minPayment: 160 },
+      { balance: 1200, annualRate: 0, minPayment: 50 },
+    ],
+    monthlyBudget: 600,
+  },
   inflacion: { amount: 1000, annualRate: 3, years: 10 },
   'salud-financiera': { emergencyFund: 3, savingsRate: 2, debt: 3 },
 };

@@ -38,6 +38,23 @@ describe("formatCurrency", () => {
     expect(es.formatCurrency(12.5, "EURO")).toBe("12,50 EURO");
     expect(es.formatCompactCurrency(1_200_000, "EURO")).toMatch(/^1,2\sM EURO$/u);
     expect(es.currencySymbol("EURO")).toBe("EURO");
+    // An inherited object key is not a currency either.
+    expect(es.currencySymbol("toString")).toBe("toString");
+    expect(es.currencyLabel("constructor")).toBe("constructor");
+  });
+});
+
+describe("currencyLabel", () => {
+  // The server (Node) and the browser ship different CLDR versions: Node 24's narrow symbol for
+  // CHF is "Fr.", Chrome's is "CHF". A label that depends on it renders differently on each side
+  // and breaks hydration of every page with a currency selector.
+  it("is the same whatever the runtime's CLDR version, in both locales", () => {
+    const expected = ["€ EUR", "$ USD", "£ GBP", "¥ JPY", "CHF", "$ CAD", "$ AUD", "¥ CNY", "$ HKD", "$ SGD"];
+    for (const formatters of [es, en]) {
+      expect(
+        ["EUR", "USD", "GBP", "JPY", "CHF", "CAD", "AUD", "CNY", "HKD", "SGD"].map(formatters.currencyLabel),
+      ).toEqual(expected);
+    }
   });
 });
 
@@ -45,6 +62,23 @@ describe("formatEUR", () => {
   it("does not write '-0 €' when rounding a small negative", () => {
     expect(es.formatEUR(-0.4)).toMatch(/^0\s?€$/u);
     expect(es.formatEUR(-0.6)).toMatch(/^-1\s?€$/u);
+  });
+});
+
+describe("formatEURColumn", () => {
+  it("always groups thousands, also for four digits, so a block of amounts reads alike", () => {
+    expect(es.formatEURColumn(1950)).toMatch(/^1\.950,00\s€$/u);
+    expect(es.formatEURColumn(23124.4)).toMatch(/^23\.124,40\s€$/u);
+    expect(en.formatEURColumn(1950)).toBe("€1,950.00");
+  });
+
+  it("always shows cents, without a '-0,00 €' for a rounded small negative", () => {
+    expect(es.formatEURColumn(5)).toMatch(/^5,00\s€$/u);
+    expect(es.formatEURColumn(-0.004)).toMatch(/^0,00\s€$/u);
+  });
+
+  it("returns the '—' placeholder for non-finite values", () => {
+    expect(es.formatEURColumn(Number.NaN)).toBe("—");
   });
 });
 

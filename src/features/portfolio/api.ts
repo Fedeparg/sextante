@@ -14,6 +14,7 @@ import type {
   PositionLot,
   PositionPayload,
   PriceInfo,
+  TransferPayload,
 } from "@sextante/core/portfolio/types";
 import { ApiError, NO_STORE, apiJson, createApiErrorMapper } from "@/shared/api/client";
 
@@ -66,6 +67,14 @@ export function saveLot(positionId: string, lotId: string | null, payload: LotPa
     body: payload,
   });
 }
+
+/** Records a fund transfer out of `positionId` (both legs; the lots of both positions change). */
+export function createTransfer(positionId: string, payload: TransferPayload): Promise<unknown> {
+  return apiJson<unknown>(`/api/positions/${positionId}/transfers`, { method: "POST", body: payload });
+}
+
+/** All of the user's lots, with their position (`GET /api/positions/lots`). */
+export const ALL_LOTS_PATH = "/api/positions/lots";
 
 export function deleteLot(positionId: string, lotId: string): Promise<void> {
   return apiJson<void>(`${lotsPath(positionId)}/${lotId}`, { method: "DELETE" });
@@ -128,9 +137,14 @@ export function positionConflict(error: unknown): PositionConflict | null {
   return null;
 }
 
-/** i18n key for a positions failure: the common ones plus the 409 `HAS_SALES`. */
+/** i18n key for a positions failure: the common ones plus the 409s `HAS_SALES` and `HAS_TRANSFERS`. */
 export const positionErrorKey = createApiErrorMapper({
-  codes: { HAS_SALES: "errorHasSales" },
+  codes: {
+    HAS_SALES: "errorHasSales",
+    HAS_TRANSFERS: "errorHasTransfers",
+    // The currency and class of a fund with transfers are fixed: the legs carry cost in them.
+    TRANSFERS_FIX_CURRENCY: "errorTransfersFixCurrency",
+  },
   invalidFallback: "errorInvalid",
 });
 

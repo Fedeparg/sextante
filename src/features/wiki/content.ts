@@ -15,6 +15,8 @@ import { renderMarkdown } from "@/shared/content/markdown";
 import { isOneOf } from "@/shared/is-one-of";
 import { asLocale } from "@/i18n/types";
 
+import { extractHeadings, type WikiSearchEntry } from "./model/search";
+
 /** Difficulty levels used to group the articles in the index. */
 export const WIKI_LEVELS = ["basico", "intermedio", "avanzado"] as const;
 export type WikiLevel = (typeof WIKI_LEVELS)[number];
@@ -72,16 +74,30 @@ export function getArticleSlugs(locale: string): Promise<string[]> {
   return listLocalizedSlugs(WIKI_DIR, locale);
 }
 
-/** All articles (metadata only) for a locale, for the index. */
-export async function getAllArticles(locale: string): Promise<ArticleMeta[]> {
+/** An article's metadata plus its section headings, for the index and its search. */
+export interface IndexedArticle extends ArticleMeta {
+  headings: string[];
+}
+
+/**
+ * All articles for a locale with their section headings: the wiki index renders the metadata and
+ * sends `toSearchEntry` of each to the client-side search. Built where the page renders (ISR), so
+ * the search index follows the content without a separate build step.
+ */
+export async function getIndexedArticles(locale: string): Promise<IndexedArticle[]> {
   const slugs = await getArticleSlugs(locale);
   const articles = await Promise.all(
     slugs.map(async (slug) => {
       const file = await readLocalizedMarkdown(WIKI_DIR, slug, locale);
-      return file && parseArticleMeta(slug, file.data);
+      return file && { ...parseArticleMeta(slug, file.data), headings: extractHeadings(file.content) };
     }),
   );
-  return articles.filter((article): article is ArticleMeta => article !== null);
+  return articles.filter((article): article is IndexedArticle => article !== null);
+}
+
+/** The fields the client-side search needs, and nothing else (it is serialised into the page). */
+export function toSearchEntry({ slug, title, description, keywords, headings }: IndexedArticle): WikiSearchEntry {
+  return { slug, title, description, keywords, headings };
 }
 
 /**

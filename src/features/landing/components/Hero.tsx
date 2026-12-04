@@ -25,6 +25,10 @@ export default function Hero() {
             <CtaLink href="/portfolio" variant="secondary">
               {t("ctaPortfolio")}
             </CtaLink>
+            {/* The portfolio needs an account; the demo shows it with sample data first. */}
+            <CtaLink href="/portfolio/demo" variant="secondary">
+              {t("ctaDemo")}
+            </CtaLink>
           </div>
         </div>
 

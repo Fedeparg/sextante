@@ -21,7 +21,8 @@
       "tagline": "Take the helm of your money",
       "subcopy": "Clear calculators for every decision and all your investments in one place: bring together what you hold across different banks, track it with up-to-date prices and, if you like, connect it to your own AI assistant. The full picture of your money, so the decisions are yours.",
       "ctaCalculators": "Explore calculators",
-      "ctaPortfolio": "Create your portfolio"
+      "ctaPortfolio": "Create your portfolio",
+      "ctaDemo": "See a sample portfolio"
     },
     "pillars": {
       "heading": "Your instrument to find your bearings",
@@ -64,6 +65,16 @@
     "heading": "Learn",
     "subheading": "Clear guides on investing, compound interest, mortgages and financial independence. Written to start from scratch.",
     "empty": "No articles have been published yet.",
+    "startHere": {
+      "title": "Start here",
+      "intro": "New here? Read these guides in order: from organising your money to knowing how much you need to live off your investments."
+    },
+    "search": {
+      "label": "Search the guides",
+      "placeholder": "Search a topic: inflation, mortgage, FIRE…",
+      "results": "{count, plural, =0 {No guide matches your search.} one {# guide matches your search.} other {# guides match your search.}}",
+      "matchedHeading": "Section: {heading}"
+    },
     "level": {
       "basico": "Beginner",
       "intermedio": "Intermediate",
@@ -124,6 +135,10 @@
       "name": "Average down (DCA)",
       "description": "Weighted average price of your purchases."
     },
+    "comisiones-fondos": {
+      "name": "Fund fees",
+      "description": "What a high-fee fund costs you against an index fund."
+    },
     "dividendos": {
       "name": "Stock dividends",
       "description": "Dividend income and withholding."
@@ -172,6 +187,10 @@
       "name": "High-yield account",
       "description": "Return of a high-yield savings account."
     },
+    "fondo-emergencia": {
+      "name": "Emergency fund",
+      "description": "How much to set aside and when you will have it."
+    },
     "impuesto-donaciones": {
       "name": "Gift tax",
       "description": "Estimate by region and kinship."
@@ -199,6 +218,10 @@
     "intereses-tarjeta-credito": {
       "name": "Credit card interest",
       "description": "Cost of revolving debt."
+    },
+    "plan-pago-deudas": {
+      "name": "Debt payoff plan",
+      "description": "Avalanche vs snowball method."
     },
     "inflacion": {
       "name": "Inflation (CPI)",
@@ -242,6 +265,8 @@
     "label": "Region",
     "help": "Every common-regime region approves its own regional income-tax scale and may raise the personal and family minimum, so the result changes noticeably depending on where you live. 2025 scales, still in force for 2026. Leave it unset and the supplementary scale of art. 65 LIRPF applies, the same one that governs Ceuta and Melilla. Regional deductions are not included.",
     "none": "Not specified (supplementary scale)",
+    "prompt": "Pick your region to see your figure: without one, the result uses the state's supplementary scale, which may differ from your region's.",
+    "unsupportedNote": "It does not apply if you live in the Basque Country or Navarre (they have their own foral income tax, not modelled) or in Ceuta and Melilla (their 60% tax deduction is not modelled).",
     "name": {
       "andalucia": "Andalusia",
       "aragon": "Aragon",
@@ -333,10 +358,24 @@
         "savings": "How much you save and invest each period until you reach FIRE.",
         "annualReturn": "Annual return after inflation (the 'real' return). Often estimated around 4-5%.",
         "withdrawalRate": "The percentage of your wealth you withdraw each year in retirement. The 4% rule (Trinity) is the prudent standard: a higher rate lowers the target but raises the risk of running out of money.",
-        "savingsGrowth": "If you raise your contribution each year (with salary or inflation), enter it. Leave at 0 if fixed."
+        "savingsGrowth": "If you raise your contribution each year (with salary or inflation), enter it. Leave at 0 if fixed.",
+        "currentAge": "Places the pension and the part-time work in time.",
+        "statePensionMonthly": "The pension you expect, net and in today's euros, for each of the 14 yearly payments. It is indexed to the CPI, so it keeps its value in real terms. From the starting age it reduces what you withdraw from the portfolio. Leave it at 0 if you don't want to count on it.",
+        "statePensionAge": "From 2027, the ordinary retirement age is 67, or 65 if you have contributed for at least 38 years and 6 months.",
+        "partTimeMonthly": "Net monthly income from part-time work once retired (so-called Barista FIRE), in today's euros. It reduces what you withdraw from the portfolio until the age you set. Leave it at 0 if you don't plan to work.",
+        "partTimeUntilAge": "The age at which you stop that work: from that year the portfolio covers that spending again.",
+        "withdrawalGainShare": "Leave it at 0 to ignore taxes. Otherwise, enter how much of each euro you sell is gain (the rest is what you put in and is not taxed); one estimate is (current value − amount contributed) ÷ current value of your portfolio. That gain is taxed in the savings base: 19% up to €6,000, 21% up to €50,000, 23% up to €200,000, 27% up to €300,000 and 30% above. The portfolio pays your spending plus that tax, so the target rises."
       },
       "savingsGrowth": "Annual savings growth (%)",
-      "monteCarloLink": "What if the market doesn't return the same every year? Try the Monte Carlo simulator."
+      "monteCarloLink": "What if the market doesn't return the same every year? Try the Monte Carlo simulator.",
+      "planTitle": "Income and taxes in retirement",
+      "currentAge": "Current age",
+      "statePensionMonthly": "Net state pension (€/month, 14 payments)",
+      "statePensionAge": "Pension starting age",
+      "partTimeMonthly": "Part-time work (€/month, net)",
+      "partTimeUntilAge": "Part-time work until age",
+      "withdrawalGainShare": "Share of each withdrawal that is gain (%)",
+      "planTargetNote": "With a pension or part-time work, the target depends on the year you retire (the chart line): the FIRE number is the one for the year you reach it."
     },
     "simulador-montecarlo": {
       "title": "FIRE Monte Carlo simulator",
@@ -365,9 +404,9 @@
       "seriesMedian": "Median scenario",
       "seriesDeterministic": "No volatility",
       "seriesTarget": "FIRE target",
-      "note": "Indicative simulation of 5,000 scenarios, using random returns or real years of the US market depending on the chosen model, in today's euros and without taxes or fees. It does not predict the future and is not financial advice.",
+      "note": "Indicative simulation of 5,000 scenarios, using random returns or real years of the US market depending on the chosen model, in today's euros and without fees; taxes only if you turn them on. It does not predict the future and is not financial advice.",
       "help": {
-        "annualExpenses": "How much you need to spend per year, in today's euros, once financially independent. It is also what you withdraw each year in retirement.",
+        "annualExpenses": "How much you need to spend per year, in today's euros, once financially independent. It is what you withdraw each year in retirement, less the pension or part-time work and plus taxes if you turn them on.",
         "currentSavings": "The money you already have invested.",
         "monthlySavings": "How much you invest per month until you reach FIRE. It is added once a year.",
         "annualReturn": "Average annual return after inflation. A global equity portfolio has returned around 5% real over the long run.",
@@ -375,7 +414,15 @@
         "withdrawalRate": "The percentage of your wealth you withdraw in your first year of retirement. It sets your FIRE number: at 4%, you need 25 times your annual spending.",
         "retirementYears": "How many years your money has to last once you retire. If you retire at 40, think 50 or more.",
         "model": "Random draws each year from the mean and volatility you set. Historical chains together real 10-year stretches ({from}–{to}), so it includes crises like 1929, 1973 or 2008 exactly as they happened.",
-        "stockShare": "How much of the portfolio is in stocks; the rest is in 10-year Treasury bonds. Rebalanced every year."
+        "stockShare": "How much of the portfolio is in stocks; the rest is in 10-year Treasury bonds. Rebalanced every year.",
+        "currentAge": "Places the pension and the part-time work in time.",
+        "statePensionMonthly": "The pension you expect, net and in today's euros, for each of the 14 yearly payments. It is indexed to the CPI, so it keeps its value in real terms. From the starting age it reduces what you withdraw from the portfolio. Leave it at 0 if you don't want to count on it.",
+        "statePensionAge": "From 2027, the ordinary retirement age is 67, or 65 if you have contributed for at least 38 years and 6 months.",
+        "partTimeMonthly": "Net monthly income from part-time work once retired (so-called Barista FIRE), in today's euros. It reduces what you withdraw from the portfolio until the age you set. Leave it at 0 if you don't plan to work.",
+        "partTimeUntilAge": "The age at which you stop that work: from that year the portfolio covers that spending again.",
+        "withdrawalGainShare": "Leave it at 0 to ignore taxes. Otherwise, enter how much of each euro you sell is gain (the rest is what you put in and is not taxed); one estimate is (current value − amount contributed) ÷ current value of your portfolio. That gain is taxed in the savings base: 19% up to €6,000, 21% up to €50,000, 23% up to €200,000, 27% up to €300,000 and 30% above. The portfolio pays your spending plus that tax, so the target rises.",
+        "guardrailCut": "Flexible spending: leave it at 0 for fixed spending. Otherwise, in every retirement year that starts with the portfolio further below its peak since you retired than you set below, you spend this percentage less. The pension and part-time work are not cut. It does not change when you retire and it improves the probability of success.",
+        "guardrailDrawdown": "How far the portfolio must have fallen from its peak (since you retired) for you to cut. With 20, you cut in the years that start more than 20% below it."
       },
       "model": "Return model",
       "models": {
@@ -387,7 +434,18 @@
       "sensitivityRate": "Withdrawal rate",
       "sensitivityTarget": "FIRE number",
       "historicalSource": "Historical data: Robert J. Shiller, “U.S. Stock Markets 1871-Present”, real returns from {from} to {to}. It is the US market, one of the best-performing in the world: the past does not guarantee the future.",
-      "recalculating": "Recalculating…"
+      "recalculating": "Recalculating…",
+      "planTitle": "Income and taxes in retirement",
+      "currentAge": "Current age",
+      "statePensionMonthly": "Net state pension (€/month, 14 payments)",
+      "statePensionAge": "Pension starting age",
+      "partTimeMonthly": "Part-time work (€/month, net)",
+      "partTimeUntilAge": "Part-time work until age",
+      "withdrawalGainShare": "Share of each withdrawal that is gain (%)",
+      "guardrailCut": "Spending cut after a fall (%)",
+      "guardrailDrawdown": "Fall from the peak that triggers the cut (%)",
+      "planNote": "With other income or taxes you retire as soon as your wealth covers that year’s target, which funds just the years until the pension. You retire earlier but with less margin: the larger the pension, the more the probability of success can fall. For more margin, lower the withdrawal rate or compare with waiting for the classic target.",
+      "classicSuccess": "Success if you wait for the classic target (spending ÷ rate)"
     },
     "hipoteca-fija": {
       "title": "Fixed-rate mortgage calculator",
@@ -542,6 +600,50 @@
         "inflationRate": "Estimated average annual inflation. Shows whether the account keeps your purchasing power. In Spain it is usually around 2-3%."
       }
     },
+    "fondo-emergencia": {
+      "title": "Emergency fund calculator",
+      "intro": "Work out how many months of essential expenses you should keep aside for your situation, how much you are missing and how many months it will take to build it.",
+      "monthlyExpenses": "Essential monthly expenses (€)",
+      "employment": "Work situation",
+      "employmentOptions": {
+        "employee": "Employee",
+        "self-employed": "Self-employed"
+      },
+      "incomeStability": "Income stability",
+      "incomeStabilityOptions": {
+        "stable": "Stable",
+        "variable": "Variable"
+      },
+      "dependants": "People who depend on you",
+      "currentSavings": "Emergency savings you already have (€)",
+      "monthlySaving": "What you set aside each month (€)",
+      "targetAmount": "Your target emergency fund",
+      "recommendedMonths": "Recommended months of expenses",
+      "gap": "What you are missing",
+      "monthsToTarget": "Months to get there",
+      "reached": "Already there",
+      "coveredMonths": "Months already covered",
+      "monthsValue": "{months, plural, one {# month} other {# months}}",
+      "progress": "Progress",
+      "noSaving": "If you set nothing aside each month, you will not reach the target. Even a small amount helps: automate a transfer on payday.",
+      "breakdownTitle": "Where the months come from (a Sextante rule of thumb)",
+      "breakdown": {
+        "base": {
+          "employee": "{months} months as a base for an employee.",
+          "self-employed": "{months} months as a base for the self-employed."
+        },
+        "variableIncome": "+{months} months because your income varies from month to month.",
+        "dependants": "+{months, plural, one {# month} other {# months}} for the people who depend on you."
+      },
+      "help": {
+        "monthlyExpenses": "Only what you could not do without if your income stopped tomorrow: housing, food, utilities, insurance, transport and debt payments. Leave out leisure and treats.",
+        "employment": "As an employee, losing your job usually comes with unemployment benefit and severance, so fewer months are enough. Self-employed income is more irregular and the protection when you stop working is more limited. The months come from a Sextante rule of thumb built on the usual 3-to-6-month guidance, not from any official standard.",
+        "incomeStability": "Variable if it depends on commissions, seasons or clients: a bad month should come out of the fund, not a credit card.",
+        "dependants": "Children or other relatives who depend on your income. Each adds one month, up to three.",
+        "currentSavings": "Liquid, risk-free money you already keep for emergencies, for example in an interest-bearing account. Do not count stock-market investments: they may be down just when you need them.",
+        "monthlySaving": "What you add to the fund each month until it is complete."
+      }
+    },
     "dividendos": {
       "title": "Dividends calculator",
       "intro": "Work out your annual dividend income and yield, after the Spanish withholding tax, and project the stream with annual growth.",
@@ -614,6 +716,38 @@
         "currentPrice": "Current share price. Used to value the position and compute the unrealized gain or loss."
       }
     },
+    "comisiones-fondos": {
+      "title": "Fund fees calculator",
+      "intro": "Compare what you would end up with by investing the same money in a high-fee fund (1.5-2% a year, typical of many bank funds) and in a low-cost index fund or ETF (around 0.2%).",
+      "initial": "Initial capital (€)",
+      "monthlyContribution": "Monthly contribution (€)",
+      "grossReturn": "Annual return before fees (%)",
+      "years": "Years",
+      "highTer": "High-fee fund annual fee (TER) (%)",
+      "lowTer": "Low-cost fund annual fee (TER) (%)",
+      "custodyFee": "Low-cost custody fee (%)",
+      "feeCost": "What the extra fees cost you",
+      "feeCostShare": "Share of your final wealth lost",
+      "lowCostFinal": "Final value, low-cost",
+      "highCostFinal": "Final value, high-fee fund",
+      "totalContributed": "Total contributed",
+      "highCostFees": "What the high-fee fund's fees take (incl. lost growth)",
+      "lowCostFees": "What the low-cost fees take (incl. lost growth)",
+      "summary": "With the same contributions and the same market, {direction, select, more {the high-fee fund leaves you {amount} better off} other {the high-fee fund leaves you {amount} short}} after {years, plural, one {# year} other {# years}}.",
+      "chartTitle": "Investment growth in each fund",
+      "seriesLow": "Low-cost fund",
+      "seriesHigh": "High-fee fund",
+      "seriesContributed": "Total contributed",
+      "help": {
+        "initial": "The money you invest today in one go.",
+        "monthlyContribution": "What you add every month. Leave it at 0 if you only invest the initial capital.",
+        "grossReturn": "What the market returns before fees. It is the same for both funds: the only difference is what each manager keeps. The global stock market has historically returned around 6-7% nominal, but that is not guaranteed.",
+        "years": "How long you stay invested. The longer the horizon, the more the fee gap weighs, because the money lost also stops compounding.",
+        "highTer": "Annual ongoing charges (TER) of the high-fee fund. Many actively managed funds sold by banks charge 1.5-2% a year. The calculator subtracts it from the return each year (6% − 1.8% = 4.2%), a slightly conservative approximation: in reality the fund charges it daily on its value and the effect is a little larger.",
+        "lowTer": "TER of the index fund or ETF. Those tracking broad indices usually charge between 0.1% and 0.4% a year.",
+        "custodyFee": "Optional. Some brokers charge a yearly custody fee for holding ETFs; it adds to the low-cost TER. Leave it at 0 if there is none."
+      }
+    },
     "ahorro-jubilacion": {
       "title": "Retirement savings calculator",
       "intro": "Estimate the wealth you will have at retirement and the monthly income it could provide (4% rule).",
@@ -675,6 +809,38 @@
         "monthlyPayment": "How much you pay each month. If it is too low, almost all goes to interest.",
         "minPercent": "The percentage of the balance the card requires as a minimum payment each month. Usually around 2-5%.",
         "minFloor": "The minimum payment amount in euros (the card never charges less than this). It's what stops the debt from lasting forever."
+      }
+    },
+    "plan-pago-deudas": {
+      "title": "Debt payoff calculator: avalanche or snowball",
+      "intro": "Split a monthly budget across several debts and compare how long it takes and how much interest you pay by tackling the highest rate first (avalanche) or the smallest balance first (snowball).",
+      "groupBudget": "Budget",
+      "groupDebt": "Debt {n}",
+      "monthlyBudget": "What you put towards debts each month (€)",
+      "balance": "Debt {n} outstanding balance (€)",
+      "annualRate": "Debt {n} interest rate (nominal, %)",
+      "minPayment": "Debt {n} minimum payment (€)",
+      "strategy": {
+        "avalanche": "Avalanche (highest rate first)",
+        "snowball": "Snowball (smallest balance first)"
+      },
+      "monthsToDebtFree": "Months to debt-free",
+      "totalInterest": "Total interest",
+      "totalPaid": "Total paid",
+      "payoffOrder": "Order in which they are paid off",
+      "payoffItem": "Debt {n}: month {month}",
+      "interestSaved": "Interest the avalanche saves",
+      "totalDebt": "Total debt",
+      "minimumsTotal": "Sum of minimum payments",
+      "infeasible": "Your budget does not cover the minimum payments: they add up to {minimums} and you are {shortfall} a month short. No plan works with this budget; talk to your lenders before skipping any payment.",
+      "never": "With this budget the debts are not paid off within 100 years under at least one of the methods. Usually that is because what you pay barely covers the interest: raise the monthly budget.",
+      "chartTitle": "Outstanding debt under each method",
+      "axisMonth": "Month",
+      "help": {
+        "monthlyBudget": "The total you pay each month across all debts. It must cover the minimum payments; whatever is left goes to each method's target debt, and when one is paid off its payment moves to the next.",
+        "balance": "What you owe today. Leave the balance at 0 if you do not have this debt.",
+        "annualRate": "The nominal annual rate (TIN in Spain): the one interest is computed with, charged monthly at one twelfth. The APR or TAE is higher because it includes monthly compounding and fees (22% TIN is already 24.4% TAE with no fees); if that is all you know, use it and the result will be slightly pessimistic.",
+        "minPayment": "The least the lender requires each month. For a loan it is the instalment; for a card, the minimum payment on the statement."
       }
     },
     "amortizacion-anticipada": {
@@ -1129,6 +1295,11 @@
     }
   },
   "calculator": {
+    "summary": {
+      "label": "Result",
+      "jump": "See the full result",
+      "results": "Full result"
+    },
     "share": {
       "title": "Share or save this calculation",
       "copyLink": "Copy link",
@@ -1171,7 +1342,9 @@
       "submit": "Send sign-in link",
       "sending": "Sending…",
       "sent": "If that email is valid, we've sent you a sign-in link. Check your inbox.",
-      "error": "We couldn't send the link. Please try again in a moment."
+      "error": "We couldn't send the link. Please try again in a moment.",
+      "demoPrompt": "Want to see the portfolio before creating an account?",
+      "demoLink": "Try the sample portfolio"
     },
     "verify": {
       "verifying": "Checking your link…",
@@ -1316,6 +1489,7 @@
       "cancel": "Cancel",
       "deleting": "Deleting…",
       "confirmDeleteWithSales": "It has recorded sales: deleting it also removes them from your capital gains report.",
+      "confirmDeleteWithTransfers": "It has transfers between funds: it cannot be deleted until you delete them from its trades (both sides go).",
       "asset": "Asset",
       "weight": "Weight",
       "gain": "Gain",
@@ -1376,6 +1550,8 @@
         }
       },
       "errorHasSales": "This position has recorded sales. To change the quantity or average price, edit its transactions instead, so the sale history is kept.",
+      "errorHasTransfers": "This position has recorded transfers. To change the quantity or average price, edit its transactions instead, so the transfer is kept.",
+      "errorTransfersFixCurrency": "This position has transfers between funds: its currency and type cannot change while they exist. Delete the transfers from its trades first.",
       "assetClass": "Asset class",
       "assetClassUnknown": "Unclassified",
       "assetClassHint": "Decides which tax return block its sales go in. If left unclassified, Sextante tries to work it out.",
@@ -1438,6 +1614,11 @@
       "kind": "Type",
       "kindBuy": "Buy",
       "kindSell": "Sell",
+      "kindTransferOut": "Transfer to {fund}",
+      "kindTransferIn": "Transfer from {fund}",
+      "anotherFund": "another fund",
+      "transferCarried": "Cost carried over: {price} per unit",
+      "transferLegHint": "A transfer cannot be edited: delete it (both sides go) and record it again.",
       "quantity": "Quantity",
       "feesShort": "Fees",
       "note": "Note",
@@ -1458,9 +1639,27 @@
       "save": "Save changes",
       "saving": "Saving…",
       "errorNotFound": "This trade no longer exists. Reload the page to see the current history.",
-      "errorNegative": "That sell would leave the position negative: you cannot sell more units than you hold on that date.",
+      "errorNegative": "That would leave the position negative on some date: no more units can leave than you hold then.",
       "errorOverflow": "The result of these trades exceeds the maximum a position can hold.",
-      "errorInvalid": "Check the trade details: some value is not valid."
+      "errorInvalid": "Check the trade details: some value is not valid.",
+      "errorTransferSame": "The destination fund must be different from the source fund.",
+      "errorTransferCurrency": "Both funds must be in the same currency.",
+      "errorTransferNotFund": "Transfers are only possible between fund positions.",
+      "errorTransferLeg": "A transfer cannot be edited: delete it and record it again.",
+      "errorTransferExists": "You already hold that fund: pick it in the list of destination funds.",
+      "transferTitle": "Record a transfer between funds",
+      "transferIntro": "A transfer between investment funds is not taxed in Spain (article 94 of the IRPF Law): the units you receive keep the acquisition date and value of the units that leave, and the gain is computed when you sell the destination fund.",
+      "transferExclusions": "It does not apply to ETFs or other listed funds, or if the money goes through your account: that is a sale.",
+      "transferTo": "Destination fund",
+      "transferNewFund": "A fund I do not hold yet",
+      "transferNewTicker": "ISIN or symbol of the destination fund",
+      "transferNewTickerHint": "It is created as a fund position, in the same currency and at the same broker as this one.",
+      "transferNewName": "Fund name (optional)",
+      "transferQuantity": "Units that leave",
+      "transferReceived": "Units received",
+      "transferFees": "Transfer fees ({currency})",
+      "transferFeesHint": "They are added to the acquisition value of the units received.",
+      "transferSubmit": "Record transfer"
     },
     "sale": {
       "title": "What if I sell?",
@@ -1471,6 +1670,7 @@
       "priceFrom": "Prefilled with the {date} quote.",
       "priceNotConvertible": "There is no {from}→{to} exchange rate, so nothing was prefilled: enter the price in {to}.",
       "noPrice": "There is no quote for this symbol yet: enter the price by hand.",
+      "inheritedUnavailable": "The full history could not be loaded: units received by transfer are computed at the carried cost and on the transfer date, not with their original dates and costs.",
       "fees": "Sale fees ({currency})",
       "incomplete": "Enter how many units you would sell and at what price.",
       "insufficient": "You cannot sell more than you hold: {available} units are available.",
@@ -1531,6 +1731,7 @@
       "unconverted": "Sales in {currencies} without an ECB exchange rate for the sale date: {count}. They are left out of the totals and the tax; the CSV lists them in their own currency.",
       "fxIncomplete": "Sales missing the ECB rate of a purchase (before 1999 or in a currency the ECB does not publish): {count}. Their exchange difference has not been calculated.",
       "fxCriterion": "Sales in another currency: as the Spanish tax authority states (DGT ruling V0152-26), the gain is calculated in that currency and converted at the ECB rate of the sale date. The exchange difference on the currency invested is a separate gain or loss, calculated assuming your broker converts to euros when you buy and when you sell; it is declared as a transfer of other assets (no official source sets the box). If you keep the currency in an account, that difference is not declared until you convert it.",
+      "transfersInterpretation": "Transfers between funds: the units received keep the date and cost of the units that left (art. 94 of the IRPF Law). For the two-month rule we apply criteria that are our own interpretation, with no tax agency ruling that settles them: a transfer received after a loss sale, within two months, defers that loss like a repurchase; a deferred loss travels with the transferred units until they are sold. If the transfer arrives before the loss sale, the units received are sold first by their original date and do not defer the loss, whereas a direct purchase that day would. Check it with your adviser.",
       "noSalesThisYear": "No sales recorded for this tax year.",
       "deferred": "Two-month rule: {amount} of losses from this year do not count because you bought back the same securities within two months before or after the sale. They will count when you sell the repurchased ones.",
       "integrated": "This year includes {amount} of losses the two-month rule had deferred, because you sold the repurchased securities.",
@@ -1573,10 +1774,11 @@
       "downloadIncome": "{year} payouts CSV"
     },
     "import": {
-      "link": "Import from Trade Republic",
+      "link": "Import from a broker",
       "back": "← Back to the portfolio",
-      "title": "Import from Trade Republic",
-      "subtitle": "Upload your Trade Republic transaction export and Sextante will create your positions and record every buy and sell with its date, so you can follow their evolution and prepare capital gains.",
+      "title": "Import trades from your broker",
+      "subtitle": "Upload the trade export from Trade Republic or DEGIRO and Sextante will create your positions and record every buy and sell with its date, so you can follow their evolution and prepare capital gains.",
+      "brokerLabel": "Broker",
       "howTo": {
         "title": "How to get the file",
         "step1": "In the Trade Republic app, open Profile.",
@@ -1594,6 +1796,26 @@
         "derivatives": "Derivatives (knock-outs, warrants and the like) are imported with their transactions, but Sextante does not track their price: they go to a separate section and do not count in the totals."
       },
       "privacy": "The file is processed only for this import and is not stored. Third-party data it contains (counterparties, IBANs, payment references) is discarded as it is read.",
+      "degiro": {
+        "fileLabel": "DEGIRO Transactions CSV file",
+        "privacy": "The file is processed only for this import and is not stored.",
+        "howTo": {
+          "title": "How to get the file",
+          "step1": "On the DEGIRO website, open Inbox and go to Transactions.",
+          "step2": "Choose the period since the account was opened.",
+          "step3": "Click Export and choose the CSV format.",
+          "step4": "Upload the file below.",
+          "fullHistory": "Always import the full history: if a buy is missing, a later sell would leave that position negative and it could not be imported. You can upload an overlapping period again: what is already imported is not duplicated."
+        },
+        "scope": {
+          "title": "What is imported and what is not",
+          "included": "Buys and sells of shares, ETFs and funds are imported, in euros or another supported currency (each position in the security's currency). The export works in Spanish or English, with a decimal comma or point.",
+          "fees": "The trade fee and the AutoFX fee are stored as costs, converted to the security's currency with the exchange rate of the row itself.",
+          "notYet": "Dividends, interest and cash movements are not imported: they are in another file (Account statement) that is not read yet.",
+          "assetClass": "The export does not say whether it is a share, an ETF or a fund: set it on each position so the tax return report puts it in the right box.",
+          "strict": "If any row cannot be read, nothing is imported and we tell you which one. A security Sextante cannot compute (another currency, a bond, a corporate event) is left out whole, with the reason: that way no position is left half done."
+        }
+      },
       "file": {
         "label": "Trade Republic CSV file",
         "hint": "Up to 2 MB. When you pick it, you will see a preview before anything is imported."
@@ -1602,6 +1824,8 @@
       "importing": "Importing…",
       "errorTooLarge": "The file is larger than 2 MB. Check that you picked the transaction export.",
       "errorNotTradeRepublic": "This file does not look like a Trade Republic transaction export. Check that you picked \"Transaction export\".",
+      "errorNotDegiro": "This file does not look like a DEGIRO Transactions export in Spanish or English. Check that you chose Transactions (not Account statement) and the CSV format.",
+      "errorInvalidRow": "Row {line} of the file cannot be read, so nothing was imported. Check that it is the unmodified Transactions export.",
       "errorEmpty": "The file contains no transactions.",
       "errorMalformed": "The file is not a valid CSV.",
       "errorTooManyRows": "The file has too many rows (the maximum is 20,000).",
@@ -1622,7 +1846,7 @@
         "colDuplicates": "Already imported",
         "colResulting": "Final quantity",
         "colAvgPrice": "Average price",
-        "avgPriceNote": "Average cost after importing, using the price each trade was executed at according to Trade Republic. Every buy and sell shows up afterwards in the position details.",
+        "avgPriceNote": "Average cost after importing, using the price each trade was executed at according to the broker. Every buy and sell shows up afterwards in the position details.",
         "closed": "Closed (0)",
         "action": {
           "create": "Created",
@@ -1631,6 +1855,12 @@
         "blocked": {
           "NEGATIVE_QUANTITY": "Sales exceed purchases: earlier history is missing. This position will not be imported.",
           "OVERFLOW": "The resulting quantity is too large. This position will not be imported.",
+          "CURRENCY_MISMATCH": "You already have this position at the same broker in another currency. This position will not be imported.",
+          "MIXED_CURRENCY": "It appears in two currencies in the file: each would need its own position. None of its trades will be imported.",
+          "UNSUPPORTED_CURRENCY": "It is in a currency Sextante does not support. None of its trades will be imported.",
+          "UNSUPPORTED_INSTRUMENT": "Its amount is not quantity × price (a bond quoted in %, an option): Sextante cannot compute it. None of its trades will be imported.",
+          "CORPORATE_ACTION": "It has a corporate event with units (rights, exchanges) that Sextante cannot apply. None of its trades will be imported.",
+          "UNCLEAR_EXCHANGE_RATE": "It is quoted in pence and its exchange rate reads neither per pound nor per penny. None of its trades will be imported.",
           "UNEXPECTED": "This position cannot be imported."
         },
         "confirm": "Import {count, plural, one {# transaction} other {# transactions}}",
@@ -1655,7 +1885,8 @@
         "migration_unbalanced": "Custody migrations without a pair",
         "bonus_issue_cancelled": "Cancelled bonus issues (they cancel out their issue)",
         "crypto": "Cryptocurrencies (not supported yet)",
-        "unsupported_currency": "Transactions in a currency other than the euro",
+        "unsupported_currency": "Transactions in an unsupported currency",
+        "corporate_action": "Corporate events with no price or cash (rights, exchanges)",
         "duplicate_row": "Repeated rows",
         "invalid_row": "Invalid rows",
         "unknown_type": "Unknown transaction types",
@@ -1675,6 +1906,12 @@
           "NEGATIVE_QUANTITY": "Sales exceed purchases: earlier history is missing.",
           "OVERFLOW": "The resulting quantity is too large.",
           "CONFLICT": "Another import of the same file ran at the same time. Import it again to complete it.",
+          "CURRENCY_MISMATCH": "You already have this position at the same broker in another currency.",
+          "MIXED_CURRENCY": "It appears in two currencies in the file.",
+          "UNSUPPORTED_CURRENCY": "Unsupported currency.",
+          "UNSUPPORTED_INSTRUMENT": "Its amount is not quantity × price (a bond, an option).",
+          "CORPORATE_ACTION": "It has a corporate event Sextante cannot apply.",
+          "UNCLEAR_EXCHANGE_RATE": "Unreadable pence exchange rate.",
           "UNEXPECTED": "Unexpected error. Please try again later."
         },
         "pricesNote": "Prices for the new positions may take a few minutes to appear.",
@@ -1712,6 +1949,7 @@
       "editPosition": "Edit position",
       "deletePosition": "Delete",
       "deleteError": "The position could not be deleted. Please try again.",
+      "deleteErrorHasTransfers": "Not deleted: this position has transfers between funds. Delete them first from its trades.",
       "viewIncome": "Payouts",
       "incomeLoading": "Loading payouts…",
       "incomeLoadError": "Payouts could not be loaded. Try again in a moment."
@@ -1859,6 +2097,19 @@
       "subtitle": "What your investments add to each year's savings base: sales, dividends, interest, offsets and double taxation relief, with the box of every figure and where it comes from. Indicative: check it against your draft return.",
       "learnMore": "How to declare investments held with a foreign broker.",
       "loadError": "Your data could not be loaded. Reload the page in a moment; no report is shown so you don't get incomplete figures."
+    },
+    "demo": {
+      "summaryTitle": "Summary",
+      "positionsTitle": "Positions",
+      "title": "Sample portfolio",
+      "metaTitle": "Portfolio demo: investment tracking and capital gains",
+      "metaDescription": "Try the Sextante portfolio without an account: a sample portfolio of ETFs, funds and shares, its history and the capital gains report for the tax return.",
+      "intro": "This is the Sextante portfolio with sample data: a fictitious investor with ETFs, an index fund and Spanish and US shares across three brokers, in euros and US dollars.",
+      "bannerLabel": "Sample data",
+      "bannerBody": "Everything you see is fictitious: positions, trades, prices and exchange rates as of {date}, not real market data.",
+      "bannerReadOnly": "It is read-only: to add your positions, import your trades, save a goal or get alerts you need an account.",
+      "ctaSignUp": "Create my portfolio for free",
+      "ctaGuide": "Read the portfolio guide"
     }
   },
   "account": {

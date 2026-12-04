@@ -78,8 +78,10 @@ the table.
 ## What no simulation knows
 
 - Everything is in **today's money**: the return you enter must be after inflation.
-- There are **no taxes or fees**: if you want a margin, lower the return.
-- Spending is **fixed**, with no state pension or extra income.
+- There are **no fees**: if you want a margin, lower the return.
+- **Taxes** on withdrawals, a **state pension**, **part-time work** and **flexible
+  spending** are optional in the simulator and start turned off (the portfolio block
+  does not use them). Without them, spending is fixed and there is no other income.
 - Scenarios use a **fixed seed**: the same inputs always give the same result, which
   lets you compare changes without noise.
 

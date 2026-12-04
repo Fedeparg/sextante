@@ -138,6 +138,9 @@ const appEnvSchema = z
     }
   });
 
+/** Every variable the API reads; `.env.example` must document each one. */
+export const ENV_VARIABLE_NAMES: readonly string[] = Object.keys(appEnvSchema.shape);
+
 /** Validated, typed configuration: what `ConfigService<Env, true>` returns. */
 export type Env = z.output<typeof appEnvSchema>;
 

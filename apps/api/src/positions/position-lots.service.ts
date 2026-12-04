@@ -1,17 +1,47 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { and, asc, eq, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm';
 import { firstItem } from '@sextante/core/arrays';
 
+import { DomainError } from '../common/domain-error.js';
+import { retryOnDeadlock } from '../common/pg-error.js';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import { positionLots, positions, type PositionLot } from '../db/schema.js';
 import type { CreatePositionLotDto } from './dto/create-position-lot.dto.js';
 import type { UpdatePositionLotDto } from './dto/update-position-lot.dto.js';
-import { aggregateLots, AMOUNT_SCALE, LotAggregateError, parseDecimal, type LotAggregate } from './lot-aggregate.js';
-import { findOwnedPosition, type DatabaseOrTransaction } from './position-access.js';
+import {
+  aggregateLots,
+  aggregateLotsWithTransfers,
+  AMOUNT_SCALE,
+  carriedUnitPrice,
+  LotAggregateError,
+  parseDecimal,
+  type LotAggregate,
+} from './lot-aggregate.js';
+import { findOwnedPosition, lockPositionsInOrder, type DatabaseOrTransaction } from './position-access.js';
 import { toPositionLotResponse, type PositionLotResponse } from './position.mapper.js';
 import { LOT_CHANGED_EVENT, type LotChangedEvent } from './position-events.js';
 import { todayUtc } from '../common/dates.js';
+
+/**
+ * Longest chain of fund transfers a recompute follows (A → B → C …). A real history has a handful;
+ * the cap only turns a bug into an error instead of an endless loop.
+ */
+const MAX_TRANSFER_CHAIN = 64;
+
+/** More chained fund transfers than `recompute` follows: a 400 with a code, never a 500. */
+export class TransferChainTooLongError extends DomainError {
+  readonly code = 'TRANSFER_CHAIN_TOO_LONG';
+  constructor() {
+    super('Hay demasiados traspasos encadenados entre tus fondos');
+    this.name = 'TransferChainTooLongError';
+  }
+}
+
+/** Is the lot a leg of a fund transfer? */
+export function isTransferLeg(lot: Pick<PositionLot, 'kind'>): boolean {
+  return lot.kind === 'transfer_out' || lot.kind === 'transfer_in';
+}
 
 /** A lot imported from a broker (amounts as decimal `string`). */
 export type ImportedLotInput = {
@@ -48,7 +78,7 @@ export class PositionLotsService {
   async listByPosition(userId: string, positionId: string): Promise<PositionLotResponse[]> {
     await findOwnedPosition(this.db, userId, positionId);
     const rows = await this.selectLots(this.db, positionId);
-    return rows.map((row) => toPositionLotResponse(row));
+    return this.toResponses(this.db, rows);
   }
 
   /** All of the user's lots (by the denormalised `userId`, no join); used by the GDPR export and the MCP trades tool. */
@@ -59,34 +89,40 @@ export class PositionLotsService {
       .where(eq(positionLots.userId, userId))
       .orderBy(asc(positionLots.tradedAt), asc(positionLots.createdAt), asc(positionLots.id));
 
-    return rows.map((row) => toPositionLotResponse(row));
+    return this.toResponses(this.db, rows);
   }
 
   /** Adds a lot and re-aggregates in one transaction: an invalid sequence (sell into negative) rolls it back. */
   async create(userId: string, positionId: string, dto: CreatePositionLotDto): Promise<PositionLotResponse> {
-    const created = await this.db.transaction(async (tx) => {
-      await findOwnedPosition(tx, userId, positionId);
+    // Positions that receive a fund transfer from this one: their carried cost may change.
+    const affected = new Set<string>();
+    const created = await retryOnDeadlock(() =>
+      this.db.transaction(async (tx) => {
+        affected.clear(); // a retried attempt starts from scratch
+        await findOwnedPosition(tx, userId, positionId);
 
-      const row = firstItem(
-        await tx
-          .insert(positionLots)
-          .values({
-            positionId,
-            userId,
-            kind: dto.kind,
-            quantity: dto.quantity.toString(),
-            price: dto.price.toString(),
-            fees: (dto.fees ?? 0).toString(),
-            tradedAt: dto.tradedAt,
-            note: dto.note || null,
-          })
-          .returning(),
-      );
+        const row = firstItem(
+          await tx
+            .insert(positionLots)
+            .values({
+              positionId,
+              userId,
+              kind: dto.kind,
+              quantity: dto.quantity.toString(),
+              price: dto.price.toString(),
+              fees: (dto.fees ?? 0).toString(),
+              tradedAt: dto.tradedAt,
+              note: dto.note || null,
+            })
+            .returning(),
+        );
 
-      await this.recompute(tx, positionId);
-      return toPositionLotResponse(row);
-    });
+        await this.recompute(tx, positionId, affected);
+        return toPositionLotResponse(row);
+      }),
+    );
     this.emitLotChanged(userId, positionId);
+    for (const other of affected) this.emitLotChanged(userId, other);
     return created;
   }
 
@@ -99,72 +135,132 @@ export class PositionLotsService {
   ): Promise<PositionLotResponse> {
     let previousDate: string | undefined;
     let changed = true;
-    const updated = await this.db.transaction(async (tx) => {
-      await findOwnedPosition(tx, userId, positionId);
-      const current = await this.findLot(tx, positionId, lotId);
-      // Moving a lot to a later date empties the range [old, new) and its `updatedAt` only reaches
-      // from the new date on: the old date is reported too.
-      if (dto.tradedAt !== undefined && dto.tradedAt !== current.tradedAt) previousDate = current.tradedAt;
+    const affected = new Set<string>();
+    const updated = await retryOnDeadlock(() =>
+      this.db.transaction(async (tx) => {
+        // A retried attempt starts from scratch (see `retryOnDeadlock`).
+        affected.clear();
+        previousDate = undefined;
+        changed = true;
+        await findOwnedPosition(tx, userId, positionId);
+        const current = await this.findLot(tx, positionId, lotId);
+        if (isTransferLeg(current)) {
+          throw new ConflictException({
+            code: 'TRANSFER_LEG',
+            message: 'Un traspaso no se edita: bórralo y regístralo de nuevo',
+          });
+        }
+        // Moving a lot to a later date empties the range [old, new) and its `updatedAt` only reaches
+        // from the new date on: the old date is reported too.
+        if (dto.tradedAt !== undefined && dto.tradedAt !== current.tradedAt) previousDate = current.tradedAt;
 
-      // No real change means no write: touching `updatedAt` would invalidate real captures (see
-      // `staleSnapshotDates`) over a cosmetic edit.
-      const next = {
-        kind: dto.kind ?? current.kind,
-        quantity: dto.quantity !== undefined ? dto.quantity.toString() : current.quantity,
-        price: dto.price !== undefined ? dto.price.toString() : current.price,
-        fees: dto.fees !== undefined ? dto.fees.toString() : current.fees,
-        tradedAt: dto.tradedAt ?? current.tradedAt,
-        note: dto.note !== undefined ? dto.note || null : current.note,
-      };
-      if (
-        next.kind === current.kind &&
-        sameAmount(next.quantity, current.quantity) &&
-        sameAmount(next.price, current.price) &&
-        sameAmount(next.fees, current.fees) &&
-        next.tradedAt === current.tradedAt &&
-        next.note === current.note
-      ) {
-        changed = false;
-        return toPositionLotResponse(current);
-      }
-
-      const [row] = await tx
-        .update(positionLots)
-        .set({
+        // No real change means no write: touching `updatedAt` would invalidate real captures (see
+        // `staleSnapshotDates`) over a cosmetic edit.
+        const next = {
           kind: dto.kind ?? current.kind,
           quantity: dto.quantity !== undefined ? dto.quantity.toString() : current.quantity,
           price: dto.price !== undefined ? dto.price.toString() : current.price,
           fees: dto.fees !== undefined ? dto.fees.toString() : current.fees,
           tradedAt: dto.tradedAt ?? current.tradedAt,
           note: dto.note !== undefined ? dto.note || null : current.note,
-          updatedAt: new Date(),
-        })
-        .where(this.ownedLot(userId, positionId, lotId))
-        .returning();
-      if (!row) throw lotNotFound();
+        };
+        if (
+          next.kind === current.kind &&
+          sameAmount(next.quantity, current.quantity) &&
+          sameAmount(next.price, current.price) &&
+          sameAmount(next.fees, current.fees) &&
+          next.tradedAt === current.tradedAt &&
+          next.note === current.note
+        ) {
+          changed = false;
+          return toPositionLotResponse(current);
+        }
 
-      await this.recompute(tx, positionId);
-      return toPositionLotResponse(row);
-    });
+        const [row] = await tx
+          .update(positionLots)
+          .set({
+            kind: dto.kind ?? current.kind,
+            quantity: dto.quantity !== undefined ? dto.quantity.toString() : current.quantity,
+            price: dto.price !== undefined ? dto.price.toString() : current.price,
+            fees: dto.fees !== undefined ? dto.fees.toString() : current.fees,
+            tradedAt: dto.tradedAt ?? current.tradedAt,
+            note: dto.note !== undefined ? dto.note || null : current.note,
+            updatedAt: new Date(),
+          })
+          .where(this.ownedLot(userId, positionId, lotId))
+          .returning();
+        if (!row) throw lotNotFound();
+
+        await this.recompute(tx, positionId, affected);
+        return toPositionLotResponse(row);
+      }),
+    );
     if (changed) this.emitLotChanged(userId, positionId, previousDate);
+    for (const other of affected) this.emitLotChanged(userId, other, previousDate);
     return updated;
   }
 
-  /** Deletes a lot and re-aggregates (same transaction). */
+  /**
+   * Deletes a lot and re-aggregates (same transaction). A fund transfer leg takes its pair with it:
+   * both positions are recomputed.
+   */
   async remove(userId: string, positionId: string, lotId: string): Promise<void> {
+    const affected = new Set<string>();
     // A deleted lot leaves no timestamp behind: its trade date is reported instead.
-    const removedDate = await this.db.transaction(async (tx) => {
-      await findOwnedPosition(tx, userId, positionId);
-      const lot = await this.findLot(tx, positionId, lotId);
-      const deleted = await tx
-        .delete(positionLots)
-        .where(this.ownedLot(userId, positionId, lotId))
-        .returning({ id: positionLots.id });
-      if (deleted.length === 0) throw lotNotFound();
-      await this.recompute(tx, positionId);
-      return lot.tradedAt;
-    });
+    const removedDate = await retryOnDeadlock(() =>
+      this.db.transaction(async (tx) => {
+        affected.clear(); // a retried attempt starts from scratch
+        await findOwnedPosition(tx, userId, positionId);
+        const lot = await this.findLot(tx, positionId, lotId);
+        if (isTransferLeg(lot)) {
+          const outId = lot.kind === 'transfer_out' ? lot.id : (lot.transferSourceLotId ?? lot.id);
+          const touched = await this.deleteTransfers(tx, userId, [outId]);
+          for (const id of touched) await this.recompute(tx, id, affected);
+          for (const id of touched) if (id !== positionId) affected.add(id);
+          return lot.tradedAt;
+        }
+        const deleted = await tx
+          .delete(positionLots)
+          .where(this.ownedLot(userId, positionId, lotId))
+          .returning({ id: positionLots.id });
+        if (deleted.length === 0) throw lotNotFound();
+        await this.recompute(tx, positionId, affected);
+        return lot.tradedAt;
+      }),
+    );
     this.emitLotChanged(userId, positionId, removedDate);
+    for (const other of affected) if (other !== positionId) this.emitLotChanged(userId, other, removedDate);
+  }
+
+  /**
+   * Deletes the fund transfers whose out-legs are `outIds` (the in-legs go with them, ON DELETE
+   * CASCADE), after locking every position involved. Returns those positions: the caller
+   * recomputes the ones that still exist.
+   */
+  async deleteTransfers(tx: DatabaseOrTransaction, userId: string, outIds: readonly string[]): Promise<Set<string>> {
+    if (outIds.length === 0) return new Set();
+    const legs = await tx
+      .select({ positionId: positionLots.positionId })
+      .from(positionLots)
+      .where(
+        and(
+          eq(positionLots.userId, userId),
+          or(inArray(positionLots.id, [...outIds]), inArray(positionLots.transferSourceLotId, [...outIds])),
+        ),
+      );
+    const touched = new Set(legs.map((leg) => leg.positionId));
+    await lockPositionsInOrder(tx, [...touched]);
+    await tx.delete(positionLots).where(and(eq(positionLots.userId, userId), inArray(positionLots.id, [...outIds])));
+    return touched;
+  }
+
+  /** Out-leg ids of every fund transfer that leaves or enters `positionId`. */
+  async transfersOf(tx: DatabaseOrTransaction, positionId: string): Promise<string[]> {
+    const legs = await tx
+      .select({ id: positionLots.id, kind: positionLots.kind, sourceId: positionLots.transferSourceLotId })
+      .from(positionLots)
+      .where(and(eq(positionLots.positionId, positionId), inArray(positionLots.kind, ['transfer_out', 'transfer_in'])));
+    return legs.flatMap((leg) => (leg.kind === 'transfer_out' ? [leg.id] : leg.sourceId ? [leg.sourceId] : []));
   }
 
   /** Adds a lot without checking ownership (the caller already did) and re-aggregates; used by `PositionsService` on create and combine. */
@@ -245,16 +341,26 @@ export class PositionLotsService {
   ): Promise<void> {
     const existing = await this.selectLots(tx, input.positionId);
 
-    if (existing.some((lot) => lot.kind === 'sell')) {
+    const hasSales = existing.some((lot) => lot.kind === 'sell');
+    if (hasSales || existing.some(isTransferLeg)) {
       const current = aggregateLots(existing);
       if (sameAmount(current.quantity, input.quantity) && sameAmount(current.avgPrice, input.price)) {
         return;
       }
-      throw new ConflictException({
-        code: 'HAS_SALES',
-        message:
-          'Esta posición tiene ventas registradas: cambia la cantidad o el precio medio desde sus operaciones para no perder el histórico',
-      });
+      // Collapsing would also erase a fund transfer, leaving its other leg orphaned.
+      throw new ConflictException(
+        hasSales
+          ? {
+              code: 'HAS_SALES',
+              message:
+                'Esta posición tiene ventas registradas: cambia la cantidad o el precio medio desde sus operaciones para no perder el histórico',
+            }
+          : {
+              code: 'HAS_TRANSFERS',
+              message:
+                'Esta posición tiene traspasos registrados: cambia la cantidad o el precio medio desde sus operaciones para no perder el histórico',
+            },
+      );
     }
 
     if (existing.length === 1) {
@@ -285,8 +391,19 @@ export class PositionLotsService {
     await this.recompute(tx, input.positionId);
   }
 
-  /** Re-aggregates the lots and writes the result to `positions`: the only place that syncs it; call inside the mutation's transaction. */
-  async recompute(tx: DatabaseOrTransaction, positionId: string): Promise<LotAggregate> {
+  /**
+   * Re-aggregates the lots and writes the result to `positions`: the only place that syncs it; call
+   * inside the mutation's transaction. A fund transfer out-leg carries cost to another position:
+   * the carried cost per unit is written on both legs and, if the in-leg's changes, its position is
+   * recomputed too (and so on down a chain). `affected` collects those other positions.
+   */
+  async recompute(
+    tx: DatabaseOrTransaction,
+    positionId: string,
+    affected: Set<string> = new Set(),
+    depth = 0,
+  ): Promise<LotAggregate> {
+    if (depth > MAX_TRANSFER_CHAIN) throw new TransferChainTooLongError();
     // Locks the position row before re-reading the lots: without this, two concurrent mutations
     // (web + MCP, import + edit) each read the lots without the other's INSERT and the last
     // `UPDATE` wins (lost update). With the lock, the second one waits and, under READ COMMITTED,
@@ -295,7 +412,7 @@ export class PositionLotsService {
     // `FOR UPDATE` conflicts with (deadlock between the two); `NO KEY UPDATE` does not.
     await tx.select({ id: positions.id }).from(positions).where(eq(positions.id, positionId)).for('no key update');
     const lots = await this.selectLots(tx, positionId);
-    const aggregate = aggregateLots(lots);
+    const { aggregate, transferredCost } = aggregateLotsWithTransfers(lots);
 
     await tx
       .update(positions)
@@ -306,7 +423,81 @@ export class PositionLotsService {
       })
       .where(eq(positions.id, positionId));
 
+    const destinations = await this.syncCarriedCosts(tx, lots, transferredCost);
+    for (const destination of destinations) {
+      affected.add(destination);
+      await this.recompute(tx, destination, affected, depth + 1);
+    }
     return aggregate;
+  }
+
+  /**
+   * Writes on each transfer leg the cost per unit its out-leg carries (moving average cost of the
+   * source at that moment), so the destination's snapshot keeps the invested amount. Returns the
+   * positions whose in-leg price changed: they need a recompute.
+   */
+  private async syncCarriedCosts(
+    tx: DatabaseOrTransaction,
+    lots: readonly PositionLot[],
+    transferredCost: ReadonlyMap<string, string>,
+  ): Promise<string[]> {
+    const outLegs = lots.filter((lot) => lot.kind === 'transfer_out');
+    if (outLegs.length === 0) return [];
+    const inLegs = await tx
+      .select()
+      .from(positionLots)
+      .where(
+        inArray(
+          positionLots.transferSourceLotId,
+          outLegs.map((lot) => lot.id),
+        ),
+      );
+
+    const destinations: string[] = [];
+    for (const out of outLegs) {
+      const cost = transferredCost.get(out.id) ?? '0';
+      const outPrice = carriedUnitPrice(cost, out.quantity);
+      if (!sameAmount(outPrice, out.price)) {
+        await tx.update(positionLots).set({ price: outPrice }).where(eq(positionLots.id, out.id));
+      }
+      const inLeg = inLegs.find((lot) => lot.transferSourceLotId === out.id);
+      if (!inLeg) continue;
+      const inPrice = carriedUnitPrice(cost, inLeg.quantity);
+      if (sameAmount(inPrice, inLeg.price)) continue;
+      await tx.update(positionLots).set({ price: inPrice }).where(eq(positionLots.id, inLeg.id));
+      if (!destinations.includes(inLeg.positionId)) destinations.push(inLeg.positionId);
+    }
+    return destinations;
+  }
+
+  /**
+   * Lot rows → responses, with the position of each transfer leg's pair (two small queries, only
+   * when there are legs).
+   */
+  private async toResponses(db: DatabaseOrTransaction, rows: readonly PositionLot[]): Promise<PositionLotResponse[]> {
+    const outIds = rows.filter((row) => row.kind === 'transfer_out').map((row) => row.id);
+    const sourceIds = rows.flatMap((row) => (row.transferSourceLotId ? [row.transferSourceLotId] : []));
+    const counterpart = new Map<string, string>();
+    if (outIds.length > 0) {
+      const pairs = await db
+        .select({ sourceId: positionLots.transferSourceLotId, positionId: positionLots.positionId })
+        .from(positionLots)
+        .where(inArray(positionLots.transferSourceLotId, outIds));
+      for (const pair of pairs) if (pair.sourceId) counterpart.set(pair.sourceId, pair.positionId);
+    }
+    if (sourceIds.length > 0) {
+      const pairs = await db
+        .select({ id: positionLots.id, positionId: positionLots.positionId })
+        .from(positionLots)
+        .where(inArray(positionLots.id, sourceIds));
+      for (const pair of pairs) counterpart.set(pair.id, pair.positionId);
+    }
+    return rows.map((row) =>
+      toPositionLotResponse(
+        row,
+        counterpart.get(row.kind === 'transfer_out' ? row.id : (row.transferSourceLotId ?? '')) ?? null,
+      ),
+    );
   }
 
   /** A position's lots in the canonical order `(tradedAt, createdAt, id)`. */

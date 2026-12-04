@@ -18,6 +18,10 @@ brókers. Necesita una cuenta (entras con un enlace a tu correo, sin contraseña
 tus datos se guardan en el servidor de Sextante, no en tu navegador. Esta guía
 recorre la página de arriba abajo.
 
+¿Quieres verla antes de crear una cuenta? La [cartera de ejemplo](/portfolio/demo)
+muestra el resumen, las posiciones y el informe de plusvalías con datos ficticios,
+en modo solo lectura.
+
 ## 1. Añadir lo que tienes
 
 En **Añadir posición** buscas el valor por nombre, símbolo o **ISIN**, y pones la

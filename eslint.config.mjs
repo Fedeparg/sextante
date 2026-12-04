@@ -1,21 +1,16 @@
+import { readdirSync } from "node:fs";
+
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-// Layer boundaries (see "Dónde va cada cosa" — where each thing goes — in CLAUDE.md):
-//   app → features → shared, never the other way round; `packages/core` knows nothing of `src/`.
-const FEATURES = [
-  "account",
-  "auth",
-  "calculators",
-  "changelog",
-  "donations",
-  "landing",
-  "oauth",
-  "portfolio",
-  "scenarios",
-  "wiki",
-];
+// Layer boundaries: app → features → shared, never the other way round; `packages/core` knows
+// nothing of `src/`. The feature list is read from disk so a new `src/features/<name>` folder is
+// covered without editing this file.
+const FEATURES = readdirSync(new URL("./src/features", import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
 
 // Deliberately allowed dependencies between features (importer → imported).
 // Everything else fails lint. If you need to add one, first consider moving the
@@ -44,6 +39,24 @@ const CORE_SERVER_ONLY = {
     "Core's zod schemas are server-only (MCP): importing them puts zod in the client bundle. " +
     "The frontend uses the calculator's types and `compute*` functions.",
 };
+
+// `no-restricted-syntax` options are not merged across config blocks (the last block wins), so
+// every block that sets the rule spreads this list in.
+const TAILWIND_PALETTE =
+  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black";
+const TAILWIND_UTILITIES = "text|bg|border|fill|stroke|ring|from|via|to|outline|decoration|divide|shadow|accent|caret";
+const HARD_CODED_COLOURS = [
+  ...["Literal[value=", "TemplateElement[value.raw="].flatMap((node) => [
+    {
+      selector: `${node}/#[0-9a-fA-F]{3,8}\\b|\\b(rgb|hsl)a?\\(/]`,
+      message: "Hard-coded colour: use a CSS variable from `globals.css` so light and dark themes both work.",
+    },
+    {
+      selector: `${node}/\\b(${TAILWIND_UTILITIES})-(${TAILWIND_PALETTE})(-\\d{2,3})?\\b/]`,
+      message: "Tailwind palette colour: use a theme token (CSS variable) so light and dark themes both work.",
+    },
+  ]),
+];
 
 const restrictImports = (groups) => ({
   "no-restricted-imports": ["error", { paths: [NEXT_LINK], patterns: [...groups, CORE_SERVER_ONLY] }],
@@ -118,19 +131,31 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Light and dark themes both work only if every colour comes from the CSS variables in
+  // `globals.css` (`:root` and `.dark`). The OG image is exempt: Satori renders it without CSS.
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["**/*.test.tsx", "src/app/og/**"],
+    rules: { "no-restricted-syntax": ["error", ...HARD_CODED_COLOURS] },
+  },
   // Visible text is ALWAYS translated: JSX text with letters in a feature component is a hand-written
-  // UI string (see "Todo el texto visible va traducido" — all visible text is translated — in
-  // CLAUDE.md). It goes through `next-intl` (`t("…")`) or, for amounts, `useFormat`. Symbols with no
-  // letters (·, /, →) pass.
+  // UI string. It goes through `next-intl` (`t("…")`) or, for amounts, `useFormat`. Symbols with no
+  // letters (·, /, →) pass. Accessible names and placeholders count as visible text too; all-caps
+  // literals (ISO codes such as "US") pass.
   {
     files: ["src/features/**/components/**/*.tsx"],
     ignores: ["**/*.test.tsx"],
     rules: {
       "no-restricted-syntax": [
         "error",
+        ...HARD_CODED_COLOURS,
         {
           selector: "JSXText[value=/\\p{L}/u]",
           message: "Hard-coded UI text: use an i18n key (`t(...)`) in es.json and en.json.",
+        },
+        {
+          selector: "JSXAttribute[name.name=/^(aria-label|title|placeholder|alt)$/] > Literal[value=/\\p{Ll}/u]",
+          message: "Hard-coded UI text in an attribute: use an i18n key (`t(...)`) in es.json and en.json.",
         },
       ],
     },

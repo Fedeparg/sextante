@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import DemoInvite from "@/features/auth/components/DemoInvite";
 import LoginForm from "@/features/auth/components/LoginForm";
 import RouteMessages from "@/i18n/RouteMessages";
 
@@ -19,6 +20,7 @@ export default async function LoginPage({ params }: Props) {
         <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
           <LoginForm />
         </div>
+        <DemoInvite />
       </div>
     </RouteMessages>
   );

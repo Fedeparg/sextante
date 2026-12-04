@@ -136,8 +136,10 @@ export function registerAnalysisTools(runner: ToolRunner, deps: AnalysisToolDeps
         'and whether the current pace gets there. Both return the % achieved, what is missing ' +
         'and the estimated years with the given contribution and return. If the user saved a ' +
         'FIRE calculator scenario (slug independencia-financiera in `list_saved_scenarios`), ' +
-        'use its values: `goalMode: "amount"` means amount mode. Amounts are in the `display` ' +
-        'currency. Read-only.',
+        'use its values: `goalMode: "amount"` means amount mode. This tool ignores the ' +
+        "scenario's retirement-plan fields (state pension, part-time income, withdrawal tax): if any " +
+        "is above 0, use `calculate` with that calculator for the plan's target. Amounts are in the " +
+        '`display` currency. Read-only.',
       inputSchema: {
         annualExpenses: z.number().min(0).max(1e12).optional().describe('FIRE mode: desired annual spending.'),
         withdrawalRate: z.number().min(0).max(100).optional().describe('FIRE mode: withdrawal rate (typically 4).'),

@@ -21,7 +21,8 @@
       "tagline": "Toma el rumbo de tu dinero",
       "subcopy": "Calculadoras claras para cada decisión y toda tu inversión en un mismo sitio: reúne lo que tienes en distintos bancos, síguelo con cotizaciones al día y, si quieres, conéctalo a tu propio asistente de IA. La visión completa de tu dinero, para que las decisiones las tomes tú.",
       "ctaCalculators": "Explorar calculadoras",
-      "ctaPortfolio": "Crea tu cartera"
+      "ctaPortfolio": "Crea tu cartera",
+      "ctaDemo": "Ver una cartera de ejemplo"
     },
     "pillars": {
       "heading": "Tu instrumento para orientarte",
@@ -64,6 +65,16 @@
     "heading": "Aprende",
     "subheading": "Guías claras sobre inversión, interés compuesto, hipotecas e independencia financiera. Pensadas para empezar de cero.",
     "empty": "Todavía no hay artículos publicados.",
+    "startHere": {
+      "title": "Empieza aquí",
+      "intro": "Si es tu primera vez, lee estas guías en orden: de organizar tu dinero a saber cuánto necesitas para vivir de tus inversiones."
+    },
+    "search": {
+      "label": "Buscar en las guías",
+      "placeholder": "Busca un tema: inflación, hipoteca, FIRE…",
+      "results": "{count, plural, =0 {Ninguna guía coincide con tu búsqueda.} one {# guía coincide con tu búsqueda.} other {# guías coinciden con tu búsqueda.}}",
+      "matchedHeading": "Sección: {heading}"
+    },
     "level": {
       "basico": "Básico",
       "intermedio": "Intermedio",
@@ -124,6 +135,10 @@
       "name": "Promediar acciones (DCA)",
       "description": "Precio medio ponderado de tus compras."
     },
+    "comisiones-fondos": {
+      "name": "Comisiones de fondos",
+      "description": "Lo que te cuesta un fondo caro frente a uno indexado."
+    },
     "dividendos": {
       "name": "Dividendos de acciones",
       "description": "Ingresos por dividendos y retención."
@@ -172,6 +187,10 @@
       "name": "Cuenta remunerada",
       "description": "Rentabilidad de una cuenta remunerada."
     },
+    "fondo-emergencia": {
+      "name": "Fondo de emergencia",
+      "description": "Cuánto guardar para imprevistos y cuándo lo tendrás."
+    },
     "impuesto-donaciones": {
       "name": "Impuesto de donaciones",
       "description": "Estimación por CCAA y parentesco."
@@ -199,6 +218,10 @@
     "intereses-tarjeta-credito": {
       "name": "Intereses de tarjeta de crédito",
       "description": "Coste de la deuda revolving."
+    },
+    "plan-pago-deudas": {
+      "name": "Plan para pagar deudas",
+      "description": "Método avalancha frente a bola de nieve."
     },
     "inflacion": {
       "name": "Inflación (IPC)",
@@ -242,6 +265,8 @@
     "label": "Comunidad autónoma",
     "help": "Cada comunidad de régimen común aprueba su propia escala autonómica del IRPF y puede subir el mínimo personal y familiar, así que el resultado cambia bastante según dónde residas. Escalas del ejercicio 2025, vigentes también en 2026. Si no indicas comunidad se aplica la escala supletoria del art. 65 LIRPF, la misma que rige en Ceuta y Melilla. No se incluyen las deducciones autonómicas.",
     "none": "Sin especificar (escala supletoria)",
+    "prompt": "Elige tu comunidad autónoma para ver tu cifra: sin elegirla, el resultado usa la escala supletoria del Estado, que puede no coincidir con la de tu comunidad.",
+    "unsupportedNote": "No se aplica si resides en el País Vasco o Navarra (tienen su propio IRPF foral, no modelado) ni en Ceuta y Melilla (no se modela su deducción del 60 % de la cuota).",
     "name": {
       "andalucia": "Andalucía",
       "aragon": "Aragón",
@@ -333,10 +358,24 @@
         "savings": "Cuánto ahorras e inviertes en cada periodo hasta alcanzar FIRE.",
         "annualReturn": "Rentabilidad anual descontada la inflación (rentabilidad 'real'). Suele estimarse en torno al 4-5%.",
         "withdrawalRate": "Qué porcentaje de tu patrimonio retiras cada año al jubilarte. La regla del 4% (Trinity) es el estándar prudente: una tasa mayor reduce el objetivo pero aumenta el riesgo de quedarte sin dinero.",
-        "savingsGrowth": "Si subes tu aportación cada año (con el sueldo o la inflación), indícalo. Déjalo en 0 si es fija."
+        "savingsGrowth": "Si subes tu aportación cada año (con el sueldo o la inflación), indícalo. Déjalo en 0 si es fija.",
+        "currentAge": "Sirve para situar en el tiempo la pensión y el trabajo parcial.",
+        "statePensionMonthly": "Lo que esperas cobrar de pensión, neto y en euros de hoy, por cada una de las 14 pagas. Se revaloriza con el IPC, así que en términos reales se mantiene. Desde la edad de cobro reduce lo que retiras de la cartera. Déjalo en 0 si no quieres contar con ella.",
+        "statePensionAge": "Desde 2027, la edad ordinaria de jubilación es de 67 años, o 65 si has cotizado al menos 38 años y 6 meses.",
+        "partTimeMonthly": "Ingresos netos al mes de un trabajo parcial una vez retirado (el llamado Barista FIRE), en euros de hoy. Reducen lo que retiras de la cartera hasta la edad que indiques. Déjalo en 0 si no piensas trabajar.",
+        "partTimeUntilAge": "Edad a la que dejas ese trabajo: desde ese año la cartera vuelve a cubrir ese gasto.",
+        "withdrawalGainShare": "Déjalo en 0 si no quieres contar impuestos. Si no, indica qué parte de cada euro que vendes es plusvalía (el resto es lo que aportaste y no tributa); una aproximación es (valor actual − lo aportado) ÷ valor actual de tu cartera. Esa plusvalía tributa en la base del ahorro: 19 % hasta 6.000 €, 21 % hasta 50.000 €, 23 % hasta 200.000 €, 27 % hasta 300.000 € y 30 % por encima. La cartera paga tu gasto más ese impuesto, así que el objetivo sube."
       },
       "savingsGrowth": "Crecimiento anual del ahorro (%)",
-      "monteCarloLink": "¿Y si el mercado no da la misma rentabilidad cada año? Pruébalo en el simulador Monte Carlo."
+      "monteCarloLink": "¿Y si el mercado no da la misma rentabilidad cada año? Pruébalo en el simulador Monte Carlo.",
+      "planTitle": "Ingresos e impuestos en el retiro",
+      "currentAge": "Edad actual",
+      "statePensionMonthly": "Pensión pública neta (€/mes, 14 pagas)",
+      "statePensionAge": "Edad de cobro de la pensión",
+      "partTimeMonthly": "Trabajo a tiempo parcial (€/mes netos)",
+      "partTimeUntilAge": "Trabajo parcial hasta la edad de",
+      "withdrawalGainShare": "Parte de cada retirada que es plusvalía (%)",
+      "planTargetNote": "Con pensión o trabajo parcial, el objetivo depende del año en que te retires (la línea del gráfico): el número FIRE es el del año en que lo alcanzas."
     },
     "simulador-montecarlo": {
       "title": "Simulador FIRE Monte Carlo",
@@ -365,9 +404,9 @@
       "seriesMedian": "Escenario mediano",
       "seriesDeterministic": "Sin volatilidad",
       "seriesTarget": "Objetivo FIRE",
-      "note": "Simulación orientativa de 5.000 escenarios, con rentabilidades aleatorias o con años reales del mercado de EE. UU. según el modelo elegido, en euros de hoy y sin impuestos ni comisiones. No predice el futuro ni es asesoramiento financiero.",
+      "note": "Simulación orientativa de 5.000 escenarios, con rentabilidades aleatorias o con años reales del mercado de EE. UU. según el modelo elegido, en euros de hoy y sin comisiones; los impuestos, solo si los activas. No predice el futuro ni es asesoramiento financiero.",
       "help": {
-        "annualExpenses": "Cuánto necesitas gastar al año, en euros de hoy, una vez seas libre financieramente. Es también lo que retiras cada año de jubilación.",
+        "annualExpenses": "Cuánto necesitas gastar al año, en euros de hoy, una vez seas libre financieramente. Es lo que retiras cada año de jubilación, menos la pensión o el trabajo parcial y más los impuestos si los activas.",
         "currentSavings": "El dinero que ya tienes invertido.",
         "monthlySavings": "Cuánto inviertes al mes hasta alcanzar FIRE. Se suma una vez al año.",
         "annualReturn": "Rentabilidad media anual descontada la inflación. Una cartera global de renta variable ha rondado el 5 % real a largo plazo.",
@@ -375,7 +414,15 @@
         "withdrawalRate": "Porcentaje del patrimonio que retiras el primer año de jubilación. Define tu número FIRE: con un 4 %, necesitas 25 veces tu gasto anual.",
         "retirementYears": "Cuántos años tiene que durar el dinero una vez te retiras. Si te jubilas a los 40, piensa en 50 o más.",
         "model": "El aleatorio sortea cada año con la media y la volatilidad que indiques. El histórico encadena tramos de 10 años reales ({from}–{to}), así que incluye crisis como las de 1929, 1973 o 2008 tal como ocurrieron.",
-        "stockShare": "Qué parte de la cartera va en acciones; el resto, en bonos del Tesoro a 10 años. Se reequilibra cada año."
+        "stockShare": "Qué parte de la cartera va en acciones; el resto, en bonos del Tesoro a 10 años. Se reequilibra cada año.",
+        "currentAge": "Sirve para situar en el tiempo la pensión y el trabajo parcial.",
+        "statePensionMonthly": "Lo que esperas cobrar de pensión, neto y en euros de hoy, por cada una de las 14 pagas. Se revaloriza con el IPC, así que en términos reales se mantiene. Desde la edad de cobro reduce lo que retiras de la cartera. Déjalo en 0 si no quieres contar con ella.",
+        "statePensionAge": "Desde 2027, la edad ordinaria de jubilación es de 67 años, o 65 si has cotizado al menos 38 años y 6 meses.",
+        "partTimeMonthly": "Ingresos netos al mes de un trabajo parcial una vez retirado (el llamado Barista FIRE), en euros de hoy. Reducen lo que retiras de la cartera hasta la edad que indiques. Déjalo en 0 si no piensas trabajar.",
+        "partTimeUntilAge": "Edad a la que dejas ese trabajo: desde ese año la cartera vuelve a cubrir ese gasto.",
+        "withdrawalGainShare": "Déjalo en 0 si no quieres contar impuestos. Si no, indica qué parte de cada euro que vendes es plusvalía (el resto es lo que aportaste y no tributa); una aproximación es (valor actual − lo aportado) ÷ valor actual de tu cartera. Esa plusvalía tributa en la base del ahorro: 19 % hasta 6.000 €, 21 % hasta 50.000 €, 23 % hasta 200.000 €, 27 % hasta 300.000 € y 30 % por encima. La cartera paga tu gasto más ese impuesto, así que el objetivo sube.",
+        "guardrailCut": "Gasto flexible: déjalo en 0 para un gasto fijo. Si no, en cada año de retiro que empieza con la cartera por debajo de su máximo desde que te retiraste más de lo que indiques abajo, gastas este porcentaje menos. La pensión y el trabajo parcial no se recortan. No cambia cuándo te retiras y mejora la probabilidad de éxito.",
+        "guardrailDrawdown": "Cuánto tiene que haber caído la cartera desde su máximo (desde que te retiraste) para que recortes. Con 20, recortas en los años que empiezan más de un 20 % por debajo."
       },
       "model": "Modelo de rentabilidades",
       "models": {
@@ -387,7 +434,18 @@
       "sensitivityRate": "Tasa de retiro",
       "sensitivityTarget": "Número FIRE",
       "historicalSource": "Datos históricos: Robert J. Shiller, «U.S. Stock Markets 1871-Present», rentabilidades reales de {from} a {to}. Es el mercado de EE. UU., uno de los que mejor han ido del mundo: el pasado no garantiza el futuro.",
-      "recalculating": "Recalculando…"
+      "recalculating": "Recalculando…",
+      "planTitle": "Ingresos e impuestos en el retiro",
+      "currentAge": "Edad actual",
+      "statePensionMonthly": "Pensión pública neta (€/mes, 14 pagas)",
+      "statePensionAge": "Edad de cobro de la pensión",
+      "partTimeMonthly": "Trabajo a tiempo parcial (€/mes netos)",
+      "partTimeUntilAge": "Trabajo parcial hasta la edad de",
+      "withdrawalGainShare": "Parte de cada retirada que es plusvalía (%)",
+      "guardrailCut": "Recorte del gasto tras una caída (%)",
+      "guardrailDrawdown": "Caída desde el máximo que activa el recorte (%)",
+      "planNote": "Con otros ingresos o impuestos te retiras en cuanto tu patrimonio cubre el objetivo de ese año, que solo financia justo los años hasta la pensión. Te retiras antes, pero con menos margen: cuanto mayor es la pensión, más puede bajar la probabilidad de éxito. Para más margen, baja la tasa de retiro o compárala con esperar al objetivo clásico.",
+      "classicSuccess": "Éxito si esperas al objetivo clásico (gasto ÷ tasa)"
     },
     "hipoteca-fija": {
       "title": "Calculadora de hipoteca a tipo fijo",
@@ -542,6 +600,50 @@
         "inflationRate": "Inflación media anual estimada. Sirve para ver si la cuenta conserva tu poder adquisitivo. En España suele rondar el 2-3%."
       }
     },
+    "fondo-emergencia": {
+      "title": "Calculadora del fondo de emergencia",
+      "intro": "Calcula cuántos meses de gastos esenciales te conviene tener apartados según tu situación, cuánto te falta y cuántos meses tardarás en reunirlo.",
+      "monthlyExpenses": "Gastos esenciales al mes (€)",
+      "employment": "Situación laboral",
+      "employmentOptions": {
+        "employee": "Por cuenta ajena",
+        "self-employed": "Autónomo"
+      },
+      "incomeStability": "Estabilidad de los ingresos",
+      "incomeStabilityOptions": {
+        "stable": "Estables",
+        "variable": "Variables"
+      },
+      "dependants": "Personas a tu cargo",
+      "currentSavings": "Ahorro para emergencias que ya tienes (€)",
+      "monthlySaving": "Lo que apartas cada mes (€)",
+      "targetAmount": "Tu fondo de emergencia objetivo",
+      "recommendedMonths": "Meses de gastos recomendados",
+      "gap": "Lo que te falta",
+      "monthsToTarget": "Meses para conseguirlo",
+      "reached": "Ya lo tienes",
+      "coveredMonths": "Meses que ya cubres",
+      "monthsValue": "{months, plural, one {# mes} other {# meses}}",
+      "progress": "Progreso",
+      "noSaving": "Si no apartas nada cada mes, no llegarás al objetivo. Aunque sea poco, automatiza una transferencia el día que cobras.",
+      "breakdownTitle": "De dónde salen los meses (regla orientativa de Sextante)",
+      "breakdown": {
+        "base": {
+          "employee": "{months} meses de base por trabajar por cuenta ajena.",
+          "self-employed": "{months} meses de base por ser autónomo."
+        },
+        "variableIncome": "+{months} meses porque tus ingresos varían de un mes a otro.",
+        "dependants": "+{months, plural, one {# mes} other {# meses}} por las personas a tu cargo."
+      },
+      "help": {
+        "monthlyExpenses": "Solo lo imprescindible si mañana te quedas sin ingresos: vivienda, comida, suministros, seguros, transporte y cuotas de deudas. Deja fuera el ocio y los caprichos.",
+        "employment": "Por cuenta ajena, si pierdes el empleo sueles tener paro y finiquito, por eso bastan menos meses. Como autónomo cobras de forma más irregular y la protección por cese de actividad es más limitada. Los meses salen de una regla orientativa de Sextante basada en la recomendación habitual de 3 a 6 meses, no de una norma oficial.",
+        "incomeStability": "Variables si dependen de comisiones, temporadas o clientes: un mes malo debe salir del fondo, no de una tarjeta.",
+        "dependants": "Hijos u otros familiares que dependen de tus ingresos. Cada uno suma un mes, hasta un máximo de tres.",
+        "currentSavings": "Dinero líquido y sin riesgo que ya tienes reservado para imprevistos, por ejemplo en una cuenta remunerada. No cuentes inversiones en bolsa: pueden estar en pérdidas justo cuando las necesites.",
+        "monthlySaving": "Lo que añades al fondo cada mes hasta completarlo."
+      }
+    },
     "dividendos": {
       "title": "Calculadora de dividendos",
       "intro": "Calcula el ingreso anual por dividendos y su rentabilidad, ya descontada la retención fiscal española, y proyecta el flujo con crecimiento anual.",
@@ -614,6 +716,38 @@
         "currentPrice": "Precio actual de la acción. Sirve para valorar la posición y calcular la plusvalía o minusvalía latente."
       }
     },
+    "comisiones-fondos": {
+      "title": "Calculadora de comisiones de fondos",
+      "intro": "Compara cuánto tendrías invirtiendo lo mismo en un fondo con comisiones altas (un 1,5-2 % anual, típico de muchos fondos de banco) y en un fondo indexado o ETF de bajo coste (en torno al 0,2 %).",
+      "initial": "Capital inicial (€)",
+      "monthlyContribution": "Aportación mensual (€)",
+      "grossReturn": "Rentabilidad anual antes de comisiones (%)",
+      "years": "Años",
+      "highTer": "Comisión anual del fondo caro (TER) (%)",
+      "lowTer": "Comisión anual del fondo de bajo coste (TER) (%)",
+      "custodyFee": "Comisión de custodia del bajo coste (%)",
+      "feeCost": "Lo que te cuestan las comisiones extra",
+      "feeCostShare": "Parte del patrimonio final que pierdes",
+      "lowCostFinal": "Valor final con bajo coste",
+      "highCostFinal": "Valor final con el fondo caro",
+      "totalContributed": "Total aportado",
+      "highCostFees": "Lo que te quitan las comisiones del fondo caro (incl. rentabilidad perdida)",
+      "lowCostFees": "Lo que te quitan las comisiones del bajo coste (incl. rentabilidad perdida)",
+      "summary": "Con las mismas aportaciones y el mismo mercado, {direction, select, more {el fondo caro te deja {amount} más} other {el fondo caro te deja {amount} menos}} al cabo de {years, plural, one {# año} other {# años}}.",
+      "chartTitle": "Evolución de la inversión en cada fondo",
+      "seriesLow": "Fondo de bajo coste",
+      "seriesHigh": "Fondo caro",
+      "seriesContributed": "Total aportado",
+      "help": {
+        "initial": "El dinero que inviertes hoy de una vez.",
+        "monthlyContribution": "Lo que añades cada mes. Déjalo en 0 si solo inviertes el capital inicial.",
+        "grossReturn": "Lo que rinde el mercado antes de restar comisiones. Es el mismo para los dos fondos: lo único que cambia es lo que se queda cada gestora. La bolsa mundial ha rondado históricamente el 6-7 % nominal, pero no está garantizado.",
+        "years": "Cuánto tiempo mantienes la inversión. Cuanto más largo el plazo, más pesa la diferencia de comisiones, porque también deja de capitalizarse.",
+        "highTer": "Gastos corrientes anuales (TER) del fondo caro. Muchos fondos de gestión activa comercializados por bancos cobran un 1,5-2 % al año. La calculadora lo resta de la rentabilidad cada año (6 % − 1,8 % = 4,2 %), una aproximación algo prudente: en la realidad el fondo lo cobra a diario sobre su valor y el efecto es un poco mayor.",
+        "lowTer": "TER del fondo indexado o ETF. Los que replican índices amplios suelen cobrar entre un 0,1 % y un 0,4 % al año.",
+        "custodyFee": "Opcional. Algunos brókeres cobran una comisión anual de custodia por tener ETF; se suma al TER del bajo coste. Déjalo en 0 si no la hay."
+      }
+    },
     "ahorro-jubilacion": {
       "title": "Calculadora de ahorro para la jubilación",
       "intro": "Estima el patrimonio que tendrás al jubilarte y la renta mensual que podría darte (regla del 4%).",
@@ -675,6 +809,38 @@
         "monthlyPayment": "Cuánto pagas cada mes. Si es muy bajo, casi todo se va en intereses.",
         "minPercent": "Porcentaje del saldo que exige la tarjeta como cuota mínima cada mes. Suele rondar el 2-5%.",
         "minFloor": "Importe mínimo de la cuota en euros (la tarjeta nunca cobra menos de esto). Es lo que evita que la deuda dure para siempre."
+      }
+    },
+    "plan-pago-deudas": {
+      "title": "Calculadora para pagar deudas: avalancha o bola de nieve",
+      "intro": "Reparte un presupuesto mensual entre varias deudas y compara cuánto tardas y cuántos intereses pagas atacando primero la de tipo más alto (avalancha) o la de saldo más pequeño (bola de nieve).",
+      "groupBudget": "Presupuesto",
+      "groupDebt": "Deuda {n}",
+      "monthlyBudget": "Lo que dedicas cada mes a las deudas (€)",
+      "balance": "Saldo pendiente de la deuda {n} (€)",
+      "annualRate": "Tipo de interés (TIN) de la deuda {n} (%)",
+      "minPayment": "Cuota mínima de la deuda {n} (€)",
+      "strategy": {
+        "avalanche": "Avalancha (tipo más alto primero)",
+        "snowball": "Bola de nieve (saldo más pequeño primero)"
+      },
+      "monthsToDebtFree": "Meses hasta quedar sin deudas",
+      "totalInterest": "Intereses totales",
+      "totalPaid": "Total pagado",
+      "payoffOrder": "Orden en que se liquidan",
+      "payoffItem": "Deuda {n}: mes {month}",
+      "interestSaved": "Intereses que ahorra la avalancha",
+      "totalDebt": "Deuda total",
+      "minimumsTotal": "Suma de cuotas mínimas",
+      "infeasible": "Tu presupuesto no llega a las cuotas mínimas: suman {minimums} y te faltan {shortfall} al mes. Con un presupuesto así no hay plan posible; habla con tus acreedores antes de dejar de pagar ninguna cuota.",
+      "never": "Con este presupuesto las deudas no se terminan de pagar en 100 años con al menos uno de los métodos. Normalmente es porque lo que pagas apenas cubre los intereses: aumenta el presupuesto mensual.",
+      "chartTitle": "Deuda pendiente con cada método",
+      "axisMonth": "Mes",
+      "help": {
+        "monthlyBudget": "El total que pagas cada mes entre todas las deudas. Tiene que cubrir las cuotas mínimas; lo que sobra va a la deuda objetivo de cada método, y cuando una se liquida, su cuota pasa a la siguiente.",
+        "balance": "Lo que debes hoy. Deja el saldo en 0 si no tienes esta deuda.",
+        "annualRate": "El TIN anual: es el tipo con el que se calculan los intereses, que se cobran cada mes a un doceavo. La TAE es algo mayor porque incluye la capitalización mensual y las comisiones (un 22 % TIN es ya un 24,4 % TAE sin comisiones); si solo conoces la TAE, úsala y el cálculo será un poco pesimista.",
+        "minPayment": "Lo mínimo que te exige pagar cada mes. En un préstamo es la cuota; en una tarjeta, la cuota mínima del extracto."
       }
     },
     "amortizacion-anticipada": {
@@ -1129,6 +1295,11 @@
     }
   },
   "calculator": {
+    "summary": {
+      "label": "Resultado",
+      "jump": "Ver el detalle del resultado",
+      "results": "Resultado completo"
+    },
     "share": {
       "title": "Comparte o guarda este cálculo",
       "copyLink": "Copiar enlace",
@@ -1171,7 +1342,9 @@
       "submit": "Enviar enlace de acceso",
       "sending": "Enviando…",
       "sent": "Si ese correo es válido, te hemos enviado un enlace de acceso. Revisa tu bandeja de entrada.",
-      "error": "No hemos podido enviar el enlace. Inténtalo de nuevo en un momento."
+      "error": "No hemos podido enviar el enlace. Inténtalo de nuevo en un momento.",
+      "demoPrompt": "¿Quieres ver la cartera antes de crear una cuenta?",
+      "demoLink": "Prueba la cartera de ejemplo"
     },
     "verify": {
       "verifying": "Comprobando tu enlace…",
@@ -1316,6 +1489,7 @@
       "cancel": "Cancelar",
       "deleting": "Eliminando…",
       "confirmDeleteWithSales": "Tiene ventas registradas: al borrarla desaparecerán también de tu informe de plusvalías.",
+      "confirmDeleteWithTransfers": "Tiene traspasos entre fondos: no se puede borrar hasta que los elimines desde sus operaciones (se borran los dos lados).",
       "asset": "Activo",
       "weight": "Peso",
       "gain": "Ganancia",
@@ -1376,6 +1550,8 @@
         }
       },
       "errorHasSales": "Esta posición tiene ventas registradas. Para cambiar la cantidad o el precio medio, edita sus operaciones: así no se pierde el histórico de ventas.",
+      "errorHasTransfers": "Esta posición tiene traspasos registrados. Para cambiar la cantidad o el precio medio, edita sus operaciones: así no se pierde el traspaso.",
+      "errorTransfersFixCurrency": "Esta posición tiene traspasos entre fondos: su divisa y su tipo no se pueden cambiar mientras existan. Elimina antes los traspasos desde sus operaciones.",
       "assetClass": "Clase de activo",
       "assetClassUnknown": "Sin clasificar",
       "assetClassHint": "Decide en qué bloque de la declaración van sus ventas. Si la dejas sin clasificar, Sextante intenta deducirla.",
@@ -1438,6 +1614,11 @@
       "kind": "Tipo",
       "kindBuy": "Compra",
       "kindSell": "Venta",
+      "kindTransferOut": "Traspaso a {fund}",
+      "kindTransferIn": "Traspaso desde {fund}",
+      "anotherFund": "otro fondo",
+      "transferCarried": "Coste trasladado: {price} por participación",
+      "transferLegHint": "Un traspaso no se edita: elimínalo (se borran sus dos lados) y regístralo de nuevo.",
       "quantity": "Cantidad",
       "feesShort": "Comisiones",
       "note": "Nota",
@@ -1458,9 +1639,27 @@
       "save": "Guardar cambios",
       "saving": "Guardando…",
       "errorNotFound": "Esta operación ya no existe. Recarga la página para ver el histórico actualizado.",
-      "errorNegative": "Esa venta dejaría la posición en negativo: no puedes vender más participaciones de las que tienes en esa fecha.",
+      "errorNegative": "Eso dejaría la posición en negativo en alguna fecha: no pueden salir más participaciones de las que tienes entonces.",
       "errorOverflow": "El resultado de las operaciones excede el máximo que admite una posición.",
-      "errorInvalid": "Revisa los datos de la operación: hay algún valor no válido."
+      "errorInvalid": "Revisa los datos de la operación: hay algún valor no válido.",
+      "errorTransferSame": "El fondo de destino tiene que ser distinto del de origen.",
+      "errorTransferCurrency": "Los dos fondos tienen que estar en la misma divisa.",
+      "errorTransferNotFund": "Solo se puede traspasar entre posiciones de tipo fondo.",
+      "errorTransferLeg": "Un traspaso no se edita: elimínalo y regístralo de nuevo.",
+      "errorTransferExists": "Ya tienes ese fondo: elígelo en la lista de fondos de destino.",
+      "transferTitle": "Registrar un traspaso entre fondos",
+      "transferIntro": "Un traspaso entre fondos de inversión no tributa (artículo 94 de la Ley del IRPF): las participaciones que recibes conservan la fecha y el valor de adquisición de las que salen, y la ganancia se calcula cuando vendas el fondo de destino.",
+      "transferExclusions": "No vale para los ETF ni otros fondos cotizados, ni si el dinero pasa por tu cuenta: eso es una venta.",
+      "transferTo": "Fondo de destino",
+      "transferNewFund": "Un fondo que aún no tengo",
+      "transferNewTicker": "ISIN o símbolo del fondo de destino",
+      "transferNewTickerHint": "Se crea como posición de tipo fondo, en la misma divisa y bróker que este.",
+      "transferNewName": "Nombre del fondo (opcional)",
+      "transferQuantity": "Participaciones que salen",
+      "transferReceived": "Participaciones recibidas",
+      "transferFees": "Comisiones del traspaso ({currency})",
+      "transferFeesHint": "Se suman al valor de adquisición de las participaciones recibidas.",
+      "transferSubmit": "Registrar traspaso"
     },
     "sale": {
       "title": "¿Qué pasaría si vendo?",
@@ -1471,6 +1670,7 @@
       "priceFrom": "Prellenado con la cotización del {date}.",
       "priceNotConvertible": "No hay tipo de cambio {from}→{to}, así que no se ha prellenado: escribe el precio en {to}.",
       "noPrice": "Todavía no hay cotización de este símbolo: escribe el precio a mano.",
+      "inheritedUnavailable": "No se ha podido cargar el historial completo: las participaciones recibidas por traspaso se calculan con el coste trasladado y la fecha del traspaso, no con las fechas y costes de origen.",
       "fees": "Comisiones de la venta ({currency})",
       "incomplete": "Indica cuántas participaciones venderías y a qué precio.",
       "insufficient": "No puedes vender más de lo que tienes: hay {available} participaciones disponibles.",
@@ -1531,6 +1731,7 @@
       "unconverted": "Ventas en {currencies} sin tipo de cambio del BCE para el día de la venta: {count}. Quedan fuera de los totales y de la cuota; el CSV las incluye en su divisa.",
       "fxIncomplete": "Ventas en las que falta el tipo del BCE de alguna compra (anterior a 1999 o de una divisa que el BCE no publica): {count}. Su diferencia de cambio no se ha calculado.",
       "fxCriterion": "Ventas en divisa: como indica la Dirección General de Tributos (consulta V0152-26), la ganancia se calcula en la divisa y se convierte con el tipo del BCE del día de la venta. Las diferencias de cambio de la divisa invertida son otra ganancia o pérdida aparte, calculada suponiendo que tu bróker cambia a euros al comprar y al vender; se declaran como transmisión de otros elementos patrimoniales (la casilla no la fija ninguna fuente oficial). Si guardas la divisa en una cuenta, esa diferencia no se declara hasta que la cambias.",
+      "transfersInterpretation": "Traspasos entre fondos: las participaciones recibidas conservan la fecha y el coste de las que salieron (art. 94 LIRPF). Para la regla de los dos meses aplicamos criterios que son interpretación nuestra, sin consulta de Hacienda que los resuelva: un traspaso recibido después de vender con pérdidas, dentro de los dos meses, difiere esa pérdida como una recompra; una pérdida diferida viaja con las participaciones traspasadas hasta que se venden. Si el traspaso llega antes de la venta con pérdidas, las participaciones recibidas se venden primero por su fecha original y no difieren la pérdida, cuando una compra directa ese día sí lo haría. Revísalo con tu asesor.",
       "noSalesThisYear": "No hay ventas registradas en este ejercicio.",
       "deferred": "Regla de los dos meses: {amount} de pérdidas de este ejercicio no se computan porque recompraste valores homogéneos en los dos meses anteriores o posteriores a la venta. Se integrarán cuando vendas los recomprados.",
       "integrated": "Se integran en este ejercicio {amount} de pérdidas que la regla de los dos meses había diferido, porque has vendido los valores recomprados.",
@@ -1573,10 +1774,11 @@
       "downloadIncome": "CSV de cobros de {year}"
     },
     "import": {
-      "link": "Importar de Trade Republic",
+      "link": "Importar de un bróker",
       "back": "← Volver a la cartera",
-      "title": "Importar desde Trade Republic",
-      "subtitle": "Sube la exportación de transacciones de Trade Republic y Sextante creará tus posiciones y registrará cada compra y venta con su fecha, para ver su evolución y preparar las plusvalías.",
+      "title": "Importar operaciones de tu bróker",
+      "subtitle": "Sube la exportación de operaciones de Trade Republic o DEGIRO y Sextante creará tus posiciones y registrará cada compra y venta con su fecha, para ver su evolución y preparar las plusvalías.",
+      "brokerLabel": "Bróker",
       "howTo": {
         "title": "Cómo conseguir el fichero",
         "step1": "En la app de Trade Republic, abre Perfil.",
@@ -1594,6 +1796,26 @@
         "derivatives": "Los derivados (knock-outs, warrants y similares) se importan con sus operaciones, pero Sextante no sigue su precio: van a una sección aparte y no suman a los totales."
       },
       "privacy": "El fichero se procesa solo para esta importación y no se guarda. Los datos de terceros que incluye (contrapartes, IBAN, referencias de pago) se descartan al leerlo.",
+      "degiro": {
+        "fileLabel": "Fichero CSV de Transacciones de DEGIRO",
+        "privacy": "El fichero se procesa solo para esta importación y no se guarda.",
+        "howTo": {
+          "title": "Cómo conseguir el fichero",
+          "step1": "En la web de DEGIRO, abre Buzón y entra en Transacciones.",
+          "step2": "Elige el periodo desde la apertura de la cuenta.",
+          "step3": "Pulsa Exportar y elige el formato CSV.",
+          "step4": "Sube el fichero aquí abajo.",
+          "fullHistory": "Importa siempre el histórico completo: si falta una compra, una venta posterior dejaría esa posición en negativo y no se podría importar. Puedes volver a subir un periodo que se solape: lo ya importado no se duplica."
+        },
+        "scope": {
+          "title": "Qué se importa y qué no",
+          "included": "Se importan las compras y ventas de acciones, ETF y fondos, en euros o en otra divisa admitida (cada posición en la divisa del valor). Vale la exportación en español o en inglés, con coma o punto decimal.",
+          "fees": "La comisión de la operación y la de AutoFX se guardan como coste, convertidas a la divisa del valor con el tipo de cambio de la propia fila.",
+          "notYet": "No se importan dividendos, intereses ni movimientos de efectivo: están en otro fichero (Estado de cuenta) que todavía no se lee.",
+          "assetClass": "La exportación no dice si es una acción, un ETF o un fondo: indícalo en cada posición para que el informe de la Renta la ponga en su casilla.",
+          "strict": "Si alguna fila no se puede leer, no se importa nada y te decimos cuál. Un valor que Sextante no sabe calcular (otra divisa, un bono, un evento corporativo) se deja fuera entero, con el motivo: así ninguna posición se queda a medias."
+        }
+      },
       "file": {
         "label": "Fichero CSV de Trade Republic",
         "hint": "Máximo 2 MB. Al elegirlo, verás una vista previa antes de importar nada."
@@ -1602,6 +1824,8 @@
       "importing": "Importando…",
       "errorTooLarge": "El fichero supera los 2 MB. Comprueba que has elegido la exportación de transacciones.",
       "errorNotTradeRepublic": "Este fichero no parece una exportación de transacciones de Trade Republic. Comprueba que has elegido «Exportación de transacciones».",
+      "errorNotDegiro": "Este fichero no parece una exportación de Transacciones de DEGIRO en español o en inglés. Comprueba que has elegido Transacciones (no Estado de cuenta) y el formato CSV.",
+      "errorInvalidRow": "La fila {line} del fichero no se puede leer, así que no se ha importado nada. Comprueba que es la exportación de Transacciones sin modificar.",
       "errorEmpty": "El fichero no contiene operaciones.",
       "errorMalformed": "El fichero no es un CSV válido.",
       "errorTooManyRows": "El fichero tiene demasiadas filas (el máximo es 20.000).",
@@ -1622,7 +1846,7 @@
         "colDuplicates": "Ya importadas",
         "colResulting": "Cantidad final",
         "colAvgPrice": "Precio medio",
-        "avgPriceNote": "Precio medio de coste tras importar, con el precio al que se ejecutó cada operación según Trade Republic. Cada compra y venta se ve después en el detalle de la posición.",
+        "avgPriceNote": "Precio medio de coste tras importar, con el precio al que se ejecutó cada operación según el bróker. Cada compra y venta se ve después en el detalle de la posición.",
         "closed": "Cerrada (0)",
         "action": {
           "create": "Se crea",
@@ -1631,6 +1855,12 @@
         "blocked": {
           "NEGATIVE_QUANTITY": "Las ventas superan lo comprado: falta historial anterior. Esta posición no se importará.",
           "OVERFLOW": "La cantidad resultante es demasiado grande. Esta posición no se importará.",
+          "CURRENCY_MISMATCH": "Ya tienes esta posición del mismo bróker en otra divisa. Esta posición no se importará.",
+          "MIXED_CURRENCY": "Aparece en dos divisas en el fichero: haría falta una posición para cada una. No se importará ninguna de sus operaciones.",
+          "UNSUPPORTED_CURRENCY": "Está en una divisa que Sextante no admite. No se importará ninguna de sus operaciones.",
+          "UNSUPPORTED_INSTRUMENT": "Su importe no es cantidad × precio (un bono cotizado en %, una opción): Sextante no puede calcularlo. No se importará ninguna de sus operaciones.",
+          "CORPORATE_ACTION": "Tiene un evento corporativo con participaciones (derechos, canjes) que Sextante no sabe aplicar. No se importará ninguna de sus operaciones.",
+          "UNCLEAR_EXCHANGE_RATE": "Cotiza en peniques y su tipo de cambio no se puede leer ni por libra ni por penique. No se importará ninguna de sus operaciones.",
           "UNEXPECTED": "No se puede importar esta posición."
         },
         "confirm": "Importar {count, plural, one {# operación} other {# operaciones}}",
@@ -1655,7 +1885,8 @@
         "migration_unbalanced": "Cambios de custodia sin pareja",
         "bonus_issue_cancelled": "Ampliaciones liberadas canceladas (se anulan con su emisión)",
         "crypto": "Criptomonedas (aún no admitidas)",
-        "unsupported_currency": "Operaciones en una divisa distinta del euro",
+        "unsupported_currency": "Operaciones en una divisa no admitida",
+        "corporate_action": "Eventos corporativos sin precio ni efectivo (derechos, canjes)",
         "duplicate_row": "Filas repetidas",
         "invalid_row": "Filas no válidas",
         "unknown_type": "Tipos de operación desconocidos",
@@ -1675,6 +1906,12 @@
           "NEGATIVE_QUANTITY": "Las ventas superan lo comprado: falta historial anterior.",
           "OVERFLOW": "La cantidad resultante es demasiado grande.",
           "CONFLICT": "Otra importación del mismo fichero se hizo a la vez. Vuelve a importarlo para completarla.",
+          "CURRENCY_MISMATCH": "Ya tienes esta posición del mismo bróker en otra divisa.",
+          "MIXED_CURRENCY": "Aparece en dos divisas en el fichero.",
+          "UNSUPPORTED_CURRENCY": "Divisa no admitida.",
+          "UNSUPPORTED_INSTRUMENT": "Su importe no es cantidad × precio (bono, opción).",
+          "CORPORATE_ACTION": "Tiene un evento corporativo que Sextante no sabe aplicar.",
+          "UNCLEAR_EXCHANGE_RATE": "Tipo de cambio en peniques ilegible.",
           "UNEXPECTED": "Error inesperado. Inténtalo de nuevo más tarde."
         },
         "pricesNote": "Los precios de las posiciones nuevas pueden tardar unos minutos en aparecer.",
@@ -1712,6 +1949,7 @@
       "editPosition": "Editar posición",
       "deletePosition": "Eliminar",
       "deleteError": "No se pudo eliminar la posición. Inténtalo de nuevo.",
+      "deleteErrorHasTransfers": "No se ha borrado: esta posición tiene traspasos entre fondos. Elimínalos antes desde sus operaciones.",
       "viewIncome": "Cobros",
       "incomeLoading": "Cargando los cobros…",
       "incomeLoadError": "No se han podido cargar los cobros. Inténtalo de nuevo en unos momentos."
@@ -1859,6 +2097,19 @@
       "subtitle": "Lo que tus inversiones aportan a la base del ahorro de cada ejercicio: ventas, dividendos, intereses, compensaciones y doble imposición, con la casilla de cada cifra y de dónde sale. Orientativo: contrástalo con tu borrador.",
       "learnMore": "Cómo declarar las inversiones de un bróker extranjero.",
       "loadError": "No se pudieron cargar tus datos. Recarga la página en unos momentos; no se muestra ningún informe para no darte cifras incompletas."
+    },
+    "demo": {
+      "summaryTitle": "Resumen",
+      "positionsTitle": "Posiciones",
+      "title": "Cartera de ejemplo",
+      "metaTitle": "Demo de la cartera: seguimiento de inversiones y plusvalías",
+      "metaDescription": "Prueba la cartera de Sextante sin cuenta: una cartera de ejemplo con ETF, fondos y acciones, su evolución y el informe de plusvalías para la Renta.",
+      "intro": "Así se ve la cartera de Sextante con datos de ejemplo: un inversor ficticio con ETF, un fondo indexado y acciones españolas y estadounidenses en tres brókers, en euros y en dólares.",
+      "bannerLabel": "Datos de ejemplo",
+      "bannerBody": "Todo lo que ves es ficticio: posiciones, operaciones, precios y tipos de cambio a {date}, no datos de mercado reales.",
+      "bannerReadOnly": "Es solo de lectura: para añadir tus posiciones, importar tus operaciones, guardar un objetivo o recibir avisos necesitas una cuenta.",
+      "ctaSignUp": "Crear mi cartera gratis",
+      "ctaGuide": "Leer la guía de la cartera"
     }
   },
   "account": {

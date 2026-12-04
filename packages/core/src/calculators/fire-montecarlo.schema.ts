@@ -1,12 +1,14 @@
 import { z } from "zod";
 
 import {
+  DEFAULT_GUARDRAIL_DRAWDOWN,
   DEFAULT_PATHS,
   MAX_RETIREMENT_YEARS,
   MAX_VOLATILITY,
   type MonteCarloInput,
   type MonteCarloOptions,
 } from "./fire-montecarlo.js";
+import { retirementPlanShape } from "./fire-plan.schema.js";
 import { amount, horizon, percent } from "./schema-helpers.js";
 
 /**
@@ -24,6 +26,14 @@ export const monteCarloSchema = z.strictObject({
   historicalStockShare: percent(
     "If given, uses historical returns with this % in stocks (the rest in bonds) " +
       "instead of the lognormal model; annualReturn and volatility are ignored.",
+  ).optional(),
+  ...retirementPlanShape,
+  guardrailCut: percent(
+    "Flexible spending: cut spending by this % in retirement years that start more than " +
+      "guardrailDrawdown % below the highest wealth since retiring. Omitted or 0: fixed spending.",
+  ).optional(),
+  guardrailDrawdown: percent(
+    `Drawdown from the peak since retiring that triggers the spending cut (default ${DEFAULT_GUARDRAIL_DRAWDOWN}).`,
   ).optional(),
   paths: z
     .number()

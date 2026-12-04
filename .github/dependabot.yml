@@ -48,9 +48,10 @@ updates:
     cooldown:
       default-days: 5
 
-  # Dockerfile.web and Dockerfile.backup.
+  # docker/web.Dockerfile and docker/backup.Dockerfile (Dependabot reads any file in the
+  # directory whose name contains "dockerfile"; it does not walk subdirectories).
   - package-ecosystem: docker
-    directory: /
+    directory: /docker
     schedule:
       interval: monthly
     cooldown:
@@ -67,7 +68,7 @@ updates:
       - dependency-name: postgres
         versions: ['>= 18']
 
-  # The API image lives in its own directory, which `/` does not walk.
+  # The API image lives in its own directory.
   - package-ecosystem: docker
     directory: /apps/api
     schedule:

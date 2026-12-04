@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeFire } from "./fire.js";
 import {
+  classicTargetSuccessRate,
   HISTORICAL_BLOCK_YEARS,
   simulateFire,
   withdrawalSensitivity,
@@ -302,5 +303,179 @@ describe("withdrawalSensitivity", () => {
       expect(r.successRate).toBeGreaterThanOrEqual(0);
       expect(r.successRate).toBeLessThanOrEqual(1);
     });
+  });
+});
+
+describe("simulateFire — retirement plan (other income and tax)", () => {
+  // Without volatility every life is the deterministic one, so the wealth path can be derived by hand.
+  const flat: MonteCarloInput = { ...base, volatility: 0, monthlySavings: 0, retirementYears: 30 };
+
+  it("a pension that exactly covers the spending: nothing is withdrawn, 100% success, wealth grows at the real return", () => {
+    // Age 67, pension 2,000 × 14 = 28,000 = spending → withdrawals 0 → target 0 / 0.04 = 0 → retired in year 0.
+    const plan = { annualExpenses: 28000, currentAge: 67, statePensionMonthly: 2000, statePensionAge: 67 };
+    const result = simulateFire({ ...flat, ...plan, currentSavings: 100000, annualReturn: 5 }, fast);
+    expect(result.fireNumber).toBe(0);
+    expect(result.successRate).toBe(1);
+    expect(itemAt(result.series, 10).deterministic).toBeCloseTo(100000 * 1.05 ** 10, 6);
+    expect(itemAt(result.series, 10).p50).toBeCloseTo(100000 * 1.05 ** 10, 6);
+    // Volatility cannot make a portfolio that is never drawn on run out.
+    expect(simulateFire({ ...base, ...plan, currentSavings: 100000, retirementYears: 30 }, fast).successRate).toBe(1);
+  });
+
+  it("part-time income ending at 60 halves the withdrawals until that year", () => {
+    // Age 50, 0% return, wealth 500,000 ≥ T(0) ≈ 499,449.9 → retired in year 0.
+    // Years 1-10 (ages 50-59): 24,000 − 12,000 = 12,000; from year 11 (age 60): 24,000.
+    const result = simulateFire(
+      {
+        ...flat,
+        annualReturn: 0,
+        currentSavings: 500000,
+        currentAge: 50,
+        partTimeMonthly: 1000,
+        partTimeUntilAge: 60,
+      },
+      fast,
+    );
+    expect(result.yearsToFire.p50).toBe(0);
+    expect(itemAt(result.series, 1).deterministic).toBeCloseTo(488000, 6);
+    expect(itemAt(result.series, 10).deterministic).toBeCloseTo(380000, 6);
+    expect(itemAt(result.series, 11).deterministic).toBeCloseTo(356000, 6);
+    expect(itemAt(result.series, 12).deterministic).toBeCloseTo(332000, 6);
+  });
+
+  it("taxed withdrawals take the gross amount out of the portfolio", () => {
+    // Net 4,860 all gain → gross 6,000 a year; target 6,000 / 0.04 = 150,000 → retired in year 0.
+    const result = simulateFire(
+      { ...flat, annualExpenses: 4860, annualReturn: 0, currentSavings: 150000, withdrawalGainShare: 100 },
+      fast,
+    );
+    expect(result.fireNumber).toBeCloseTo(150000, 6);
+    expect(itemAt(result.series, 1).deterministic).toBeCloseTo(144000, 6);
+    expect(itemAt(result.series, 5).deterministic).toBeCloseTo(120000, 6);
+  });
+
+  it("retires when wealth covers that year's target, as the FIRE calculator at annual frequency", () => {
+    const plan = { currentAge: 45, statePensionMonthly: 1000, statePensionAge: 67, withdrawalGainShare: 40 };
+    const result = simulateFire({ ...base, ...plan, volatility: 0 }, fast);
+    const fire = computeFire({
+      annualExpenses: 24000,
+      currentSavings: 20000,
+      savings: 800 * 12,
+      frequency: "annual",
+      annualReturn: 5,
+      withdrawalRate: 4,
+      ...plan,
+    });
+    expect(result.fireNumber).toBe(fire.fireNumber);
+    expect(result.deterministicYearsToFire).toBe(fire.yearsToFire);
+    expect(result.yearsToFire.p50).toBe(fire.yearsToFire);
+    // The chart's target follows the year-by-year one.
+    for (const point of fire.series) expect(itemAt(result.series, point.year).target).toBe(point.target);
+  });
+
+  it("0 retirement years with a plan: every life that reaches FIRE succeeds", () => {
+    const plan = { currentAge: 45, statePensionMonthly: 1000, withdrawalGainShare: 50, guardrailCut: 10 };
+    const result = simulateFire({ ...base, ...plan, retirementYears: 0 }, fast);
+    expect(result.successRate).toBe(result.reachRate);
+    expect(result.series.every((p) => Number.isFinite(p.p50) && Number.isFinite(p.target))).toBe(true);
+  });
+
+  it("the sensitivity table replays the same plan", () => {
+    const plan = { ...base, currentAge: 45, statePensionMonthly: 1000, partTimeMonthly: 500, withdrawalGainShare: 40 };
+    const row = firstItem(withdrawalSensitivity(plan, [3.5], fast));
+    const alone = simulateFire({ ...plan, withdrawalRate: 3.5 }, fast);
+    expect(row.fireNumber).toBe(alone.fireNumber);
+    expect(row.successRate).toBe(alone.successRate);
+  });
+});
+
+describe("simulateFire — flexible spending (guardrail)", () => {
+  // 0% return and no volatility: the portfolio only falls by what is withdrawn.
+  // Spending 10,000 at a 10% rate → target 100,000 = wealth → retired in year 0, peak 100,000.
+  const draining: MonteCarloInput = {
+    ...base,
+    annualExpenses: 10000,
+    currentSavings: 100000,
+    monthlySavings: 0,
+    annualReturn: 0,
+    volatility: 0,
+    withdrawalRate: 10,
+    retirementYears: 15,
+  };
+
+  it("cuts the spending in the years that start more than the trigger below the peak", () => {
+    // Year 1 starts at 100,000 and year 2 at 90,000: within 15% of the peak, full 10,000.
+    // Year 3 starts at 80,000 < 85,000: spend 50% less (5,000) → 75,000; and so on, 5,000 a year.
+    const result = simulateFire({ ...draining, guardrailCut: 50, guardrailDrawdown: 15 }, fast);
+    expect(itemAt(result.series, 1).deterministic).toBe(90000);
+    expect(itemAt(result.series, 2).deterministic).toBe(80000);
+    expect(itemAt(result.series, 3).deterministic).toBe(75000);
+    expect(itemAt(result.series, 4).deterministic).toBe(70000);
+    // 80,000 / 5,000 = 16 more years: it lasts the 15 years of retirement. Without the cut, 10.
+    expect(result.successRate).toBe(1);
+    expect(simulateFire(draining, fast).successRate).toBe(0);
+  });
+
+  it("a 0% cut is fixed spending, the default", () => {
+    expect(simulateFire({ ...base, guardrailCut: 0, guardrailDrawdown: 10 }, fast)).toEqual(simulateFire(base, fast));
+  });
+
+  it("measures the drawdown from the highest wealth since retiring, not from the start", () => {
+    // Growing at 5% while withdrawing 1%: the peak keeps rising and the portfolio never falls below it.
+    const growing = { ...draining, annualExpenses: 1000, annualReturn: 5, withdrawalRate: 1 };
+    const result = simulateFire({ ...growing, guardrailCut: 50, guardrailDrawdown: 1 }, fast);
+    expect(result.series).toEqual(simulateFire(growing, fast).series);
+  });
+
+  it("cuts the spending, not the other income: part-time work then covers all of it", () => {
+    // Spending 24,000, part-time 12,000 (until 67 by default); halved spending 12,000 − 12,000 = 0 withdrawn.
+    // Start with exactly the target for retiring today, so the life is retired in year 0.
+    const plan = { ...draining, annualExpenses: 24000, withdrawalRate: 4, currentAge: 40, partTimeMonthly: 1000 };
+    const start = simulateFire(plan, fast).fireNumber;
+    const result = simulateFire({ ...plan, currentSavings: start, guardrailCut: 50, guardrailDrawdown: 0 }, fast);
+    // Year 1 at the peak: full 12,000. Year 2 below the peak: 0 withdrawn.
+    expect(itemAt(result.series, 1).deterministic).toBeCloseTo(start - 12000, 6);
+    expect(itemAt(result.series, 2).deterministic).toBeCloseTo(start - 12000, 6);
+  });
+
+  it("the sensitivity table replays the same guardrail", () => {
+    const flexible = { ...base, guardrailCut: 20, guardrailDrawdown: 25 };
+    const row = firstItem(withdrawalSensitivity(flexible, [3.5], fast));
+    expect(row.successRate).toBe(simulateFire({ ...flexible, withdrawalRate: 3.5 }, fast).successRate);
+  });
+});
+
+describe("classicTargetSuccessRate", () => {
+  it("without other income or tax it is the headline success rate, bit for bit", () => {
+    expect(classicTargetSuccessRate(base, fast)).toBe(simulateFire(base, fast).successRate);
+  });
+
+  it("retires at spending / rate but withdraws what the plan needs", () => {
+    // 0% return, no volatility, 10% rate: classic target 100,000 = wealth → retired in year 0.
+    // Age 60, pension 14,000 ≥ spending from 65: withdraw 10,000 in years 1-5, then nothing → 50,000
+    // left after 15 years: success. Withdrawing the full 10,000 every year lasts only 10 years.
+    const draining: MonteCarloInput = {
+      ...base,
+      annualExpenses: 10000,
+      currentSavings: 100000,
+      monthlySavings: 0,
+      annualReturn: 0,
+      volatility: 0,
+      withdrawalRate: 10,
+      retirementYears: 15,
+    };
+    const plan = { currentAge: 60, statePensionMonthly: 1000, statePensionAge: 65 };
+    expect(classicTargetSuccessRate({ ...draining, ...plan }, fast)).toBe(1);
+    expect(classicTargetSuccessRate(draining, fast)).toBe(0);
+  });
+
+  it("shows the trade-off of retiring as soon as the plan's target is met", () => {
+    // Default inputs and a pension covering most of the spending: the plan retires much earlier and
+    // its success falls, while waiting for the classic target with the same pension is far safer.
+    const plan = { ...base, currentAge: 35, statePensionMonthly: 2000 };
+    const planSuccess = simulateFire(plan, fast).successRate;
+    const classic = classicTargetSuccessRate(plan, fast);
+    expect(classic).toBeGreaterThan(0.95);
+    expect(planSuccess).toBeLessThan(classic);
   });
 });

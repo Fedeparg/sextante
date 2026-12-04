@@ -15,6 +15,9 @@ const PENDING_POLL_MS = 12_000;
 /** Always the same object: a portfolio without prices must not invalidate the `useMemo`s that depend on them. */
 const NO_PRICES: PricesBySymbol = {};
 
+/** Currency the total is shown in until the user picks another one. */
+const DEFAULT_DISPLAY = "EUR";
+
 /**
  * What the portfolio tabs share: the DATA. It only changes when something actually changes (a
  * position, a price, the currency), because re-syncs preserve the identity of whatever did not
@@ -99,7 +102,7 @@ export default function PortfolioDataProvider({ initialPositions, children }: Pr
    * response arrives, so it advances with polling and the "fetching" window expires on its own.
    */
   const [now, setNow] = useState(() => Date.now());
-  const [display, setDisplay] = useState<string>("EUR");
+  const [display, setDisplay] = useState<string>(DEFAULT_DISPLAY);
 
   // Stable key of the distinct tickers: we only re-request prices if the SET changes
   // (not when editing quantity/average price). It is exactly the `?symbols=` the API expects.
@@ -231,6 +234,57 @@ export default function PortfolioDataProvider({ initialPositions, children }: Pr
   return (
     <PortfolioDataContext.Provider value={data}>
       <PortfolioFreshnessContext.Provider value={freshness}>{children}</PortfolioFreshnessContext.Provider>
+    </PortfolioDataContext.Provider>
+  );
+}
+
+/** Freshness of a portfolio whose prices never change: nothing pending, no "updated … ago". */
+const STATIC_FRESHNESS: PortfolioFreshness = { pendingIds: new Set(), pricesFetchedAt: null, pricesCheckedAt: null };
+
+const ignore = () => undefined;
+const resolved = () => Promise.resolve();
+
+type StaticProps = {
+  positions: Position[];
+  prices: Record<string, PriceInfo>;
+  /** USD per unit of each currency. */
+  rates: Record<string, number>;
+  fxAsOf: string | null;
+  children: ReactNode;
+};
+
+/**
+ * The same contexts as `PortfolioDataProvider`, filled with fixed data: no API reads, no polling
+ * and no refresh on returning to the tab. It serves the public demo, which renders the real
+ * portfolio components without an account. Only the chosen currency is state; the mutations do
+ * nothing because a read-only screen renders no control that calls them.
+ */
+export function StaticPortfolioDataProvider({ positions, prices, rates, fxAsOf, children }: StaticProps) {
+  const [display, setDisplay] = useState<string>(DEFAULT_DISPLAY);
+  const agg = useMemo(
+    () => aggregatePortfolio({ positions, prices, rates, display }),
+    [positions, prices, rates, display],
+  );
+  const data = useMemo<PortfolioData>(
+    () => ({
+      positions,
+      addPosition: ignore,
+      replacePosition: ignore,
+      removePosition: ignore,
+      refresh: resolved,
+      prices,
+      rates,
+      fxAsOf,
+      display,
+      setDisplay,
+      agg,
+    }),
+    [positions, prices, rates, fxAsOf, display, agg],
+  );
+
+  return (
+    <PortfolioDataContext.Provider value={data}>
+      <PortfolioFreshnessContext.Provider value={STATIC_FRESHNESS}>{children}</PortfolioFreshnessContext.Provider>
     </PortfolioDataContext.Provider>
   );
 }

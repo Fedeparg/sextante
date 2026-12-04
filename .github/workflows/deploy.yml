@@ -19,10 +19,10 @@
 #
 # Deployment safety:
 #   - The job only succeeds once `api` and `web` report healthy (a crash loop fails it).
-#   - Each deployed image is tagged with its SHA, and the one it replaces is kept as
-#     `:previous`. Rollback without rebuilding: retag `:previous` as `:latest` and run
-#     `docker compose -f docker-compose.prod.yml --env-file .env up -d --no-build`, or
-#     run this workflow by hand with `ref` set to the commit to go back to.
+#   - Each deployed image is tagged with its SHA, and the image the healthy running
+#     container had before the deploy is kept as `:previous`. Rollback without rebuilding:
+#     retag `:previous` as `:latest` and restart api, then web (docs/DEPLOY.md, "Rolling
+#     back"), or run this workflow by hand with `ref` set to the commit to go back to.
 #   - If the commit brings new migrations, a `pg_dump` is taken before applying them, in
 #     the runner's persistent directory (host: /mnt/user/web/runner-sextante/predeploy).
 #
@@ -195,16 +195,29 @@ jobs:
             done
           } > .env
 
+      # `:previous` is the image of the container that is running AND healthy now, not
+      # `:latest`: after a failed deploy `:latest` is the broken build while the old container
+      # may still be serving, and tagging `:latest` would lose the last good image. With no
+      # healthy container (first deploy, or the service is down) the old `:previous` is kept.
       - name: Keep the previous images
         run: |
-          for image in sextante-api sextante-web; do
-            if docker image inspect "$image:latest" >/dev/null 2>&1; then
-              docker image tag "$image:latest" "$image:previous"
+          for service in api web; do
+            id="$(docker compose -f docker-compose.prod.yml --env-file .env ps -q "$service")"
+            if [ -n "$id" ] && [ "$(docker inspect --format '{{.State.Health.Status}}' "$id")" = healthy ]; then
+              docker image tag "$(docker inspect --format '{{.Image}}' "$id")" "sextante-$service:previous"
+            else
+              echo "$service: no healthy container, keeping the existing :previous (if any)."
             fi
           done
 
+      # Every image is built BEFORE any container is touched, while the old stack keeps serving.
+      # A failed build stops the deployment here, with production untouched.
+      - name: Build the images
+        run: docker compose -f docker-compose.prod.yml --env-file .env build
+
       # If the commit brings migrations compared with the deployed one (the SHA the running
-      # image was tagged with), take a quick database dump before `migrate` applies them.
+      # image was tagged with), take a quick database dump before `migrate` applies them. It
+      # runs after the build, so it is taken right before the migration, not a build earlier.
       # With no known SHA (the first deployment with this step) it always runs. The runner
       # container is ephemeral: only /tmp/github-runner survives (it is a host mount).
       # The last 5 dumps are kept.
@@ -231,14 +244,48 @@ jobs:
           ls -1t "$dir"/pre-migrate-*.dump | tail -n +6 | xargs -r rm -f
           echo "Dump at $dir/pre-migrate-$current.dump ($(du -h "$dir/pre-migrate-$current.dump" | cut -f1))"
 
-      - name: Build and start the stack
+      # Two phases, so the public site is only down while `web` itself restarts. A single
+      # `up` stops the old `web` as soon as it starts recreating, and starts the new one only
+      # after `migrate` has run and the new `api` has turned healthy (measured: ~7 s of 502).
+      #   1. Every service but `web` (`migrate` runs, then `api` is recreated). The old `web`
+      #      keeps serving pages meanwhile; only its /api calls fail while `api` restarts.
+      #   2. Once `api` is healthy, `web` alone (`--no-deps`: its dependencies were just
+      #      converged), which is down for its own restart only (measured: under 1 s).
+      # If `api` never gets healthy, the job fails before touching `web`: the previous `web`
+      # stays up and the job goes red, as before.
+      - name: Start every service but web
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose() { docker compose -f docker-compose.prod.yml --env-file .env "$@"; }
+          # Two assignments, so a `config` error fails the step instead of leaving the list
+          # empty (`up` with no services would start web too).
+          all="$(compose config --services)"
+          services="$(grep -vx web <<<"$all")"
+          # Service names are plain identifiers: the word splitting is intended.
+          # shellcheck disable=SC2086
+          compose up -d --no-build --remove-orphans $services
+          id="$(compose ps -q api)"
+          status=unknown
+          for _ in $(seq 1 36); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' "$id")"
+            [ "$status" = healthy ] && break
+            sleep 5
+          done
+          echo "api: $status"
+          if [ "$status" != healthy ]; then
+            compose logs --tail 50 api
+            exit 1
+          fi
+
+      - name: Recreate web
         run: >-
           docker compose -f docker-compose.prod.yml --env-file .env
-          up -d --build --remove-orphans
+          up -d --no-build --no-deps web
 
       # `up -d` returns as soon as the containers start: without this step a deployment whose
-      # API crash-loops would end green. Polls the Docker healthchecks (not `up --wait`, which
-      # also waits on the one-shot `migrate` service).
+      # web crash-loops (or whose api fell over after turning healthy) would end green. Polls the
+      # Docker healthchecks (not `up --wait`, which also waits on the one-shot `migrate` service).
       - name: Wait for api and web to be healthy
         run: |
           set -euo pipefail
@@ -272,7 +319,7 @@ jobs:
         if: always()
         run: docker image prune -f
 
-      # `up --build` leaves each deployment's layers in the BuildKit cache (~4 GB with
+      # `compose build` leaves each deployment's layers in the BuildKit cache (~4 GB with
       # node_modules and the Next build), and `image prune` does not touch it: without this
       # it grew unbounded on the NAS disk. The most recently used entries are kept up to the
       # cap, so the next build keeps reusing the dependency layers.

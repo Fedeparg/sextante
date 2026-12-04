@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { lastItem } from "@sextante/core/arrays";
 
 import Notice from "@/shared/ui/Notice";
+import { hasFundTransfers } from "@/features/portfolio/model/fund-transfers";
 import SelectField from "@/shared/ui/SelectField";
 import type { ReferenceRates } from "@sextante/core/fiscal/fx-reference";
 import { buildIncomeReport, type IncomeEvent } from "@sextante/core/fiscal/income";
@@ -18,12 +19,12 @@ import { buildIncomeCsv, incomeCsvTexts } from "@/features/portfolio/model/incom
 import { buildRealisedGainsCsv, realisedGainsCsvHeaders } from "@/features/portfolio/model/realised-gains-csv";
 import { taxYears } from "@/features/portfolio/model/tax-year";
 import { useTaxYear } from "@/features/portfolio/use-tax-year";
+import { usePortfolioDemo, usePortfolioToday } from "@/features/portfolio/portfolio-demo";
 import { asLocale } from "@/i18n/types";
 import { useCsvDownload } from "@/shared/format/use-csv-download";
 import { useFormat } from "@/shared/format/use-format";
-import { trackEvent } from "@/shared/analytics/track";
+import { trackEvent, type AnalyticsEvent } from "@/shared/analytics/track";
 import Button from "@/shared/ui/Button";
-import { useTodayUtc } from "@/shared/ui/use-today-utc";
 import IncomeSection from "./IncomeSection";
 import SalesBlocks from "./SalesBlocks";
 import PendingBalancesForm from "./PendingBalancesForm";
@@ -63,7 +64,7 @@ export default function RealisedGainsReport({
   const tIncome = useTranslations("portfolio.income");
   const locale = asLocale(useLocale());
   const { formatCurrency } = useFormat();
-  const currentYear = yearOf(useTodayUtc());
+  const currentYear = yearOf(usePortfolioToday());
 
   const report = useMemo(() => buildRealisedGainsReport(positions, rates), [positions, rates]);
   const incomeReport = useMemo(() => buildIncomeReport(income, rates), [income, rates]);
@@ -74,16 +75,23 @@ export default function RealisedGainsReport({
   );
   const [selectedYear, setSelectedYear] = useTaxYear(years, currentYear);
   const csv = useCsvDownload();
+  // The public demo has no account: nothing to save, and using it must not count as report usage.
+  const demo = usePortfolioDemo() !== null;
   // We measure whether the report is used (no figures): it decides whether it is worth investing more in it.
-  useEffect(() => trackEvent({ name: "tax-report-viewed" }), []);
+  const track = (event: AnalyticsEvent) => {
+    if (!demo) trackEvent(event);
+  };
+  useEffect(() => {
+    if (!demo) trackEvent({ name: "tax-report-viewed" });
+  }, [demo]);
 
   function changeYear(value: string) {
     setSelectedYear(Number(value));
-    trackEvent({ name: "tax-report-year-changed" });
+    track({ name: "tax-report-year-changed" });
   }
 
   function handlePrint() {
-    trackEvent({ name: "tax-report-exported", data: { format: "print" } });
+    track({ name: "tax-report-exported", data: { format: "print" } });
     window.print();
   }
   const year = report.years.find((y) => y.year === selectedYear);
@@ -105,6 +113,7 @@ export default function RealisedGainsReport({
   const boxes = taxBoxesFor(selectedYear);
 
   const hasForeign = year?.sales.some((sale) => sale.currency !== TAX_CURRENCY) ?? false;
+  const transfers = hasFundTransfers(positions);
   const eurFormat = (value: number) => formatCurrency(value, TAX_CURRENCY);
 
   function handleDownload() {
@@ -113,7 +122,7 @@ export default function RealisedGainsReport({
       () => buildRealisedGainsCsv(year, realisedGainsCsvHeaders(t), locale),
       `sextante-plusvalias-${year.year}.csv`,
     );
-    if (done) trackEvent({ name: "tax-report-exported", data: { format: "csv" } });
+    if (done) track({ name: "tax-report-exported", data: { format: "csv" } });
   }
 
   function handleDownloadIncome() {
@@ -122,7 +131,7 @@ export default function RealisedGainsReport({
       () => buildIncomeCsv(incomeEvents, headers, labels, locale),
       `sextante-cobros-${selectedYear}.csv`,
     );
-    if (done) trackEvent({ name: "tax-report-exported", data: { format: "csv" } });
+    if (done) track({ name: "tax-report-exported", data: { format: "csv" } });
   }
 
   return (
@@ -185,14 +194,15 @@ export default function RealisedGainsReport({
         <Notice variant="warning">{t("fxIncomplete", { count: year.fxIncomplete })}</Notice>
       )}
       {hasForeign && <Notice variant="info">{t("fxCriterion")}</Notice>}
+      {transfers && <Notice variant="info">{t("transfersInterpretation")}</Notice>}
 
-      <IncomeSection year={selectedYear} boxes={boxes} summary={incomeSummary} events={incomeEvents} />
+      <IncomeSection year={selectedYear} boxes={boxes} summary={incomeSummary} events={incomeEvents} editable={!demo} />
 
       {savingsReturn && (
         <SavingsReturnSection result={savingsReturn} boxes={boxes} inProgress={selectedYear >= currentYear} />
       )}
 
-      <PendingBalancesForm balances={pendingBalances} firstYear={lastItem(years)} />
+      {!demo && <PendingBalancesForm balances={pendingBalances} firstYear={lastItem(years)} />}
 
       <Notice variant="info">{t("model720")}</Notice>
 

@@ -93,3 +93,14 @@ describe("portfolio goal", () => {
     expect(CALCULATORS.some((c) => c.slug === FIRE_CALCULATOR_SLUG)).toBe(true);
   });
 });
+
+// The public docs quote the catalogue size; a new calculator that forgets them leaves them stale.
+describe("registry: documented calculator count", () => {
+  it.each(["README.md", "docs/ROADMAP.md"])("%s quotes the number of calculators in the registry", (doc) => {
+    const counts = [...readFileSync(path.join(ROOT, doc), "utf8").matchAll(/\*\*(\d+) calculators\*\*/g)].map(([, n]) =>
+      Number(n),
+    );
+    expect(counts.length, `${doc} no longer states the calculator count`).toBeGreaterThan(0);
+    expect(counts).toEqual(counts.map(() => CALCULATORS.length));
+  });
+});

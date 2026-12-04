@@ -64,8 +64,8 @@ export default function ImportPlanView({ plan, importing, onConfirm }: Props) {
       header: t("colAvgPrice"),
       align: "right",
       cellClassName: amount,
-      // The importer only accepts trades in EUR (see the parser).
-      cell: (p) => (p.resultingAvgPrice === null ? "—" : formatCurrency(p.resultingAvgPrice, "EUR")),
+      // In the instrument's currency: DEGIRO imports USD or GBP positions too.
+      cell: (p) => (p.resultingAvgPrice === null ? "—" : formatCurrency(p.resultingAvgPrice, p.currency)),
     },
   ];
 

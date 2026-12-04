@@ -89,6 +89,7 @@ export function parseTradeRow(
     isin: row.symbol,
     name: row.name,
     assetClass: assetClassOf(row.assetClass),
+    currency: "EUR",
     kind: row.type === "BUY" ? "buy" : "sell",
     quantity: formatAmount(absUnits(shares)),
     price: formatAmount(price),

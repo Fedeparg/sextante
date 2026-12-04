@@ -13,6 +13,7 @@ import DataTable, { type DataTableColumn } from "@/shared/ui/DataTable";
 import Metric from "@/shared/ui/Metric";
 import Notice from "@/shared/ui/Notice";
 import { formatTaxBox } from "@sextante/core/money";
+import { usePortfolioDemo } from "@/features/portfolio/portfolio-demo";
 import ClassifySelect from "./ClassifySelect";
 import { EntityName, WashSaleNote } from "./SaleRowParts";
 
@@ -104,6 +105,9 @@ function BlockTable({
 }) {
   const t = useTranslations("portfolio.realisedGains");
   const { formatQuantity } = useFormat();
+  // Classifying writes to the position: the read-only demo has no account to write to.
+  const demo = usePortfolioDemo();
+  const classifiable = block === "unclassified" && demo === null;
   // Transfer and acquisition value boxes for the block, if the form provides them per security.
   const columns = block === "shares" ? boxes?.shares : block === "funds" ? boxes?.fundsWithoutWithholding : undefined;
   const entityBox = block === "shares" ? boxes?.shares.entity : undefined;
@@ -126,7 +130,7 @@ function BlockTable({
         <>
           <EntityName row={row} entityBox={entityBox} />
           {row.sales > 1 && <span className="block text-xs text-muted">{t("salesCount", { count: row.sales })}</span>}
-          {block === "unclassified" && <ClassifySelect positionId={row.positionId} ticker={row.ticker} />}
+          {classifiable && <ClassifySelect positionId={row.positionId} ticker={row.ticker} />}
         </>
       ),
     },
@@ -213,7 +217,7 @@ function BlockTable({
         )}
       </dl>
       <WashSaleNote row={row} eur={eur} />
-      {block === "unclassified" && <ClassifySelect positionId={row.positionId} ticker={row.ticker} />}
+      {classifiable && <ClassifySelect positionId={row.positionId} ticker={row.ticker} />}
     </>
   );
 

@@ -9,7 +9,18 @@ import { createApiErrorMapper } from "@/shared/api/client";
  * validation one (no `code`, explained as "check the data"). Everything else uses the common mapping.
  */
 export const lotErrorKey = createApiErrorMapper({
-  codes: { NEGATIVE_QUANTITY: "errorNegative", OVERFLOW: "errorOverflow", INVALID_DECIMAL: "errorInvalid" },
+  codes: {
+    NEGATIVE_QUANTITY: "errorNegative",
+    OVERFLOW: "errorOverflow",
+    INVALID_DECIMAL: "errorInvalid",
+    SAME_POSITION: "errorTransferSame",
+    CURRENCY_MISMATCH: "errorTransferCurrency",
+    NOT_A_FUND: "errorTransferNotFund",
+    TRANSFER_LEG: "errorTransferLeg",
+    // A new destination fund the user already holds (the duplicate rule of positions).
+    DUPLICATE: "errorTransferExists",
+    BROKER_REQUIRED: "errorTransferExists",
+  },
   statuses: { 404: "errorNotFound" },
   invalidFallback: "errorInvalid",
 });
@@ -24,4 +35,15 @@ export function positionHasSales(
   lots: readonly PositionLot[],
 ): boolean | null {
   return loadState === "ready" ? lots.some((lot) => lot.kind === "sell") : null;
+}
+
+/**
+ * Does the position have fund transfer legs? `null` while unknown, as `positionHasSales`: deleting
+ * the position also deletes the other side of each transfer, in another fund.
+ */
+export function positionHasTransfers(
+  loadState: "loading" | "ready" | "error",
+  lots: readonly PositionLot[],
+): boolean | null {
+  return loadState === "ready" ? lots.some((lot) => lot.kind === "transfer_out" || lot.kind === "transfer_in") : null;
 }
