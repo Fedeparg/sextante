@@ -14,7 +14,7 @@ import { compareStrings } from "../compare.js";
  * because a simulation or a test may not have it.
  */
 export type TradeLot = Pick<PositionLot, "id" | "kind" | "quantity" | "price" | "fees" | "tradedAt"> &
-  Partial<Pick<PositionLot, "createdAt">>;
+  Partial<Pick<PositionLot, "createdAt" | "transferId">>;
 
 /** A purchase lot with its still unsold part. */
 export interface OpenLot {
@@ -99,12 +99,30 @@ export interface RealisedSale {
   matched: MatchedLot[];
 }
 
+/**
+ * A fund transfer out (traspaso, art. 94.1.a LIRPF): units leave by FIFO like a sale, but no gain
+ * is computed and the pieces carry their acquisition value and date to the destination fund.
+ */
+export interface TransferOut {
+  /** Id of the out-leg lot. */
+  lotId: string;
+  /** Transfer id shared by both legs. */
+  transferId: string;
+  tradedAt: string;
+  /** Units matched (those of the leg, unless it exceeds what is available). */
+  quantity: number;
+  /** Consumed pieces, oldest first, with their original date, price and fees per unit. */
+  matched: OpenLot[];
+}
+
 /** Result of walking the history: what is still held and the sales already realised. */
 export interface LotWalk {
   /** Purchase lots with their still unsold part, in chronological order. */
   open: OpenLot[];
   /** Recorded sales, in chronological order, with their gain or loss. */
   sales: RealisedSale[];
+  /** Fund transfers out, in chronological order: they realise no gain. */
+  transfers: TransferOut[];
   /**
    * Ids of the purchases treated as a bonus issue and spread across the open lots (they are
    * neither a lot of their own nor a purchase for the two-month rule).
@@ -178,6 +196,24 @@ function matchSale(open: OpenLot[], quantity: number, price: number, sellFees: n
   };
 }
 
+/**
+ * Takes `quantity` units from the open lots by FIFO without realising anything (mutates `open`):
+ * the out-leg of a fund transfer. Each piece keeps its date, price and fees per unit.
+ */
+function takeFifo(open: OpenLot[], quantity: number): OpenLot[] {
+  const taken: OpenLot[] = [];
+  let pending = quantity;
+  while (pending > QUANTITY_EPSILON && open.length > 0) {
+    const lot = firstItem(open);
+    const units = Math.min(lot.quantity, pending);
+    taken.push({ ...lot, quantity: units });
+    pending -= units;
+    lot.quantity -= units;
+    if (lot.quantity <= QUANTITY_EPSILON) open.shift();
+  }
+  return taken;
+}
+
 /** Sanitised fees: non-finite or negative ones count as 0. */
 const cleanFees = (fees: number) => (Number.isFinite(fees) && fees > 0 ? fees : 0);
 
@@ -212,6 +248,7 @@ export function walkLots(lots: readonly TradeLot[], options: WalkLotsOptions = {
   const ordered = [...lots].sort(compareTradeLots);
   const open: OpenLot[] = [];
   const sales: RealisedSale[] = [];
+  const transfers: TransferOut[] = [];
   const bonusIssueIds: string[] = [];
   const openAfterSale = options.trackOpenLots ? new Map<string, { lotId: string; quantity: number }[]>() : undefined;
 
@@ -239,6 +276,13 @@ export function walkLots(lots: readonly TradeLot[], options: WalkLotsOptions = {
       continue;
     }
 
+    if (lot.kind === "transfer_out") {
+      const matched = takeFifo(open, lot.quantity);
+      const quantity = matched.reduce((sum, piece) => sum + piece.quantity, 0);
+      transfers.push({ lotId: lot.id, transferId: lot.transferId ?? lot.id, tradedAt: lot.tradedAt, quantity, matched });
+      continue;
+    }
+
     const match = matchSale(open, lot.quantity, price, cleanFees(lot.fees));
     sales.push({ lotId: lot.id, tradedAt: lot.tradedAt, price, ...match });
     openAfterSale?.set(
@@ -247,7 +291,7 @@ export function walkLots(lots: readonly TradeLot[], options: WalkLotsOptions = {
     );
   }
 
-  return { open, sales, bonusIssueIds, ...(openAfterSale ? { openAfterSale } : {}) };
+  return { open, sales, transfers, bonusIssueIds, ...(openAfterSale ? { openAfterSale } : {}) };
 }
 
 /** Open purchase lots after applying the recorded sales (see `walkLots`). */

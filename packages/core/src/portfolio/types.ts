@@ -58,7 +58,11 @@ export type Position = {
   createdAt: string;
 };
 
-export type PositionLotKind = "buy" | "sell";
+/**
+ * `transfer_out` and `transfer_in` are the two legs of a fund transfer (traspaso, art. 94 LIRPF):
+ * units leave one fund and enter another without realising a gain. See `fiscal/fund-transfers.ts`.
+ */
+export type PositionLotKind = "buy" | "sell" | "transfer_out" | "transfer_in";
 
 /**
  * Trade of a position (`GET /api/positions/:positionId/lots`). It has no currency of its own: its
@@ -79,10 +83,17 @@ export type PositionLot = {
   note: string | null;
   /** DB creation instant (ISO); breaks ties between same-day trades. */
   createdAt: string;
+  /** Fund transfer the lot is a leg of (the same id on both legs), or `null` for a buy or sell. */
+  transferId: string | null;
+  /** Position of the other leg of the transfer, or `null` for a buy or sell. */
+  counterpartPositionId: string | null;
 };
 
+/** Kinds a lot can be created with by hand; transfer legs are created in pairs (`TransferPayload`). */
+export type TradeLotKind = "buy" | "sell";
+
 export type LotPayload = {
-  kind: PositionLotKind;
+  kind: TradeLotKind;
   quantity: number;
   price: number;
   fees: number;
