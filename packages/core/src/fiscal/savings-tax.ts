@@ -57,12 +57,13 @@ export function estimateSavingsTax(gain: number): SavingsTaxEstimate {
  * `gross − savingsTax(gain share × gross) = net` exactly, bracket by bracket: the net grows linearly
  * inside each bracket (each extra gross euro nets `1 − share × rate`), so the bracket holding `net`
  * is found and inverted. Assumes the withdrawal is the year's only savings income (no other gains,
- * dividends or interest, and no losses to offset). A share ≤ 0 (or non-finite) returns `net`
- * unchanged; a need ≤ 0 (or NaN) withdraws nothing.
+ * dividends or interest, and no losses to offset). A share ≤ 0 (or NaN) returns `net`
+ * unchanged and a share above 100 (or +Infinity) counts as 100; a need ≤ 0 (or NaN) withdraws nothing.
  */
 export function grossUpForSavingsTax(net: number, gainSharePct: number): number {
   if (!(net > 0)) return 0;
-  const share = Math.min(1, nonNegative(gainSharePct) / 100);
+  // NaN counts as 0 and ±Infinity is clamped, as in `clampYears` (inputs.ts).
+  const share = Math.min(1, Math.max(0, gainSharePct || 0) / 100);
   if (share === 0) return net;
 
   // Walk the brackets in gross terms: bracket [lower, upper] of gain spans gross [lower, upper] / share.
