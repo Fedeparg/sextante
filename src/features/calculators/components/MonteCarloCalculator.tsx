@@ -6,6 +6,7 @@ import { firstItem, lastItem } from "@sextante/core/arrays";
 import {
   MAX_RETIREMENT_YEARS,
   MAX_VOLATILITY,
+  SENSITIVITY_RATES,
   simulateFire,
   withdrawalSensitivity,
   type ReturnModel,
@@ -24,6 +25,15 @@ import { useInputs } from "./use-inputs";
 
 const MODELS = ["lognormal", "historical"] as const;
 type ModelKind = (typeof MODELS)[number];
+
+/**
+ * The preset rates plus the chosen one, ascending: the table then always holds a row with the
+ * headline's own figure, whatever rate the user types.
+ */
+function sensitivityRates(chosen: number): readonly number[] {
+  if (!Number.isFinite(chosen) || SENSITIVITY_RATES.includes(chosen)) return SENSITIVITY_RATES;
+  return [...SENSITIVITY_RATES, chosen].sort((a, b) => a - b);
+}
 
 const FIRST_YEAR = firstItem(HISTORICAL_RETURNS).year;
 const LAST_YEAR = lastItem(HISTORICAL_RETURNS).year;
@@ -76,7 +86,7 @@ export default function MonteCarloCalculator() {
   const result = useMemo(() => simulateFire(inputs), [inputs]);
   // Same input at other withdrawal rates, with the same lives as the headline (same seed and path
   // count): a row at the chosen rate then shows exactly the headline's probability.
-  const sensitivity = useMemo(() => withdrawalSensitivity(inputs), [inputs]);
+  const sensitivity = useMemo(() => withdrawalSensitivity(inputs, sensitivityRates(inputs.withdrawalRate)), [inputs]);
 
   const { p10, p50, p90 } = result.yearsToFire;
   const medianLabel = p50 === null ? t("notReached") : p50 === 0 ? t("alreadyFree") : t("years", { years: p50 });
