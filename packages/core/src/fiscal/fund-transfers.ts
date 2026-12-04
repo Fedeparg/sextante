@@ -7,7 +7,8 @@ import { compareTradeLots, transferIdOf, walkLots, type OpenLot, type TradeLot }
 /**
  * Turns the source pieces of a transfer into destination pieces: the in-leg's units are shared
  * among the pieces in proportion to their units (the last one takes the remainder, so none is
- * lost to rounding), and each piece keeps its total acquisition value and its date.
+ * lost to rounding), and each piece keeps its total acquisition value and its date. The in-leg's
+ * fees are a cost of acquiring the new units (art. 35.1.b LIRPF): they are spread per unit received.
  *
  * If the out-leg matched fewer units than it asked for (inconsistent history), only that share of
  * the in-leg's units inherits a cost: the rest is ignored, as an oversell is.
@@ -16,6 +17,8 @@ function toDestinationPieces(source: readonly OpenLot[], outQuantity: number, in
   const matched = source.reduce((sum, piece) => sum + piece.quantity, 0);
   if (matched <= 0 || outQuantity <= 0) return [];
   const units = (inLot.quantity * matched) / outQuantity;
+  const fees = Number.isFinite(inLot.fees) && inLot.fees > 0 ? inLot.fees : 0;
+  const feesPerUnit = fees / inLot.quantity;
 
   let assigned = 0;
   return source.map((piece, i) => {
@@ -27,7 +30,7 @@ function toDestinationPieces(source: readonly OpenLot[], outQuantity: number, in
       tradedAt: piece.tradedAt,
       quantity,
       price: piece.price * ratio,
-      feesPerUnit: piece.feesPerUnit * ratio,
+      feesPerUnit: piece.feesPerUnit * ratio + feesPerUnit,
     };
   });
 }
