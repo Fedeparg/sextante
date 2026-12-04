@@ -150,6 +150,23 @@ describe("DemoPortfolio", () => {
     expect(container.querySelectorAll('a[href^="/portfolio"], a[href^="/en/portfolio"]')).toHaveLength(0);
   });
 
+  it("keeps a heading outline: no section title shares its level with the headings it contains", () => {
+    const { container } = renderWithIntl(<DemoPortfolio />);
+    const level = (element: Element | null) =>
+      element && /^H[1-6]$/.test(element.tagName) ? Number(element.tagName[1]) : null;
+
+    const sections = container.querySelectorAll("section[aria-labelledby]");
+    expect(sections.length).toBeGreaterThan(0);
+    for (const section of sections) {
+      const title = level(document.getElementById(section.getAttribute("aria-labelledby") ?? ""));
+      if (title === null) continue;
+      for (const heading of section.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+        if (heading.id === section.getAttribute("aria-labelledby")) continue;
+        expect(level(heading), heading.textContent ?? "").toBeGreaterThan(title);
+      }
+    }
+  });
+
   it("keeps to the sample's own dates when the real clock is years ahead", () => {
     vi.setSystemTime(new Date("2031-03-01T10:00:00Z"));
     renderWithIntl(<DemoPortfolio />);
