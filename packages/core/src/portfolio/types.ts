@@ -62,7 +62,8 @@ export type Position = {
  * `transfer_out` and `transfer_in` are the two legs of a fund transfer (traspaso, art. 94 LIRPF):
  * units leave one fund and enter another without realising a gain. See `fiscal/fund-transfers.ts`.
  */
-export type PositionLotKind = "buy" | "sell" | "transfer_out" | "transfer_in";
+export const POSITION_LOT_KINDS = ["buy", "sell", "transfer_out", "transfer_in"] as const;
+export type PositionLotKind = (typeof POSITION_LOT_KINDS)[number];
 
 /**
  * Trade of a position (`GET /api/positions/:positionId/lots`). It has no currency of its own: its

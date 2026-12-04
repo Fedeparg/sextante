@@ -204,6 +204,13 @@
       "when": 1790997332621,
       "tag": "0028_users_session_version",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796347971922,
+      "tag": "0029_fund_transfer_lots",
+      "breakpoints": true
     }
   ]
 }
