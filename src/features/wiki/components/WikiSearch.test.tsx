@@ -56,6 +56,8 @@ describe.each(["es", "en"] as const)("WikiSearch in %s", (locale) => {
     const results = screen.getByRole("list");
     const link = within(results).getByRole("link", { name: /Inflación y poder adquisitivo/ });
     expect(link).toHaveAttribute("href", expect.stringMatching(/\/aprende\/inflacion-y-poder-adquisitivo$/));
+    // The page's <h1> is followed by the results, so their titles are the next level down.
+    expect(within(link).getByRole("heading", { level: 2 })).toHaveTextContent("Inflación y poder adquisitivo");
     expect(screen.getByRole("status")).toHaveTextContent(locale === "es" ? "1 guía coincide" : "1 guide matches");
   });
 
