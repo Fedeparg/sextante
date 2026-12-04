@@ -7,6 +7,10 @@
 // savings-base tax, and the target to retire depends on the year (`fire-plan.ts`). Both are computed
 // once per run, before the lives: the per-path loop only reads them.
 //
+// Flexible spending (optional guardrail): in a retirement year that starts more than
+// `guardrailDrawdown` % below the highest wealth since retiring, spending is cut by `guardrailCut` %
+// (the other income is not). It never changes when you retire, only what is withdrawn.
+//
 // Lognormal: 1 + r = exp(m + s·Z), Z ~ N(0, 1), with E[1 + r] = 1 + μ and standard deviation σ; it
 // never loses more than 100%. With σ = 0 it matches the FIRE calculator at annual frequency.
 //
@@ -38,7 +42,9 @@ export interface MonteCarloInput extends RetirementPlanInput {
   withdrawalRate: number;
   retirementYears: number;
   returnModel?: ReturnModel;
+  /** Spending cut (%) in the years after a drawdown; 0 or missing: fixed spending. */
   guardrailCut?: number;
+  /** Drawdown (%) from the peak since retiring that triggers the cut. Default `DEFAULT_GUARDRAIL_DRAWDOWN`. */
   guardrailDrawdown?: number;
 }
 
@@ -83,6 +89,7 @@ export const MAX_VOLATILITY = 100;
 const MIN_RETURN = -99;
 export const HISTORICAL_BLOCK_YEARS = 10;
 export const SENSITIVITY_RATES: readonly number[] = [3, 3.5, 4, 4.5, 5];
+export const DEFAULT_GUARDRAIL_DRAWDOWN = 20;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -90,6 +97,8 @@ interface PathState {
   wealth: number;
   retiredAt: number | null;
   depletedAt: number | null;
+  /** Highest wealth at the start of a year since retiring (only tracked with a guardrail). */
+  peak: number;
 }
 
 /** What a life needs to know about the plan; built once per run (and per rate in the sensitivity table). */
@@ -99,6 +108,10 @@ interface StepParams {
   targets: Float64Array;
   /** Withdrawal at the start of year y once retired, for y = 1…horizon (index 0 unused). */
   withdrawals: Float64Array;
+  /** The same with the guardrail's cut spending; `null` without a guardrail. */
+  cutWithdrawals: Float64Array | null;
+  /** Fraction of the peak below which the cut applies (1 − drawdown). */
+  cutBelow: number;
 }
 
 /**
@@ -110,17 +123,28 @@ function step(state: PathState, year: number, r: number, params: StepParams): vo
     state.wealth = state.wealth * (1 + r) + params.annualSavings;
     // Plain indexing, not `itemAt`: this is the hot loop and `year` is in range by construction
     // (the fallbacks never apply; if they did, they would never retire and withdraw nothing).
-    if (year <= FIRE_SEARCH_MAX_YEARS && state.wealth >= (params.targets[year] ?? Infinity)) state.retiredAt = year;
+    if (year <= FIRE_SEARCH_MAX_YEARS && state.wealth >= (params.targets[year] ?? Infinity)) {
+      state.retiredAt = year;
+      state.peak = state.wealth;
+    }
     return;
   }
   if (state.depletedAt !== null) return;
-  const withdrawal = params.withdrawals[year] ?? 0;
+  const withdrawal =
+    params.cutWithdrawals === null ? (params.withdrawals[year] ?? 0) : guardedWithdrawal(state, year, params);
   if (state.wealth < withdrawal) {
     state.wealth = 0;
     state.depletedAt = year;
     return;
   }
   state.wealth = (state.wealth - withdrawal) * (1 + r);
+}
+
+/** The year's withdrawal under the guardrail: cut if the year starts too far below the peak. */
+function guardedWithdrawal(state: PathState, year: number, params: StepParams): number {
+  if (state.wealth > state.peak) state.peak = state.wealth;
+  else if (state.wealth < state.peak * params.cutBelow) return params.cutWithdrawals?.[year] ?? 0;
+  return params.withdrawals[year] ?? 0;
 }
 
 // every life always consumes the same number of returns: changing the retirement years (or the withdrawal
@@ -138,8 +162,10 @@ interface SimulationSetup {
   horizon: number;
   /** Other income and tax, as given (`fire-plan.ts` sanitises them). */
   plan: RetirementPlanInput;
-  /** Withdrawal at the start of each retirement year (see `StepParams`). */
+  /** Withdrawal at the start of each retirement year, and with the guardrail's cut (see `StepParams`). */
   withdrawals: Float64Array;
+  cutWithdrawals: Float64Array | null;
+  cutBelow: number;
   /** Fills one life's returns per call; the same seed gives the same sequence of lives. */
   drawPath: (out: Float64Array) => void;
 }
@@ -174,6 +200,10 @@ function setupSimulation(input: MonteCarloInput, options: MonteCarloOptions): Si
     withdrawalGainShare: input.withdrawalGainShare,
   };
   const withdrawals = withdrawalSchedule(annualExpenses, plan, horizon);
+  // NaN counts as 0 and ±Infinity is clamped, as in `clampYears`.
+  const cut = clamp(input.guardrailCut || 0, 0, 100) / 100;
+  const cutWithdrawals = cut > 0 ? withdrawalSchedule(annualExpenses * (1 - cut), plan, horizon) : null;
+  const cutBelow = 1 - clamp((input.guardrailDrawdown ?? DEFAULT_GUARDRAIL_DRAWDOWN) || 0, 0, 100) / 100;
   return {
     paths,
     annualExpenses,
@@ -184,6 +214,8 @@ function setupSimulation(input: MonteCarloInput, options: MonteCarloOptions): Si
     horizon,
     plan,
     withdrawals,
+    cutWithdrawals,
+    cutBelow,
     drawPath,
   };
 }
@@ -215,6 +247,8 @@ function stepParams(setup: SimulationSetup, withdrawalRate: number): StepParams 
     annualSavings: setup.annualSavings,
     targets: fireTargets(setup.annualExpenses, withdrawalRate, setup.plan),
     withdrawals: setup.withdrawals,
+    cutWithdrawals: setup.cutWithdrawals,
+    cutBelow: setup.cutBelow,
   };
 }
 
@@ -224,6 +258,7 @@ function initialState(currentSavings: number, params: StepParams): PathState {
     wealth: currentSavings,
     retiredAt: currentSavings >= itemAt(params.targets, 0) ? 0 : null,
     depletedAt: null,
+    peak: currentSavings,
   };
 }
 
