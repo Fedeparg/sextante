@@ -128,9 +128,9 @@ export function positionConflict(error: unknown): PositionConflict | null {
   return null;
 }
 
-/** i18n key for a positions failure: the common ones plus the 409 `HAS_SALES`. */
+/** i18n key for a positions failure: the common ones plus the 409s `HAS_SALES` and `HAS_TRANSFERS`. */
 export const positionErrorKey = createApiErrorMapper({
-  codes: { HAS_SALES: "errorHasSales" },
+  codes: { HAS_SALES: "errorHasSales", HAS_TRANSFERS: "errorHasTransfers" },
   invalidFallback: "errorInvalid",
 });
 

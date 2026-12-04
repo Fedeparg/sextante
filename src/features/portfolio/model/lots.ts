@@ -9,7 +9,15 @@ import { createApiErrorMapper } from "@/shared/api/client";
  * validation one (no `code`, explained as "check the data"). Everything else uses the common mapping.
  */
 export const lotErrorKey = createApiErrorMapper({
-  codes: { NEGATIVE_QUANTITY: "errorNegative", OVERFLOW: "errorOverflow", INVALID_DECIMAL: "errorInvalid" },
+  codes: {
+    NEGATIVE_QUANTITY: "errorNegative",
+    OVERFLOW: "errorOverflow",
+    INVALID_DECIMAL: "errorInvalid",
+    SAME_POSITION: "errorTransferSame",
+    CURRENCY_MISMATCH: "errorTransferCurrency",
+    NOT_A_FUND: "errorTransferNotFund",
+    TRANSFER_LEG: "errorTransferLeg",
+  },
   statuses: { 404: "errorNotFound" },
   invalidFallback: "errorInvalid",
 });
