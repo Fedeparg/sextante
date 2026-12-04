@@ -1,4 +1,5 @@
-# Docker build context (context = repo root).
+# Docker build context (context = repo root). Every image builds from the root, so this is
+# the only ignore file BuildKit reads.
 # Keep the context small and keep out stale artifacts that would break
 # incremental builds (e.g. tsconfig.tsbuildinfo) or leak secrets.
 
@@ -18,9 +19,13 @@
 **/.env.*
 !**/.env.example
 
-# VCS, local notes and temporary files
+# VCS, local notes and temporary files. The notes are gitignored, so a production
+# checkout never has them, but a local build would copy them into the build stages.
 .git
 _local
 .claude
+**/CLAUDE.md
+HANDOFF.md
+**/*.local.md
 **/*.log
 .DS_Store
