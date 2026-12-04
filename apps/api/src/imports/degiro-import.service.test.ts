@@ -135,6 +135,29 @@ describe('DEGIRO import (Postgres integration)', () => {
     expect(await positionsOf(userId)).toEqual([]);
   });
 
+  it('lists an instrument it cannot import as blocked, with its reason, and imports the rest', async () => {
+    const userId = await insertUser(db, 'a@example.com');
+    const sek =
+      '02-01-2024,09:00,EXAMPLE AB,ZZ0000000005,OMX,XSTO,10,"100,0000",SEK,"-1000,00",SEK,"-90,00","11,1111","-0,23","-1,00","-91,23",o-sek,';
+    const file = `${FIXTURE.trimEnd()}\n${sek}\n`;
+
+    const plan = await service.preview(userId, file, DEGIRO_IMPORT);
+    expect(plan.positions.find((p) => p.isin === 'ZZ0000000005')).toMatchObject({
+      name: 'EXAMPLE AB',
+      blockedBy: 'UNSUPPORTED_CURRENCY',
+      resultingQuantity: null,
+    });
+    expect(plan.totals.newLots).toBe(4);
+
+    const result = await service.confirm(userId, file, DEGIRO_IMPORT);
+    expect(result.positions.find((p) => p.isin === 'ZZ0000000005')).toMatchObject({
+      status: 'failed',
+      failure: 'UNSUPPORTED_CURRENCY',
+    });
+    expect(result.totals).toEqual({ lotsCreated: 4, duplicates: 0, failedPositions: 1 });
+    expect((await positionsOf(userId)).map((p) => p.ticker)).not.toContain('ZZ0000000005');
+  });
+
   it('refuses a Trade Republic export, and a DEGIRO one sent as Trade Republic', async () => {
     const userId = await insertUser(db, 'a@example.com');
 
