@@ -11,6 +11,13 @@ describe("lotErrorKey", () => {
     expect(lotErrorKey(new ApiError(400, "INVALID_DECIMAL"))).toBe("errorInvalid");
   });
 
+  it("translates the fund transfer codes", () => {
+    expect(lotErrorKey(new ApiError(400, "SAME_POSITION"))).toBe("errorTransferSame");
+    expect(lotErrorKey(new ApiError(400, "CURRENCY_MISMATCH"))).toBe("errorTransferCurrency");
+    expect(lotErrorKey(new ApiError(400, "NOT_A_FUND"))).toBe("errorTransferNotFund");
+    expect(lotErrorKey(new ApiError(409, "TRANSFER_LEG"))).toBe("errorTransferLeg");
+  });
+
   it("a ValidationPipe 400 (no code) is explained as invalid data", () => {
     expect(lotErrorKey(new ApiError(400))).toBe("errorInvalid");
     expect(lotErrorKey(new ApiError(400, "SOMETHING_NEW"))).toBe("errorInvalid");

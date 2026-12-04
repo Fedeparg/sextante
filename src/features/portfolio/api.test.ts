@@ -67,6 +67,7 @@ describe("positionConflict / positionErrorKey", () => {
 
   it("maps HAS_SALES to its own message and the rest through the common mapping", () => {
     expect(positionErrorKey(new ApiError(409, "HAS_SALES"))).toBe("errorHasSales");
+    expect(positionErrorKey(new ApiError(409, "HAS_TRANSFERS"))).toBe("errorHasTransfers");
     expect(positionErrorKey(new ApiError(409))).toBe("errorGeneric");
     expect(positionErrorKey(new ApiError(400))).toBe("errorInvalid");
     expect(positionErrorKey(new ApiError(401))).toBe("errorSession");
