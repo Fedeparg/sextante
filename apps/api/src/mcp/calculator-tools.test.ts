@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { computeFundCost } from '@sextante/core/calculators/comisiones-fondos';
 import { computeMortgage } from '@sextante/core/calculators/hipoteca';
 import { simulateFire, type MonteCarloInput } from '@sextante/core/calculators/fire-montecarlo';
 import { estimateNetSalary } from '@sextante/core/fiscal/irpf';
@@ -32,6 +33,12 @@ describe('CALCULATORS', () => {
 
     const salary = { grossAnnual: 35_000, region: 'madrid' as const };
     expect(runCalculator('salario-bruto-neto', salary)).toEqual(estimateNetSalary(salary));
+  });
+
+  it('the fund cost comparison is the web one', () => {
+    const input = { initial: 10_000, monthlyContribution: 200, grossReturn: 6, years: 20, highTer: 1.8, lowTer: 0.2 };
+    expect(runCalculator('comisiones-fondos', input)).toEqual(computeFundCost(input));
+    expect(() => runCalculator('comisiones-fondos', { ...input, highTer: 101 })).toThrow(/highTer/);
   });
 
   it('the Monte Carlo is the web one: same seed, same result', () => {

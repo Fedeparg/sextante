@@ -16,6 +16,14 @@ export const SAMPLES: Record<string, Record<string, unknown>> = {
   },
   dividendos: { shares: 100, dividendPerShare: 2, sharePrice: 50, years: 5 },
   roi: { initial: 1000, final: 1500, years: 3 },
+  'comisiones-fondos': {
+    initial: 10_000,
+    monthlyContribution: 200,
+    grossReturn: 6,
+    years: 20,
+    highTer: 1.8,
+    lowTer: 0.2,
+  },
   staking: { principal: 5000, apy: 6, years: 3 },
   'independencia-financiera': {
     annualExpenses: 24_000,
