@@ -1,8 +1,15 @@
 // FIRE Monte Carlo simulator. Each life follows a random sequence of annual returns and the result
 // is a probability, not a single date. Two phases in real terms with annual steps:
 //   1. Accumulation: W = W·(1+r) + savings, until the FIRE number (at most `FIRE_SEARCH_MAX_YEARS`).
-//   2. Retirement: spending is withdrawn at the start of each year, W = (W − spending)·(1+r); if the
-//      money runs out within `retirementYears`, the life fails.
+//   2. Retirement: the year's withdrawal is taken at the start of each year, W = (W − withdrawal)·(1+r);
+//      if the money runs out within `retirementYears`, the life fails.
+// The withdrawal is the spending, less the other income paid that year and grossed up for the
+// savings-base tax, and the target to retire depends on the year (`fire-plan.ts`). Both are computed
+// once per run, before the lives: the per-path loop only reads them.
+//
+// Flexible spending (optional guardrail): in a retirement year that starts more than
+// `guardrailDrawdown` % below the highest wealth since retiring, spending is cut by `guardrailCut` %
+// (the other income is not). It never changes when you retire, only what is withdrawn.
 //
 // Lognormal: 1 + r = exp(m + s·Z), Z ~ N(0, 1), with E[1 + r] = 1 + μ and standard deviation σ; it
 // never loses more than 100%. With σ = 0 it matches the FIRE calculator at annual frequency.
@@ -13,7 +20,8 @@
 
 import { itemAt } from "../arrays.js";
 import { finiteOr, nonNegative } from "../inputs.js";
-import { computeFire, FIRE_SEARCH_MAX_YEARS } from "./fire.js";
+import { computeFire, FIRE_SEARCH_MAX_YEARS, fireTargets } from "./fire.js";
+import { retirementPlan, type RetirementPlanInput } from "./fire-plan.js";
 import { HISTORICAL_RETURNS } from "../data/shiller-returns.js";
 import { mulberry32, normalGenerator, percentileSorted, type Rng } from "../random.js";
 
@@ -24,7 +32,7 @@ import { mulberry32, normalGenerator, percentileSorted, type Rng } from "../rand
  */
 export type ReturnModel = { kind: "lognormal" } | { kind: "historical"; stockShare: number };
 
-export interface MonteCarloInput {
+export interface MonteCarloInput extends RetirementPlanInput {
   annualExpenses: number;
   currentSavings: number;
   /** Monthly savings until FIRE; contributed as a lump sum at the end of each year. */
@@ -34,6 +42,10 @@ export interface MonteCarloInput {
   withdrawalRate: number;
   retirementYears: number;
   returnModel?: ReturnModel;
+  /** Spending cut (%) in the years after a drawdown; 0 or missing: fixed spending. */
+  guardrailCut?: number;
+  /** Drawdown (%) from the peak since retiring that triggers the cut. Default `DEFAULT_GUARDRAIL_DRAWDOWN`. */
+  guardrailDrawdown?: number;
 }
 
 export interface MonteCarloOptions {
@@ -77,6 +89,7 @@ export const MAX_VOLATILITY = 100;
 const MIN_RETURN = -99;
 export const HISTORICAL_BLOCK_YEARS = 10;
 export const SENSITIVITY_RATES: readonly number[] = [3, 3.5, 4, 4.5, 5];
+export const DEFAULT_GUARDRAIL_DRAWDOWN = 20;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -84,30 +97,54 @@ interface PathState {
   wealth: number;
   retiredAt: number | null;
   depletedAt: number | null;
+  /** Highest wealth at the start of a year since retiring (only tracked with a guardrail). */
+  peak: number;
+}
+
+/** What a life needs to know about the plan; built once per run (and per rate in the sensitivity table). */
+interface StepParams {
+  annualSavings: number;
+  /** Target to retire at the end of year t, for t = 0…`FIRE_SEARCH_MAX_YEARS`. */
+  targets: Float64Array;
+  /** Withdrawal at the start of year y once retired, for y = 1…horizon (index 0 unused). */
+  withdrawals: Float64Array;
+  /** The same with the guardrail's cut spending; `null` without a guardrail. */
+  cutWithdrawals: Float64Array | null;
+  /** Fraction of the peak below which the cut applies (1 − drawdown). */
+  cutBelow: number;
 }
 
 /**
  * Advances a life by one year at return `r` (mutates `state`); shared by the random lives and the
  * deterministic one so they follow the same rules.
  */
-function step(
-  state: PathState,
-  year: number,
-  r: number,
-  params: { annualSavings: number; annualExpenses: number; fireNumber: number },
-): void {
+function step(state: PathState, year: number, r: number, params: StepParams): void {
   if (state.retiredAt === null) {
     state.wealth = state.wealth * (1 + r) + params.annualSavings;
-    if (year <= FIRE_SEARCH_MAX_YEARS && state.wealth >= params.fireNumber) state.retiredAt = year;
+    // Plain indexing, not `itemAt`: this is the hot loop and `year` is in range by construction
+    // (the fallbacks never apply; if they did, they would never retire and withdraw nothing).
+    if (year <= FIRE_SEARCH_MAX_YEARS && state.wealth >= (params.targets[year] ?? Infinity)) {
+      state.retiredAt = year;
+      state.peak = state.wealth;
+    }
     return;
   }
   if (state.depletedAt !== null) return;
-  if (state.wealth < params.annualExpenses) {
+  const withdrawal =
+    params.cutWithdrawals === null ? (params.withdrawals[year] ?? 0) : guardedWithdrawal(state, year, params);
+  if (state.wealth < withdrawal) {
     state.wealth = 0;
     state.depletedAt = year;
     return;
   }
-  state.wealth = (state.wealth - params.annualExpenses) * (1 + r);
+  state.wealth = (state.wealth - withdrawal) * (1 + r);
+}
+
+/** The year's withdrawal under the guardrail: cut if the year starts too far below the peak. */
+function guardedWithdrawal(state: PathState, year: number, params: StepParams): number {
+  if (state.wealth > state.peak) state.peak = state.wealth;
+  else if (state.wealth < state.peak * params.cutBelow) return params.cutWithdrawals?.[year] ?? 0;
+  return params.withdrawals[year] ?? 0;
 }
 
 // every life always consumes the same number of returns: changing the retirement years (or the withdrawal
@@ -123,6 +160,12 @@ interface SimulationSetup {
   retirementYears: number;
   mean: number;
   horizon: number;
+  /** Other income and tax, as given (`fire-plan.ts` sanitises them). */
+  plan: RetirementPlanInput;
+  /** Withdrawal at the start of each retirement year, and with the guardrail's cut (see `StepParams`). */
+  withdrawals: Float64Array;
+  cutWithdrawals: Float64Array | null;
+  cutBelow: number;
   /** Fills one life's returns per call; the same seed gives the same sequence of lives. */
   drawPath: (out: Float64Array) => void;
 }
@@ -147,12 +190,48 @@ function setupSimulation(input: MonteCarloInput, options: MonteCarloOptions): Si
     ? historicalSampler(historical.returns, mulberry32(seed))
     : lognormalSampler(mean, sigma, mulberry32(seed));
   const horizon = FIRE_SEARCH_MAX_YEARS + retirementYears;
-  return { paths, annualExpenses, currentSavings, annualSavings, retirementYears, mean, horizon, drawPath };
+
+  const plan: RetirementPlanInput = {
+    currentAge: input.currentAge,
+    statePensionMonthly: input.statePensionMonthly,
+    statePensionAge: input.statePensionAge,
+    partTimeMonthly: input.partTimeMonthly,
+    partTimeUntilAge: input.partTimeUntilAge,
+    withdrawalGainShare: input.withdrawalGainShare,
+  };
+  const withdrawals = withdrawalSchedule(annualExpenses, plan, horizon);
+  // NaN counts as 0 and ±Infinity is clamped, as in `clampYears`.
+  const cut = clamp(input.guardrailCut || 0, 0, 100) / 100;
+  const cutWithdrawals = cut > 0 ? withdrawalSchedule(annualExpenses * (1 - cut), plan, horizon) : null;
+  const cutBelow = 1 - clamp((input.guardrailDrawdown ?? DEFAULT_GUARDRAIL_DRAWDOWN) || 0, 0, 100) / 100;
+  return {
+    paths,
+    annualExpenses,
+    currentSavings,
+    annualSavings,
+    retirementYears,
+    mean,
+    horizon,
+    plan,
+    withdrawals,
+    cutWithdrawals,
+    cutBelow,
+    drawPath,
+  };
+}
+
+/** `withdrawals[y]`: the plan's withdrawal in year y, for y = 1…`horizon`. */
+function withdrawalSchedule(spending: number, plan: RetirementPlanInput, horizon: number): Float64Array {
+  const { withdrawalAt } = retirementPlan(spending, plan);
+  const withdrawals = new Float64Array(horizon + 1);
+  for (let year = 1; year <= horizon; year++) withdrawals[year] = withdrawalAt(year);
+  return withdrawals;
 }
 
 /** FIRE at annual frequency so the contribution rules match this simulator's. */
 function fireFor(setup: SimulationSetup, withdrawalRate: number) {
   return computeFire({
+    ...setup.plan,
     annualExpenses: setup.annualExpenses,
     currentSavings: setup.currentSavings,
     savings: setup.annualSavings,
@@ -162,9 +241,25 @@ function fireFor(setup: SimulationSetup, withdrawalRate: number) {
   });
 }
 
-/** A life starting today: already retired if the savings cover the FIRE number. */
-function initialState(currentSavings: number, fireNumber: number): PathState {
-  return { wealth: currentSavings, retiredAt: currentSavings >= fireNumber ? 0 : null, depletedAt: null };
+/** The step parameters for one withdrawal rate. */
+function stepParams(setup: SimulationSetup, withdrawalRate: number): StepParams {
+  return {
+    annualSavings: setup.annualSavings,
+    targets: fireTargets(setup.annualExpenses, withdrawalRate, setup.plan),
+    withdrawals: setup.withdrawals,
+    cutWithdrawals: setup.cutWithdrawals,
+    cutBelow: setup.cutBelow,
+  };
+}
+
+/** A life starting today: already retired if the savings cover the target for retiring today. */
+function initialState(currentSavings: number, params: StepParams): PathState {
+  return {
+    wealth: currentSavings,
+    retiredAt: currentSavings >= itemAt(params.targets, 0) ? 0 : null,
+    depletedAt: null,
+    peak: currentSavings,
+  };
 }
 
 /** Success: reaching FIRE and the money lasting the whole retirement. */
@@ -176,11 +271,11 @@ function succeeded(state: PathState, retirementYears: number): boolean {
 
 export function simulateFire(input: MonteCarloInput, options: MonteCarloOptions = {}): MonteCarloResult {
   const setup = setupSimulation(input, options);
-  const { paths, annualExpenses, currentSavings, annualSavings, retirementYears, mean, horizon, drawPath } = setup;
+  const { paths, currentSavings, retirementYears, mean, horizon, drawPath } = setup;
 
   const fire = fireFor(setup, input.withdrawalRate);
   const fireNumber = fire.fireNumber;
-  const params = { annualSavings, annualExpenses, fireNumber };
+  const params = stepParams(setup, input.withdrawalRate);
 
   const returns = new Float64Array(DRAWS_PER_PATH);
   // wealthByYear[year][path]: each year is sorted to extract percentiles
@@ -191,7 +286,7 @@ export function simulateFire(input: MonteCarloInput, options: MonteCarloOptions 
   let successes = 0;
 
   for (let path = 0; path < paths; path++) {
-    const state = initialState(currentSavings, fireNumber);
+    const state = initialState(currentSavings, params);
     itemAt(wealthByYear, 0)[path] = state.wealth;
     drawPath(returns);
     for (let year = 1; year <= horizon; year++) {
@@ -205,7 +300,7 @@ export function simulateFire(input: MonteCarloInput, options: MonteCarloOptions 
   }
 
   // deterministic: same rules with a constant return
-  const reference = initialState(currentSavings, fireNumber);
+  const reference = initialState(currentSavings, params);
   const deterministicByYear = [reference.wealth];
   for (let year = 1; year <= horizon; year++) {
     step(reference, year, mean, params);
@@ -232,7 +327,8 @@ export function simulateFire(input: MonteCarloInput, options: MonteCarloOptions 
       p75: percentileSorted(sorted, 75),
       p90: percentileSorted(sorted, 90),
       deterministic: itemAt(deterministicByYear, year),
-      target: fireNumber,
+      // There is no target after the last year in which FIRE is searched for.
+      target: itemAt(params.targets, Math.min(year, FIRE_SEARCH_MAX_YEARS)),
     });
   }
 
@@ -314,27 +410,52 @@ export function withdrawalSensitivity(
 ): SensitivityRow[] {
   if (rates.length === 0) return [];
   const setup = setupSimulation(input, options);
-  const { paths, annualExpenses, currentSavings, annualSavings, retirementYears, horizon, drawPath } = setup;
-  const scenarios = rates.map((rate) => {
-    const fireNumber = fireFor(setup, rate).fireNumber;
-    return { rate, fireNumber, params: { annualSavings, annualExpenses, fireNumber }, successes: 0 };
-  });
+  const rows = rates.map((rate) => ({ rate, fireNumber: fireFor(setup, rate).fireNumber }));
+  const successes = replaySuccesses(
+    setup,
+    rates.map((rate) => stepParams(setup, rate)),
+  );
+  return rows.map((row, i) => ({ ...row, successRate: itemAt(successes, i) / setup.paths }));
+}
 
+/**
+ * Success probability if you retire when wealth reaches the classic target (spending / rate, as if
+ * there were no other income or tax) and then withdraw what the plan needs. Same lives as
+ * `simulateFire` with the same options. It shows the trade-off of the plan's own target, which
+ * retires as soon as the bridge to the pension is exactly funded: earlier, but with less margin.
+ * Without other income or tax it equals `simulateFire`'s `successRate`.
+ */
+export function classicTargetSuccessRate(input: MonteCarloInput, options: MonteCarloOptions = {}): number {
+  const setup = setupSimulation(input, options);
+  const params = {
+    ...stepParams(setup, input.withdrawalRate),
+    targets: fireTargets(setup.annualExpenses, input.withdrawalRate, {}),
+  };
+  return itemAt(replaySuccesses(setup, [params]), 0) / setup.paths;
+}
+
+/**
+ * Successful lives for each set of step parameters, replaying every drawn life for all of them (a
+ * life's returns do not depend on the parameters, see `DRAWS_PER_PATH`), without building the
+ * percentile series.
+ */
+function replaySuccesses(setup: SimulationSetup, scenarios: readonly StepParams[]): number[] {
+  const { paths, currentSavings, retirementYears, horizon, drawPath } = setup;
+  const successes = scenarios.map(() => 0);
   const returns = new Float64Array(DRAWS_PER_PATH);
   for (let path = 0; path < paths; path++) {
     drawPath(returns);
-    for (const scenario of scenarios) {
-      const state = initialState(currentSavings, scenario.fireNumber);
+    scenarios.forEach((params, i) => {
+      const state = initialState(currentSavings, params);
       for (let year = 1; year <= horizon; year++) {
-        step(state, year, itemAt(returns, year - 1), scenario.params);
+        step(state, year, itemAt(returns, year - 1), params);
         // The outcome is settled: depleted, never retiring (FIRE is only checked up to
         // FIRE_SEARCH_MAX_YEARS), or retirement fully lived. Later steps cannot change it.
         if (state.depletedAt !== null) break;
         if (state.retiredAt === null ? year >= FIRE_SEARCH_MAX_YEARS : year >= state.retiredAt + retirementYears) break;
       }
-      if (succeeded(state, retirementYears)) scenario.successes++;
-    }
+      if (succeeded(state, retirementYears)) successes[i] = itemAt(successes, i) + 1;
+    });
   }
-
-  return scenarios.map(({ rate, fireNumber, successes }) => ({ rate, fireNumber, successRate: successes / paths }));
+  return successes;
 }

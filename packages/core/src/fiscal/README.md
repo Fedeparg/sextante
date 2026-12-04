@@ -495,6 +495,14 @@ LIRPF).
 - `estimateSavingsTax(gain)`: the tax on an isolated gain (a loss gives 0), with the average and
   marginal rates; it relies on `savingsTax`. Used by the sale simulator and the summary in
   `realised-gains.ts`.
+- `grossUpForSavingsTax(net, gainSharePct)`: the gross withdrawal that leaves `net` after paying
+  the savings-scale tax on its gain share. Exact inversion bracket by bracket (inside a bracket
+  each gross euro nets `1 − share × rate`). Used by the FIRE and Monte Carlo calculators
+  (`calculators/fire-plan.ts`). Simplifying assumptions, stated in their explainers: the gain
+  share is constant across withdrawals; the withdrawal is the year's only savings income (no other
+  gains, dividends or interest, and no losses to offset under art. 49); the brackets apply to
+  amounts in today's euros, as if they were indexed (by law they are not, so over long horizons
+  the real tax is understated).
 
 ## `report-inputs.ts`
 

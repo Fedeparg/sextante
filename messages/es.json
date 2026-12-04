@@ -358,10 +358,24 @@
         "savings": "Cuánto ahorras e inviertes en cada periodo hasta alcanzar FIRE.",
         "annualReturn": "Rentabilidad anual descontada la inflación (rentabilidad 'real'). Suele estimarse en torno al 4-5%.",
         "withdrawalRate": "Qué porcentaje de tu patrimonio retiras cada año al jubilarte. La regla del 4% (Trinity) es el estándar prudente: una tasa mayor reduce el objetivo pero aumenta el riesgo de quedarte sin dinero.",
-        "savingsGrowth": "Si subes tu aportación cada año (con el sueldo o la inflación), indícalo. Déjalo en 0 si es fija."
+        "savingsGrowth": "Si subes tu aportación cada año (con el sueldo o la inflación), indícalo. Déjalo en 0 si es fija.",
+        "currentAge": "Sirve para situar en el tiempo la pensión y el trabajo parcial.",
+        "statePensionMonthly": "Lo que esperas cobrar de pensión, neto y en euros de hoy, por cada una de las 14 pagas. Se revaloriza con el IPC, así que en términos reales se mantiene. Desde la edad de cobro reduce lo que retiras de la cartera. Déjalo en 0 si no quieres contar con ella.",
+        "statePensionAge": "Desde 2027, la edad ordinaria de jubilación es de 67 años, o 65 si has cotizado al menos 38 años y 6 meses.",
+        "partTimeMonthly": "Ingresos netos al mes de un trabajo parcial una vez retirado (el llamado Barista FIRE), en euros de hoy. Reducen lo que retiras de la cartera hasta la edad que indiques. Déjalo en 0 si no piensas trabajar.",
+        "partTimeUntilAge": "Edad a la que dejas ese trabajo: desde ese año la cartera vuelve a cubrir ese gasto.",
+        "withdrawalGainShare": "Déjalo en 0 si no quieres contar impuestos. Si no, indica qué parte de cada euro que vendes es plusvalía (el resto es lo que aportaste y no tributa); una aproximación es (valor actual − lo aportado) ÷ valor actual de tu cartera. Esa plusvalía tributa en la base del ahorro: 19 % hasta 6.000 €, 21 % hasta 50.000 €, 23 % hasta 200.000 €, 27 % hasta 300.000 € y 30 % por encima. La cartera paga tu gasto más ese impuesto, así que el objetivo sube."
       },
       "savingsGrowth": "Crecimiento anual del ahorro (%)",
-      "monteCarloLink": "¿Y si el mercado no da la misma rentabilidad cada año? Pruébalo en el simulador Monte Carlo."
+      "monteCarloLink": "¿Y si el mercado no da la misma rentabilidad cada año? Pruébalo en el simulador Monte Carlo.",
+      "planTitle": "Ingresos e impuestos en el retiro",
+      "currentAge": "Edad actual",
+      "statePensionMonthly": "Pensión pública neta (€/mes, 14 pagas)",
+      "statePensionAge": "Edad de cobro de la pensión",
+      "partTimeMonthly": "Trabajo a tiempo parcial (€/mes netos)",
+      "partTimeUntilAge": "Trabajo parcial hasta la edad de",
+      "withdrawalGainShare": "Parte de cada retirada que es plusvalía (%)",
+      "planTargetNote": "Con pensión o trabajo parcial, el objetivo depende del año en que te retires (la línea del gráfico): el número FIRE es el del año en que lo alcanzas."
     },
     "simulador-montecarlo": {
       "title": "Simulador FIRE Monte Carlo",
@@ -390,9 +404,9 @@
       "seriesMedian": "Escenario mediano",
       "seriesDeterministic": "Sin volatilidad",
       "seriesTarget": "Objetivo FIRE",
-      "note": "Simulación orientativa de 5.000 escenarios, con rentabilidades aleatorias o con años reales del mercado de EE. UU. según el modelo elegido, en euros de hoy y sin impuestos ni comisiones. No predice el futuro ni es asesoramiento financiero.",
+      "note": "Simulación orientativa de 5.000 escenarios, con rentabilidades aleatorias o con años reales del mercado de EE. UU. según el modelo elegido, en euros de hoy y sin comisiones; los impuestos, solo si los activas. No predice el futuro ni es asesoramiento financiero.",
       "help": {
-        "annualExpenses": "Cuánto necesitas gastar al año, en euros de hoy, una vez seas libre financieramente. Es también lo que retiras cada año de jubilación.",
+        "annualExpenses": "Cuánto necesitas gastar al año, en euros de hoy, una vez seas libre financieramente. Es lo que retiras cada año de jubilación, menos la pensión o el trabajo parcial y más los impuestos si los activas.",
         "currentSavings": "El dinero que ya tienes invertido.",
         "monthlySavings": "Cuánto inviertes al mes hasta alcanzar FIRE. Se suma una vez al año.",
         "annualReturn": "Rentabilidad media anual descontada la inflación. Una cartera global de renta variable ha rondado el 5 % real a largo plazo.",
@@ -400,7 +414,15 @@
         "withdrawalRate": "Porcentaje del patrimonio que retiras el primer año de jubilación. Define tu número FIRE: con un 4 %, necesitas 25 veces tu gasto anual.",
         "retirementYears": "Cuántos años tiene que durar el dinero una vez te retiras. Si te jubilas a los 40, piensa en 50 o más.",
         "model": "El aleatorio sortea cada año con la media y la volatilidad que indiques. El histórico encadena tramos de 10 años reales ({from}–{to}), así que incluye crisis como las de 1929, 1973 o 2008 tal como ocurrieron.",
-        "stockShare": "Qué parte de la cartera va en acciones; el resto, en bonos del Tesoro a 10 años. Se reequilibra cada año."
+        "stockShare": "Qué parte de la cartera va en acciones; el resto, en bonos del Tesoro a 10 años. Se reequilibra cada año.",
+        "currentAge": "Sirve para situar en el tiempo la pensión y el trabajo parcial.",
+        "statePensionMonthly": "Lo que esperas cobrar de pensión, neto y en euros de hoy, por cada una de las 14 pagas. Se revaloriza con el IPC, así que en términos reales se mantiene. Desde la edad de cobro reduce lo que retiras de la cartera. Déjalo en 0 si no quieres contar con ella.",
+        "statePensionAge": "Desde 2027, la edad ordinaria de jubilación es de 67 años, o 65 si has cotizado al menos 38 años y 6 meses.",
+        "partTimeMonthly": "Ingresos netos al mes de un trabajo parcial una vez retirado (el llamado Barista FIRE), en euros de hoy. Reducen lo que retiras de la cartera hasta la edad que indiques. Déjalo en 0 si no piensas trabajar.",
+        "partTimeUntilAge": "Edad a la que dejas ese trabajo: desde ese año la cartera vuelve a cubrir ese gasto.",
+        "withdrawalGainShare": "Déjalo en 0 si no quieres contar impuestos. Si no, indica qué parte de cada euro que vendes es plusvalía (el resto es lo que aportaste y no tributa); una aproximación es (valor actual − lo aportado) ÷ valor actual de tu cartera. Esa plusvalía tributa en la base del ahorro: 19 % hasta 6.000 €, 21 % hasta 50.000 €, 23 % hasta 200.000 €, 27 % hasta 300.000 € y 30 % por encima. La cartera paga tu gasto más ese impuesto, así que el objetivo sube.",
+        "guardrailCut": "Gasto flexible: déjalo en 0 para un gasto fijo. Si no, en cada año de retiro que empieza con la cartera por debajo de su máximo desde que te retiraste más de lo que indiques abajo, gastas este porcentaje menos. La pensión y el trabajo parcial no se recortan. No cambia cuándo te retiras y mejora la probabilidad de éxito.",
+        "guardrailDrawdown": "Cuánto tiene que haber caído la cartera desde su máximo (desde que te retiraste) para que recortes. Con 20, recortas en los años que empiezan más de un 20 % por debajo."
       },
       "model": "Modelo de rentabilidades",
       "models": {
@@ -412,7 +434,18 @@
       "sensitivityRate": "Tasa de retiro",
       "sensitivityTarget": "Número FIRE",
       "historicalSource": "Datos históricos: Robert J. Shiller, «U.S. Stock Markets 1871-Present», rentabilidades reales de {from} a {to}. Es el mercado de EE. UU., uno de los que mejor han ido del mundo: el pasado no garantiza el futuro.",
-      "recalculating": "Recalculando…"
+      "recalculating": "Recalculando…",
+      "planTitle": "Ingresos e impuestos en el retiro",
+      "currentAge": "Edad actual",
+      "statePensionMonthly": "Pensión pública neta (€/mes, 14 pagas)",
+      "statePensionAge": "Edad de cobro de la pensión",
+      "partTimeMonthly": "Trabajo a tiempo parcial (€/mes netos)",
+      "partTimeUntilAge": "Trabajo parcial hasta la edad de",
+      "withdrawalGainShare": "Parte de cada retirada que es plusvalía (%)",
+      "guardrailCut": "Recorte del gasto tras una caída (%)",
+      "guardrailDrawdown": "Caída desde el máximo que activa el recorte (%)",
+      "planNote": "Con otros ingresos o impuestos te retiras en cuanto tu patrimonio cubre el objetivo de ese año, que solo financia justo los años hasta la pensión. Te retiras antes, pero con menos margen: cuanto mayor es la pensión, más puede bajar la probabilidad de éxito. Para más margen, baja la tasa de retiro o compárala con esperar al objetivo clásico.",
+      "classicSuccess": "Éxito si esperas al objetivo clásico (gasto ÷ tasa)"
     },
     "hipoteca-fija": {
       "title": "Calculadora de hipoteca a tipo fijo",

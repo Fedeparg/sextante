@@ -81,8 +81,10 @@ modelo histórico o la tabla.
 
 - Todo va en **euros de hoy**: la rentabilidad que pongas debe estar descontada la
   inflación.
-- No hay **impuestos ni comisiones**: si quieres margen, baja la rentabilidad.
-- El gasto es **fijo** y no hay pensión pública ni ingresos extra.
+- No hay **comisiones**: si quieres margen, baja la rentabilidad.
+- Los **impuestos** al retirar, la **pensión pública**, el **trabajo parcial** y el
+  **gasto flexible** son opcionales en el simulador y vienen desactivados (el bloque
+  de la cartera no los usa). Sin ellos, el gasto es fijo y no hay más ingresos.
 - Los escenarios usan una **semilla fija**: los mismos datos dan siempre el mismo
   resultado, lo que permite comparar cambios sin ruido.
 

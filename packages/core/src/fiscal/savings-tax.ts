@@ -50,3 +50,32 @@ export function estimateSavingsTax(gain: number): SavingsTaxEstimate {
     marginal: marginalRate(base, IRPF_SAVINGS_SCALE),
   };
 }
+
+/**
+ * Gross withdrawal whose after-tax amount is `net`, when `gainSharePct` % of every euro withdrawn is
+ * a realised capital gain (the rest returns cost basis, which is not taxed). Solves
+ * `gross − savingsTax(gain share × gross) = net` exactly, bracket by bracket: the net grows linearly
+ * inside each bracket (each extra gross euro nets `1 − share × rate`), so the bracket holding `net`
+ * is found and inverted. Assumes the withdrawal is the year's only savings income (no other gains,
+ * dividends or interest, and no losses to offset). A share ≤ 0 (or NaN) returns `net`
+ * unchanged and a share above 100 (or +Infinity) counts as 100; a need ≤ 0 (or NaN) withdraws nothing.
+ */
+export function grossUpForSavingsTax(net: number, gainSharePct: number): number {
+  if (!(net > 0)) return 0;
+  // NaN counts as 0 and ±Infinity is clamped, as in `clampYears` (inputs.ts).
+  const share = Math.min(1, Math.max(0, gainSharePct || 0) / 100);
+  if (share === 0) return net;
+
+  // Walk the brackets in gross terms: bracket [lower, upper] of gain spans gross [lower, upper] / share.
+  let grossAtLower = 0;
+  let netAtLower = 0;
+  for (const bracket of IRPF_SAVINGS_SCALE) {
+    const netPerGross = 1 - share * (bracket.rate / 100);
+    const grossAtUpper = (bracket.upTo ?? Infinity) / share;
+    const netAtUpper = netAtLower + (grossAtUpper - grossAtLower) * netPerGross;
+    if (net <= netAtUpper) return grossAtLower + (net - netAtLower) / netPerGross;
+    grossAtLower = grossAtUpper;
+    netAtLower = netAtUpper;
+  }
+  return net; // not reached: the last bracket is open-ended
+}
