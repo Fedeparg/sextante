@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # API image (NestJS). Node 24 LTS (we do not use odd/non-LTS versions).
-# Multi-stage: build (compiles + produces a self-contained deployable package with
-# `pnpm deploy`) -> slim runtime.
+# Multi-stage: deps (workspace install + @sextante/core) -> prod-deps (`pnpm deploy --prod`:
+# a self-contained production node_modules) and build (compiles the API) -> slim runtime.
 
 # ---- Shared base ----
 # Exact Node patch (same in the runtime stage): the deploy runs `up --build` without
@@ -14,8 +14,8 @@ RUN corepack enable
 # manifests are copied, so corepack uses the hash-pinned `packageManager` version.
 WORKDIR /app
 
-# ---- Build ----
-FROM base AS build
+# ---- Dependencies (workspace install for compiling) ----
+FROM base AS deps
 # Manifests first (caches the install).
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY apps/api/package.json ./apps/api/package.json
@@ -28,21 +28,29 @@ RUN pnpm config set store-dir /pnpm/store \
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter @sextante/api...
 
-# Source and compilation to dist. The API build first compiles @sextante/core
-# (logic shared with the frontend), whose `dist/` `pnpm deploy` then copies in.
+# @sextante/core (logic shared with the frontend), compiled to its `dist/`. Both the API build
+# and the production dependencies below start from here.
 COPY packages/core ./packages/core
-COPY apps/api ./apps/api
-RUN pnpm --filter @sextante/api build
+RUN pnpm --filter @sextante/core build
 
-# `pnpm deploy --prod` writes the package plus a SELF-CONTAINED node_modules (no symlinks to
-# the root store) into /app/deploy. `inject-workspace-packages` is set for this command only:
-# without it pnpm 10+ needs `--legacy`, whose node_modules also carries the workspace ROOT's
-# dependencies (Next, React, Recharts, the SWC binaries: ~390 MB the API never loads). With it,
-# deploy prunes the lockfile to the API's production closure, and @sextante/core is copied in
-# (its `dist/` + package.json) instead of linked. Development keeps the default (symlinked
+# ---- Production dependencies ----
+# Only depends on the manifests and @sextante/core, so an API source change reuses it.
+# `pnpm deploy --prod` writes a SELF-CONTAINED node_modules (no symlinks to the root store)
+# into /app/deploy; here apps/api holds only its package.json, so that is all it copies
+# besides node_modules. `inject-workspace-packages` is set for this command only: without it
+# pnpm 10+ needs `--legacy`, whose node_modules also carries the workspace ROOT's dependencies
+# (Next, React, Recharts, the SWC binaries: ~390 MB the API never loads). With it, deploy
+# prunes the lockfile to the API's production closure, and @sextante/core is copied in (its
+# `dist/` + package.json) instead of linked. Development keeps the default (symlinked
 # workspace packages): the setting is not written to pnpm-workspace.yaml.
+FROM deps AS prod-deps
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --config.inject-workspace-packages=true --filter @sextante/api deploy --prod /app/deploy
+
+# ---- Build ----
+FROM deps AS build
+COPY apps/api ./apps/api
+RUN pnpm --filter @sextante/api build
 
 # ---- Runtime ----
 FROM node:24.22.1-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS runtime
@@ -52,15 +60,14 @@ ENV NODE_ENV=production
 # Unprivileged: the Node base image ships the `node` user (uid 1000). Running as root would
 # give an RCE in the app full permissions inside the container (and over any mounted volume).
 # `--chown` on the COPY avoids an extra `chown` layer that would duplicate files.
-# Allowlist: `pnpm deploy` copies the WHOLE package (sources, tests, tooling, docs), and the
-# image only needs what `node dist/main.js` and `node dist/db/migrate.js` load. package.json
-# stays: it carries `"type": "module"` and the version /api/health reports. `drizzle/` stays:
-# the one-shot `migrate` service applies those .sql files. Dependencies first and the compiled
-# code last, so a source-only change leaves the node_modules layer identical.
-COPY --from=build --chown=node:node /app/deploy/package.json ./
-COPY --from=build --chown=node:node /app/deploy/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/deploy/drizzle ./drizzle
-COPY --from=build --chown=node:node /app/deploy/dist ./dist
+# Allowlist: the image only needs what `node dist/main.js` and `node dist/db/migrate.js`
+# load. package.json carries `"type": "module"` and the version /api/health reports; the
+# one-shot `migrate` service applies the .sql files in `drizzle/`. Dependencies first and the
+# compiled code last, so a source-only change leaves the node_modules layer untouched.
+COPY --from=prod-deps --chown=node:node /app/deploy/package.json ./
+COPY --from=prod-deps --chown=node:node /app/deploy/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/apps/api/drizzle ./drizzle
+COPY --from=build --chown=node:node /app/apps/api/dist ./dist
 USER node
 
 EXPOSE 3001
