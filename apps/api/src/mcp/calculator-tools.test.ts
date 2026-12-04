@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { computeFundCost } from '@sextante/core/calculators/comisiones-fondos';
 import { computeMortgage } from '@sextante/core/calculators/hipoteca';
+import { computeDebtPayoff } from '@sextante/core/calculators/plan-pago-deudas';
 import { simulateFire, type MonteCarloInput } from '@sextante/core/calculators/fire-montecarlo';
 import { estimateNetSalary } from '@sextante/core/fiscal/irpf';
 
@@ -101,6 +102,21 @@ describe('CALCULATORS', () => {
     expect(months[0]).toBe(0);
     expect(months.at(-1)).toBe(result.monthsToPayoff);
     expect(months.slice(0, -1).every((m) => m % 12 === 0)).toBe(true);
+  });
+
+  it('the debt payoff plan is the web one, with the monthly series summarised by year', () => {
+    const input = SAMPLES['plan-pago-deudas'] as Parameters<typeof computeDebtPayoff>[0];
+    const { series, ...web } = computeDebtPayoff(input);
+    const result = runCalculator('plan-pago-deudas', input) as typeof web & { yearlySeries: { month: number }[] };
+
+    expect(result).toMatchObject(web);
+    expect(result).not.toHaveProperty('series');
+    const months = result.yearlySeries.map((point) => point.month);
+    expect(months.at(-1)).toBe(series.at(-1)?.month);
+    expect(months.slice(0, -1).every((month) => month % 12 === 0)).toBe(true);
+    expect(() =>
+      runCalculator('plan-pago-deudas', { ...input, debts: Array.from({ length: 11 }, () => input.debts[0]) }),
+    ).toThrow(/debts/);
   });
 
   it('a debt that is never paid off returns monthsToPayoff null', () => {
