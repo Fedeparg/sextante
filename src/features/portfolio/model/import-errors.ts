@@ -15,7 +15,6 @@ export const importErrorKey = createApiErrorMapper({
     MALFORMED_CSV: "errorMalformed",
     TOO_MANY_ROWS: "errorTooManyRows",
     INVALID_ROW: "errorInvalidRow",
-    MIXED_CURRENCY: "errorMixedCurrency",
   },
   statuses: { 413: "errorTooLarge", 429: "errorRateLimit" },
   invalidFallback: "errorGeneric",

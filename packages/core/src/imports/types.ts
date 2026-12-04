@@ -133,7 +133,7 @@ export type ImportPlanPosition = {
   isin: string;
   name: string;
   assetClass: ImportedAssetClass | null;
-  /** Currency of the trades and of `resultingAvgPrice`. */
+  /** Currency of the trades and of `resultingAvgPrice`; empty for an instrument blocked whole. */
   currency: string;
   /** `create`: does not exist yet; `extend`: lots are added to the existing one. */
   action: "create" | "extend";

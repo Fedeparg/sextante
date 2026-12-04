@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type {
+  ImportBlockedInstrument,
   ImportedIncome,
   ImportedTrade,
   ImportFailureCode,
@@ -74,6 +75,9 @@ export class TradeImportPlanner {
         isDerivative: group.assetClass === 'derivative',
       });
     }
+
+    // Instruments the parser left out whole: shown with their reason, never half imported.
+    planned.push(...parsed.blocked.map((item) => blockedPlanRow(item)));
 
     return {
       broker: broker.broker,
@@ -229,4 +233,23 @@ export function summarizeSkipped(parsed: ImportParseResult): SkippedSummary[] {
   const counts = new Map<ImportSkipReason, number>();
   for (const row of parsed.skipped) counts.set(row.reason, (counts.get(row.reason) ?? 0) + 1);
   return [...counts].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
+}
+
+/** Plan row of an instrument the parser left out whole (`ImportParseResult.blocked`). */
+function blockedPlanRow(item: ImportBlockedInstrument): ImportPlanPosition {
+  return {
+    isin: item.isin,
+    name: item.name,
+    assetClass: null,
+    currency: '',
+    action: 'create',
+    newBuys: 0,
+    newSells: 0,
+    duplicates: 0,
+    currentQuantity: 0,
+    resultingQuantity: null,
+    resultingAvgPrice: null,
+    blockedBy: item.reason,
+    isDerivative: false,
+  };
 }

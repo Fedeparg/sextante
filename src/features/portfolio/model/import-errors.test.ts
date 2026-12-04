@@ -14,7 +14,6 @@ describe("importErrorKey", () => {
   it("translates the DEGIRO codes", () => {
     expect(importErrorKey(new ApiError(400, "NOT_DEGIRO"))).toBe("errorNotDegiro");
     expect(importErrorKey(new ApiError(400, "INVALID_ROW"))).toBe("errorInvalidRow");
-    expect(importErrorKey(new ApiError(400, "MIXED_CURRENCY"))).toBe("errorMixedCurrency");
   });
 
   it("a 400 without a known code is generic", () => {

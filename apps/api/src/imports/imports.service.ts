@@ -70,6 +70,18 @@ export class ImportsService {
       }
     }
 
+    for (const item of parsed.blocked) {
+      results.push({
+        isin: item.isin,
+        name: item.name,
+        status: 'failed',
+        lotsCreated: 0,
+        duplicates: 0,
+        quantity: null,
+        failure: item.reason,
+      });
+    }
+
     this.tasks.schedule(userId, created);
 
     // After the positions: a dividend is linked to the position of its ISIN, even a new one.

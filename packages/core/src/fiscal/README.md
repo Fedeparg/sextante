@@ -65,7 +65,7 @@ common-regime regions (comunidades autónomas de régimen común).
 - **Combination**: `generalGrossTax = stateScaleTax(BLG) + regionalScaleTax(BLG)` (general
   gross tax liability, cuota íntegra general, on the general taxable base, base liquidable
   general or BLG), with no 0.5 factor. Each tax is independent: `scaleTax(BLG) −
-  scaleTax(minimum)`, floored at zero separately.
+scaleTax(minimum)`, floored at zero separately.
 - **No "the region did not legislate" branch**: since 2011 the fallback application of the state
   rules to the regional rate no longer applies, and all 15 regions have their own scale.
 - **Savings base (base del ahorro)**: not a regional competence (arts. 66.1 and 76 LIRPF; it is
@@ -191,14 +191,14 @@ date of the units transferred). Source: https://www.boe.es/buscar/act.php?id=BOE
   dropped for being small.
 - **Two-month rule (two interpretations, pending review by the tax adviser; no DGT ruling found
   either way):**
-  - *Units received count as an acquisition on the transfer date.* Art. 94.1.a keeps their
+  - _Units received count as an acquisition on the transfer date._ Art. 94.1.a keeps their
     original date for the gain, but art. 33.5.f/g asks whether homogeneous units were acquired in
     the window around a loss, and in a transfer units of the destination are in fact subscribed
     then. The conservative reading is applied: a transfer into a fund within two months of a loss
     on that fund defers the loss, as a direct repurchase would (`wash-sale.ts`, `acquisitionsOf`).
     The more favourable reading (only the original dates count) would let a round trip through
     another fund sidestep the rule.
-  - *A deferred loss travels with the units that block it.* When units that block a loss are
+  - _A deferred loss travels with the units that block it._ When units that block a loss are
     transferred, the loss (pro rata to the units moved) moves to the destination pieces and is
     integrated when the destination sells them (art. 33.5, last paragraph: «a medida que se
     transmitan los valores o participaciones que permanezcan en el patrimonio», read with art.

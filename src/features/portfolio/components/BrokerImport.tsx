@@ -67,7 +67,7 @@ export default function BrokerImport({ broker, fileLabel }: Props) {
   // DEGIRO refuses the whole file over one row and says which: the message names the line.
   const errorLine = upload.error === null ? null : importErrorLine(upload.error);
   const errorMessage = (key: ImportErrorKey) =>
-    key === "errorInvalidRow" || key === "errorMixedCurrency"
+    key === "errorInvalidRow"
       ? errorLine === null
         ? errorText("errorGeneric")
         : t(key, { line: errorLine })

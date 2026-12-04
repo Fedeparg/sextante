@@ -1779,7 +1779,7 @@
           "fees": "La comisión de la operación y la de AutoFX se guardan como coste, convertidas a la divisa del valor con el tipo de cambio de la propia fila.",
           "notYet": "No se importan dividendos, intereses ni movimientos de efectivo: están en otro fichero (Estado de cuenta) que todavía no se lee.",
           "assetClass": "La exportación no dice si es una acción, un ETF o un fondo: indícalo en cada posición para que el informe de la Renta la ponga en su casilla.",
-          "strict": "Si alguna fila no se puede leer, no se importa nada y te decimos cuál: así ninguna posición se queda a medias."
+          "strict": "Si alguna fila no se puede leer, no se importa nada y te decimos cuál. Un valor que Sextante no sabe calcular (otra divisa, un bono, un evento corporativo) se deja fuera entero, con el motivo: así ninguna posición se queda a medias."
         }
       },
       "file": {
@@ -1792,7 +1792,6 @@
       "errorNotTradeRepublic": "Este fichero no parece una exportación de transacciones de Trade Republic. Comprueba que has elegido «Exportación de transacciones».",
       "errorNotDegiro": "Este fichero no parece una exportación de Transacciones de DEGIRO en español o en inglés. Comprueba que has elegido Transacciones (no Estado de cuenta) y el formato CSV.",
       "errorInvalidRow": "La fila {line} del fichero no se puede leer, así que no se ha importado nada. Comprueba que es la exportación de Transacciones sin modificar.",
-      "errorMixedCurrency": "En la fila {line}, un mismo ISIN aparece en otra divisa: haría falta una posición para cada una. No se ha importado nada.",
       "errorEmpty": "El fichero no contiene operaciones.",
       "errorMalformed": "El fichero no es un CSV válido.",
       "errorTooManyRows": "El fichero tiene demasiadas filas (el máximo es 20.000).",
@@ -1823,6 +1822,10 @@
           "NEGATIVE_QUANTITY": "Las ventas superan lo comprado: falta historial anterior. Esta posición no se importará.",
           "OVERFLOW": "La cantidad resultante es demasiado grande. Esta posición no se importará.",
           "CURRENCY_MISMATCH": "Ya tienes esta posición del mismo bróker en otra divisa. Esta posición no se importará.",
+          "MIXED_CURRENCY": "Aparece en dos divisas en el fichero: haría falta una posición para cada una. No se importará ninguna de sus operaciones.",
+          "UNSUPPORTED_CURRENCY": "Está en una divisa que Sextante no admite. No se importará ninguna de sus operaciones.",
+          "UNSUPPORTED_INSTRUMENT": "Su importe no es cantidad × precio (un bono cotizado en %, una opción): Sextante no puede calcularlo. No se importará ninguna de sus operaciones.",
+          "CORPORATE_ACTION": "Tiene un evento corporativo con participaciones (derechos, canjes) que Sextante no sabe aplicar. No se importará ninguna de sus operaciones.",
           "UNEXPECTED": "No se puede importar esta posición."
         },
         "confirm": "Importar {count, plural, one {# operación} other {# operaciones}}",
@@ -1869,6 +1872,10 @@
           "OVERFLOW": "La cantidad resultante es demasiado grande.",
           "CONFLICT": "Otra importación del mismo fichero se hizo a la vez. Vuelve a importarlo para completarla.",
           "CURRENCY_MISMATCH": "Ya tienes esta posición del mismo bróker en otra divisa.",
+          "MIXED_CURRENCY": "Aparece en dos divisas en el fichero.",
+          "UNSUPPORTED_CURRENCY": "Divisa no admitida.",
+          "UNSUPPORTED_INSTRUMENT": "Su importe no es cantidad × precio (bono, opción).",
+          "CORPORATE_ACTION": "Tiene un evento corporativo que Sextante no sabe aplicar.",
           "UNEXPECTED": "Error inesperado. Inténtalo de nuevo más tarde."
         },
         "pricesNote": "Los precios de las posiciones nuevas pueden tardar unos minutos en aparecer.",

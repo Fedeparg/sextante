@@ -1779,7 +1779,7 @@
           "fees": "The trade fee and the AutoFX fee are stored as costs, converted to the security's currency with the exchange rate of the row itself.",
           "notYet": "Dividends, interest and cash movements are not imported: they are in another file (Account statement) that is not read yet.",
           "assetClass": "The export does not say whether it is a share, an ETF or a fund: set it on each position so the tax return report puts it in the right box.",
-          "strict": "If any row cannot be read, nothing is imported and we tell you which one: that way no position is left half done."
+          "strict": "If any row cannot be read, nothing is imported and we tell you which one. A security Sextante cannot compute (another currency, a bond, a corporate event) is left out whole, with the reason: that way no position is left half done."
         }
       },
       "file": {
@@ -1792,7 +1792,6 @@
       "errorNotTradeRepublic": "This file does not look like a Trade Republic transaction export. Check that you picked \"Transaction export\".",
       "errorNotDegiro": "This file does not look like a DEGIRO Transactions export in Spanish or English. Check that you chose Transactions (not Account statement) and the CSV format.",
       "errorInvalidRow": "Row {line} of the file cannot be read, so nothing was imported. Check that it is the unmodified Transactions export.",
-      "errorMixedCurrency": "In row {line}, the same ISIN appears in another currency: each would need its own position. Nothing was imported.",
       "errorEmpty": "The file contains no transactions.",
       "errorMalformed": "The file is not a valid CSV.",
       "errorTooManyRows": "The file has too many rows (the maximum is 20,000).",
@@ -1823,6 +1822,10 @@
           "NEGATIVE_QUANTITY": "Sales exceed purchases: earlier history is missing. This position will not be imported.",
           "OVERFLOW": "The resulting quantity is too large. This position will not be imported.",
           "CURRENCY_MISMATCH": "You already have this position at the same broker in another currency. This position will not be imported.",
+          "MIXED_CURRENCY": "It appears in two currencies in the file: each would need its own position. None of its trades will be imported.",
+          "UNSUPPORTED_CURRENCY": "It is in a currency Sextante does not support. None of its trades will be imported.",
+          "UNSUPPORTED_INSTRUMENT": "Its amount is not quantity × price (a bond quoted in %, an option): Sextante cannot compute it. None of its trades will be imported.",
+          "CORPORATE_ACTION": "It has a corporate event with units (rights, exchanges) that Sextante cannot apply. None of its trades will be imported.",
           "UNEXPECTED": "This position cannot be imported."
         },
         "confirm": "Import {count, plural, one {# transaction} other {# transactions}}",
@@ -1869,6 +1872,10 @@
           "OVERFLOW": "The resulting quantity is too large.",
           "CONFLICT": "Another import of the same file ran at the same time. Import it again to complete it.",
           "CURRENCY_MISMATCH": "You already have this position at the same broker in another currency.",
+          "MIXED_CURRENCY": "It appears in two currencies in the file.",
+          "UNSUPPORTED_CURRENCY": "Unsupported currency.",
+          "UNSUPPORTED_INSTRUMENT": "Its amount is not quantity × price (a bond, an option).",
+          "CORPORATE_ACTION": "It has a corporate event Sextante cannot apply.",
           "UNEXPECTED": "Unexpected error. Please try again later."
         },
         "pricesNote": "Prices for the new positions may take a few minutes to appear.",

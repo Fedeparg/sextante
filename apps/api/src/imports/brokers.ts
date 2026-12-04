@@ -33,7 +33,6 @@ const DEGIRO_MESSAGES: Record<DegiroParseErrorCode, string> = {
   NOT_DEGIRO: 'El fichero no es una exportación de transacciones de DEGIRO',
   TOO_MANY_ROWS: 'El fichero tiene demasiadas filas',
   INVALID_ROW: 'Hay una fila que no se puede leer: no se ha importado nada',
-  MIXED_CURRENCY: 'Un mismo ISIN aparece en dos divisas: no se ha importado nada',
 };
 
 export const TRADE_REPUBLIC_IMPORT: BrokerImport = {
