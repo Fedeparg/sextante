@@ -4,7 +4,7 @@
 # a self-contained production node_modules) and build (compiles the API) -> slim runtime.
 
 # ---- Shared base ----
-# Exact Node patch (same in the runtime stage): the deploy runs `up --build` without
+# Exact Node patch (same in the runtime stage): the deploy runs `compose build` without
 # `--pull`, so a floating `24-slim` would keep the cached base and never get runtime fixes.
 FROM node:24.22.1-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS base
 ENV CI=true
