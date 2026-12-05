@@ -192,7 +192,7 @@ services:
   analytics:
     # Pinned version: the tracker and the send route (/api/send) are part of the
     # contract with next.config's rewrites; a version bump gets tested first.
-    image: ghcr.io/umami-software/umami:3.4.1@sha256:e69d1a7932e9dab0fc523edc7be1f3a53f3c261f57856fc2167ae74a8fc022e8
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
     restart: unless-stopped
     init: true
     environment:
