@@ -324,11 +324,11 @@ too.
 - **A deployment is green only when `api` and `web` are healthy.** The job polls their
   Docker healthchecks for up to 3 minutes each and fails (printing the last log lines) if
   either does not get there. If `api` never gets healthy, the job stops before touching
-  `web`, so the previous `web` keeps serving pages. The healthchecks run every 5 minutes
+  `web`, so the previous `web` keeps serving pages. The healthchecks run every minute
   (to keep the idle CPU of a shared host low), but every 5 s while a container is starting
   (`start_period: 2m` + `start_interval: 5s`, Docker Engine 25 or later), so the wait above
   still ends at the first successful probe. Once running, a service that breaks is flagged
-  `unhealthy` after about 15 minutes (3 failed probes).
+  `unhealthy` after about 2 minutes (2 failed probes).
 - **Rolling back:**
   - *Fast, no rebuild:* each deployment keeps, as `:previous`, the image the healthy
     running container had before it started (a failed deployment therefore does not

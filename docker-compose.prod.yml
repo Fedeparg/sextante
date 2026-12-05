@@ -29,13 +29,13 @@ x-api-image: &api-image
     context: .
     dockerfile: apps/api/Dockerfile
 
-# Healthchecks: `interval: 5m` is deliberate. Nothing here restarts on `unhealthy` (the
-# status only gates `depends_on: condition: service_healthy`, the deploy's wait loops and
-# monitoring), so a frequent probe only burns CPU wakeups on a shared box; the `api` and
-# `web` probes start a whole Node process each time. `start_period` + `start_interval`
-# (Docker Engine >= 25) probe every 5 s while a container is starting and mark it healthy
-# at the first success, so startup and deploy gating stay as fast as with a short
-# interval. After that a broken service turns unhealthy after retries x interval (~15 min).
+# Healthchecks: one probe per minute instead of every 10-15 s. Nothing here restarts on
+# `unhealthy` (the status only gates `depends_on: condition: service_healthy`, the deploy's
+# wait loops and monitoring), and each probe costs a Docker exec (plus a whole Node process
+# for `api` and `web`) on a shared box. `start_period` + `start_interval` (Docker Engine
+# >= 25) probe every 5 s while a container is starting and mark it healthy at the first
+# success, so startup and deploy gating stay as fast as with a short interval. A service
+# that breaks while running turns unhealthy after retries x interval = ~2 min (+ timeout).
 services:
   postgres:
     image: postgres:17.11-alpine@sha256:e5d2edd28b1f8d40a0a6c0c9cdc545b19b56a0d5d88f94bc11a97d970d4700d0
@@ -48,9 +48,9 @@ services:
       - sextante_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-sextante} -d ${POSTGRES_DB:-sextante}']
-      interval: 5m
+      interval: 60s
       timeout: 5s
-      retries: 3
+      retries: 2
       start_period: 2m
       start_interval: 5s
 
@@ -110,9 +110,9 @@ services:
           '-e',
           "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
-      interval: 5m
+      interval: 60s
       timeout: 5s
-      retries: 3
+      retries: 2
       start_period: 2m
       start_interval: 5s
 
@@ -162,9 +162,9 @@ services:
           '-e',
           "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
-      interval: 5m
+      interval: 60s
       timeout: 5s
-      retries: 3
+      retries: 2
       start_period: 2m
       start_interval: 5s
 
@@ -183,9 +183,9 @@ services:
       - sextante_analytics_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U umami -d umami']
-      interval: 5m
+      interval: 60s
       timeout: 5s
-      retries: 3
+      retries: 2
       start_period: 2m
       start_interval: 5s
 
