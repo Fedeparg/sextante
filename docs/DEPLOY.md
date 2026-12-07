@@ -49,8 +49,8 @@ push to main ─▶ ci (GitHub runners) ─▶ green? ─▶ deploy ─▶ self-
 >       (the default, *first-time contributors*, stops asking for approval as
 >       soon as someone has had a contribution accepted).
 >    2. Register the runner in **ephemeral** mode (`EPHEMERAL=1`).
->    3. Move the secrets to a `production` **Environment** with *required
->       reviewers*, and add `environment: production` to the deploy job.
+>    3. Keep the secrets in the `production` **Environment** (§2; the deploy job
+>       already uses it) and add *required reviewers* to it.
 >    4. Give the runner's PAT the **minimum** scope that lets it register.
 
 ---
@@ -90,9 +90,21 @@ Notes:
 
 ## 2. GitHub Secrets
 
-In the repo: **Settings → Secrets and variables → Actions → New repository secret**
-(or, better, in a `production` *Environment*). The workflow writes them to an
-ephemeral `.env` with mode 600 and deletes it at the end.
+Store them in the **`production` Environment** (**Settings → Environments →
+production → Environment secrets**), not as repository secrets. The deploy job
+declares `environment: production`, and the environment's deployment branch policy
+only allows `main`, so a workflow on any other branch cannot read them. The workflow
+writes them to an ephemeral `.env` with mode 600 and deletes it at the end.
+
+Moving existing repository-level secrets/variables into the environment (secret values
+cannot be read back, so re-enter them from your password manager):
+
+1. **Settings → Environments → production**: add each secret below under *Environment
+   secrets* and each variable under *Environment variables*.
+2. Run the `deploy` workflow (or merge to `main`) and check it succeeds.
+3. Only then delete the repository-level copies (**Settings → Secrets and variables →
+   Actions**). Jobs in an environment see both levels (the environment value wins), so
+   nothing breaks while both exist.
 
 | Secret | What it is | How to generate it |
 |---|---|---|
