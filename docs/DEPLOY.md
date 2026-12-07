@@ -131,7 +131,7 @@ Umami (see §7); when empty, the tracker is not loaded.
 > session. Set it once.
 
 > With `NODE_ENV=production` the API **refuses to start** if `JWT_SECRET` is the
-> development one or shorter than 32 characters, if `COOKIE_SECURE` is not `true`,
+> development one or shorter than 44 characters, if `COOKIE_SECURE` is not `true`,
 > if `APP_URL` does not start with `https://` or if `EMAIL_TRANSPORT` is not
 > `resend` (the dev transport logs magic links) (`apps/api/src/config/env.ts`).
 
@@ -324,7 +324,11 @@ too.
 - **A deployment is green only when `api` and `web` are healthy.** The job polls their
   Docker healthchecks for up to 3 minutes each and fails (printing the last log lines) if
   either does not get there. If `api` never gets healthy, the job stops before touching
-  `web`, so the previous `web` keeps serving pages.
+  `web`, so the previous `web` keeps serving pages. The healthchecks run every minute
+  (to keep the idle CPU of a shared host low), but every 5 s while a container is starting
+  (`start_period: 2m` + `start_interval: 5s`, Docker Engine 25 or later), so the wait above
+  still ends at the first successful probe. Once running, a service that breaks is flagged
+  `unhealthy` after about 2 minutes (2 failed probes).
 - **Rolling back:**
   - *Fast, no rebuild:* each deployment keeps, as `:previous`, the image the healthy
     running container had before it started (a failed deployment therefore does not

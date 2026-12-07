@@ -47,6 +47,11 @@ const GROUP_COLUMNS: Record<NonNullable<FieldGroup["columns"]>, string> = {
   3: "sm:grid-cols-2 lg:grid-cols-3",
 };
 
+/** Heading of a group of fields; also used inside a field grid (with `col-span-full`). */
+export function FieldGroupTitle({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <h3 className={`text-xs font-semibold uppercase tracking-wide text-muted ${className}`.trim()}>{children}</h3>;
+}
+
 export default function CalculatorLayout(props: Props) {
   const { results, notice, summary } = props;
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -85,7 +90,7 @@ export default function CalculatorLayout(props: Props) {
             <div className="grid gap-6 rounded-xl border border-border bg-surface p-5">
               {props.groups.map((group, index) => (
                 <section key={group.id} className={`grid gap-3${index > 0 ? " border-t border-border pt-5" : ""}`}>
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{group.title}</h3>
+                  <FieldGroupTitle>{group.title}</FieldGroupTitle>
                   <div className={`grid gap-4 ${GROUP_COLUMNS[group.columns ?? 2]}`}>{group.fields}</div>
                 </section>
               ))}

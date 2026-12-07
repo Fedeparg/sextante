@@ -4,6 +4,7 @@ import { useDeferredValue, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { firstItem, lastItem } from "@sextante/core/arrays";
 import {
+  classicTargetSuccessRate,
   MAX_RETIREMENT_YEARS,
   MAX_VOLATILITY,
   SENSITIVITY_RATES,
@@ -21,6 +22,12 @@ import TimeSeriesChart from "@/shared/charts/TimeSeriesChart";
 import CalculatorLayout from "@/features/calculators/components/CalculatorLayout";
 import { useBoundNumberField, useBoundOptionField } from "./CalculatorState";
 import NumField from "./NumField";
+import {
+  GuardrailFields,
+  RetirementPlanFields,
+  useGuardrailFields,
+  useRetirementPlanFields,
+} from "./RetirementPlanFields";
 import { useInputs } from "./use-inputs";
 
 const MODELS = ["lognormal", "historical"] as const;
@@ -79,15 +86,21 @@ export default function MonteCarloCalculator() {
     model,
     stockShare,
   });
+  const retirement = useRetirementPlanFields();
+  const spending = useGuardrailFields();
+  const { plan } = retirement;
+  const { guardrail } = spending;
   const latestInputs = useMemo(() => {
     const { model: modelKind, stockShare: share, ...rest } = fields;
     return {
       ...rest,
+      ...plan,
+      ...guardrail,
       returnModel: (modelKind === "historical"
         ? { kind: "historical", stockShare: share }
         : { kind: "lognormal" }) satisfies ReturnModel,
     };
-  }, [fields]);
+  }, [fields, plan, guardrail]);
   const inputs = useDeferredValue(latestInputs);
   // While the deferred value lags behind the latest keystroke, what is shown belongs to the
   // previous input: it is flagged and dimmed so nobody reads a stale result as the new one.
@@ -102,6 +115,9 @@ export default function MonteCarloCalculator() {
     const chosen = { rate: inputs.withdrawalRate, fireNumber: result.fireNumber, successRate: result.successRate };
     return [...presets, chosen].sort((a, b) => a.rate - b.rate);
   }, [inputs, result]);
+  // Only with a plan: the success of waiting for the classic target, on the headline's lives.
+  const planActive = retirement.active;
+  const classicSuccess = useMemo(() => (planActive ? classicTargetSuccessRate(inputs) : null), [inputs, planActive]);
 
   const { p10, p50, p90 } = result.yearsToFire;
   const medianLabel = p50 === null ? t("notReached") : p50 === 0 ? t("alreadyFree") : t("years", { years: p50 });
@@ -145,6 +161,8 @@ export default function MonteCarloCalculator() {
           )}
           <NumField field={withdrawalRate} step={0.1} min={1} max={100} />
           <NumField field={retirementYears} step={1} min={0} max={MAX_RETIREMENT_YEARS} />
+          <RetirementPlanFields fields={retirement.fields} />
+          <GuardrailFields fields={spending.fields} />
         </>
       }
       results={
@@ -157,7 +175,11 @@ export default function MonteCarloCalculator() {
             <Stat label={t("medianYears")} value={medianLabel} />
             <Stat label={t("reachRate")} value={formatPercent(result.reachRate * 100)} />
             <Stat label={t("survivalRate")} value={formatPercent(result.survivalRate * 100)} />
+            {classicSuccess !== null && (
+              <Stat label={t("classicSuccess")} value={formatPercent(classicSuccess * 100)} />
+            )}
           </div>
+          {classicSuccess !== null && <p className="text-sm text-muted">{t("planNote")}</p>}
 
           <p className="text-sm text-muted">
             {rangeLabel && <>{rangeLabel} </>}

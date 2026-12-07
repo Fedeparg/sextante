@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { validateIncomeForm, validateLotForm, validatePendingBalances, validatePositionForm } from "./form-validation";
+import {
+  validateIncomeForm,
+  validateLotForm,
+  validatePendingBalances,
+  validatePositionForm,
+  validateTransferForm,
+  NEW_FUND,
+} from "./form-validation";
 
 describe("validatePositionForm", () => {
   it("accepts comma or dot and a price of 0", () => {
@@ -84,5 +91,51 @@ describe("validatePendingBalances", () => {
       duplicated: false,
       amounts: null,
     });
+  });
+});
+
+describe("validateTransferForm", () => {
+  const valid = {
+    destination: "x",
+    newTicker: "",
+    newName: "",
+    quantity: "4",
+    receivedQuantity: "40,5",
+    fees: "",
+    tradedAt: "2026-02-01",
+  };
+
+  it("reads both quantities, empty fees as 0 and an existing destination", () => {
+    expect(validateTransferForm(valid)).toEqual({
+      toPositionId: "x",
+      quantity: 4,
+      receivedQuantity: 40.5,
+      fees: 0,
+      tradedAt: "2026-02-01",
+    });
+  });
+
+  it("a new destination fund needs its symbol; the name is optional", () => {
+    const fresh = { ...valid, destination: NEW_FUND, newTicker: " IE00B03HCZ61 ", newName: "" };
+    expect(validateTransferForm(fresh)).toEqual({
+      newFund: { ticker: "IE00B03HCZ61" },
+      quantity: 4,
+      receivedQuantity: 40.5,
+      fees: 0,
+      tradedAt: "2026-02-01",
+    });
+    expect(validateTransferForm({ ...fresh, newName: " Vanguard " })?.newFund).toEqual({
+      ticker: "IE00B03HCZ61",
+      name: "Vanguard",
+    });
+    expect(validateTransferForm({ ...fresh, newTicker: " " })).toBeNull();
+  });
+
+  it("needs a destination, two positive quantities, non-negative fees and a date", () => {
+    expect(validateTransferForm({ ...valid, destination: "" })).toBeNull();
+    expect(validateTransferForm({ ...valid, quantity: "0" })).toBeNull();
+    expect(validateTransferForm({ ...valid, receivedQuantity: "" })).toBeNull();
+    expect(validateTransferForm({ ...valid, fees: "-1" })).toBeNull();
+    expect(validateTransferForm({ ...valid, tradedAt: "" })).toBeNull();
   });
 });

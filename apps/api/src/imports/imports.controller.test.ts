@@ -144,6 +144,37 @@ describe('ImportsController (HTTP)', () => {
     expect(await second.json()).toMatchObject({ totals: { lotsCreated: 0, duplicates: 1 } });
   });
 
+  it('serves the DEGIRO export on its own route, with the line of an unreadable row', async () => {
+    const header =
+      'Fecha,Hora,Producto,ISIN,Bolsa de referencia,Centro de ejecución,Número,Precio,,Valor local,,Valor EUR,Tipo de cambio,Comisión AutoFX,Costes de transacción y/o externos EUR,Total EUR,ID Orden,';
+    const buy = `02-01-2024,09:00,EXAMPLE FUND,ZZ0000000009,EAM,XAMS,2,"10,0000",EUR,"-20,00",EUR,"-20,00",,"0,00","-1,00","-21,00",o-1,`;
+    const degiro = (path: 'preview' | 'confirm', body: string) =>
+      fetch(`${baseUrl.replace('trade-republic', 'degiro')}/${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'text/csv', cookie },
+        body,
+      });
+
+    const preview = await degiro('preview', `${header}\n${buy}\n`);
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({ broker: 'DEGIRO', positions: [{ isin: 'ZZ0000000009' }] });
+
+    const broken = await degiro('confirm', `${header}\n${buy}\n${buy.replace('02-01-2024', '31-02-2024')}\n`);
+    expect(broken.status).toBe(400);
+    expect(await broken.json()).toMatchObject({ code: 'INVALID_ROW', line: 3 });
+    expect(await db.select().from(positions)).toEqual([]);
+    expect(await degiro('preview', `${header}\n${buy}\n`).then((r) => r.status)).toBe(200);
+    expect(
+      (
+        await fetch(`${baseUrl.replace('trade-republic', 'degiro')}/preview`, {
+          method: 'POST',
+          headers: { 'content-type': 'text/csv' },
+          body: buy,
+        })
+      ).status,
+    ).toBe(401);
+  });
+
   it('rate-limits requests per minute (429)', async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 12; i++) {

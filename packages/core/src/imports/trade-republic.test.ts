@@ -109,6 +109,8 @@ describe("parseTradeRepublicCsv — synthetic export", () => {
       isin: "ZZ00EXAMPL01",
       name: "Example World ETF Acc",
       assetClass: "fund",
+      // Trade Republic trades are always in euros (other currencies are skipped).
+      currency: "EUR",
       kind: "buy",
       quantity: "1.234568",
       price: "81.05",
@@ -209,6 +211,7 @@ describe("parseTradeRepublicCsv — synthetic export", () => {
     for (const trade of result.trades) {
       expect(Object.keys(trade).sort()).toEqual([
         "assetClass",
+        "currency",
         "executedAt",
         "externalId",
         "fees",

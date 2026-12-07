@@ -3,6 +3,7 @@
 // the API applies (it is the one that decides); here they only enable the button and warn.
 
 import { withholdingsFitGross } from "@sextante/core/fiscal/income";
+import type { TransferPayload } from "@sextante/core/portfolio/types";
 import { parseDecimalInput } from "@/shared/format/number-input";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -45,6 +46,39 @@ export function validateLotForm(values: {
   const fees = optionalDecimal(values.fees, 0);
   const valid = isPositive(quantity) && isNonNegative(price) && isNonNegative(fees) && ISO_DAY.test(values.tradedAt);
   return valid ? { quantity, price, fees } : null;
+}
+
+/** Value of the destination choice that means "a fund I do not hold yet". */
+export const NEW_FUND = "new";
+
+/**
+ * A fund transfer: destination (an existing position id, or `NEW_FUND` with its symbol and an
+ * optional name), units out and units in (they differ: each fund has its own net asset value),
+ * fees (empty = 0) and date. `null` if anything is missing or invalid.
+ */
+export function validateTransferForm(values: {
+  destination: string;
+  newTicker: string;
+  newName: string;
+  quantity: string;
+  receivedQuantity: string;
+  fees: string;
+  tradedAt: string;
+}): TransferPayload | null {
+  const quantity = decimalOrNaN(values.quantity);
+  const receivedQuantity = decimalOrNaN(values.receivedQuantity);
+  const fees = optionalDecimal(values.fees, 0);
+  const amountsValid =
+    isPositive(quantity) && isPositive(receivedQuantity) && isNonNegative(fees) && ISO_DAY.test(values.tradedAt);
+  if (!amountsValid || values.destination === "") return null;
+
+  const amounts = { quantity, receivedQuantity, fees, tradedAt: values.tradedAt };
+  if (values.destination !== NEW_FUND) return { toPositionId: values.destination, ...amounts };
+
+  const ticker = values.newTicker.trim();
+  const name = values.newName.trim();
+  if (ticker === "") return null;
+  return { newFund: name ? { ticker, name } : { ticker }, ...amounts };
 }
 
 /** What is sent for an income entry after validating the text fields. */

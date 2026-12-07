@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 
 import { PricesModule } from '../prices/prices.module.js';
+import { FundTransfersController } from './fund-transfers.controller.js';
+import { FundTransfersService } from './fund-transfers.service.js';
 import { PositionLotsController } from './position-lots.controller.js';
 import { PositionLotsService } from './position-lots.service.js';
 import { PositionsController } from './positions.controller.js';
@@ -15,8 +17,8 @@ import { SessionModule } from '../auth/session.module.js';
  */
 @Module({
   imports: [PricesModule, SessionModule],
-  controllers: [PositionsController, PositionLotsController],
-  providers: [PositionsService, PositionLotsService, AssetClassBackfillService],
+  controllers: [PositionsController, PositionLotsController, FundTransfersController],
+  providers: [PositionsService, PositionLotsService, FundTransfersService, AssetClassBackfillService],
   // Reused by the GDPR export (GET /auth/account/export) and the MCP lot tools.
   exports: [PositionsService, PositionLotsService, AssetClassBackfillService],
 })

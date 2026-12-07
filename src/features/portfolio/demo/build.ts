@@ -167,6 +167,9 @@ export function buildDemoPortfolio(): DemoPortfolio {
       ...trade,
       note: null,
       createdAt: instant(trade.tradedAt),
+      // The demo has no fund transfers (traspasos).
+      transferId: null,
+      counterpartPositionId: null,
     })),
   );
 

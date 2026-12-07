@@ -147,8 +147,9 @@ export function registerWriteTools(runner: ToolRunner, deps: WriteToolDeps): voi
       description:
         "Deletes a recorded trade and recalculates the position's quantity and average price " +
         'from the remaining ones. This cannot be undone: it fixes recording mistakes and is not ' +
-        'the way to record a sell (for that, `add_position_lot` with kind "sell"). Requires ' +
-        'write permission.',
+        'the way to record a sell (for that, `add_position_lot` with kind "sell"). Deleting either ' +
+        'leg of a fund transfer (`transfer_out`/`transfer_in`) deletes both and recalculates both ' +
+        'positions. Requires write permission.',
       inputSchema: {
         positionId: z.uuid().describe('Id of the position.'),
         lotId: z.uuid().describe('Id of the lot to delete.'),

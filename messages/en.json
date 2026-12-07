@@ -358,10 +358,24 @@
         "savings": "How much you save and invest each period until you reach FIRE.",
         "annualReturn": "Annual return after inflation (the 'real' return). Often estimated around 4-5%.",
         "withdrawalRate": "The percentage of your wealth you withdraw each year in retirement. The 4% rule (Trinity) is the prudent standard: a higher rate lowers the target but raises the risk of running out of money.",
-        "savingsGrowth": "If you raise your contribution each year (with salary or inflation), enter it. Leave at 0 if fixed."
+        "savingsGrowth": "If you raise your contribution each year (with salary or inflation), enter it. Leave at 0 if fixed.",
+        "currentAge": "Places the pension and the part-time work in time.",
+        "statePensionMonthly": "The pension you expect, net and in today's euros, for each of the 14 yearly payments. It is indexed to the CPI, so it keeps its value in real terms. From the starting age it reduces what you withdraw from the portfolio. Leave it at 0 if you don't want to count on it.",
+        "statePensionAge": "From 2027, the ordinary retirement age is 67, or 65 if you have contributed for at least 38 years and 6 months.",
+        "partTimeMonthly": "Net monthly income from part-time work once retired (so-called Barista FIRE), in today's euros. It reduces what you withdraw from the portfolio until the age you set. Leave it at 0 if you don't plan to work.",
+        "partTimeUntilAge": "The age at which you stop that work: from that year the portfolio covers that spending again.",
+        "withdrawalGainShare": "Leave it at 0 to ignore taxes. Otherwise, enter how much of each euro you sell is gain (the rest is what you put in and is not taxed); one estimate is (current value − amount contributed) ÷ current value of your portfolio. That gain is taxed in the savings base: 19% up to €6,000, 21% up to €50,000, 23% up to €200,000, 27% up to €300,000 and 30% above. The portfolio pays your spending plus that tax, so the target rises."
       },
       "savingsGrowth": "Annual savings growth (%)",
-      "monteCarloLink": "What if the market doesn't return the same every year? Try the Monte Carlo simulator."
+      "monteCarloLink": "What if the market doesn't return the same every year? Try the Monte Carlo simulator.",
+      "planTitle": "Income and taxes in retirement",
+      "currentAge": "Current age",
+      "statePensionMonthly": "Net state pension (€/month, 14 payments)",
+      "statePensionAge": "Pension starting age",
+      "partTimeMonthly": "Part-time work (€/month, net)",
+      "partTimeUntilAge": "Part-time work until age",
+      "withdrawalGainShare": "Share of each withdrawal that is gain (%)",
+      "planTargetNote": "With a pension or part-time work, the target depends on the year you retire (the chart line): the FIRE number is the one for the year you reach it."
     },
     "simulador-montecarlo": {
       "title": "FIRE Monte Carlo simulator",
@@ -390,9 +404,9 @@
       "seriesMedian": "Median scenario",
       "seriesDeterministic": "No volatility",
       "seriesTarget": "FIRE target",
-      "note": "Indicative simulation of 5,000 scenarios, using random returns or real years of the US market depending on the chosen model, in today's euros and without taxes or fees. It does not predict the future and is not financial advice.",
+      "note": "Indicative simulation of 5,000 scenarios, using random returns or real years of the US market depending on the chosen model, in today's euros and without fees; taxes only if you turn them on. It does not predict the future and is not financial advice.",
       "help": {
-        "annualExpenses": "How much you need to spend per year, in today's euros, once financially independent. It is also what you withdraw each year in retirement.",
+        "annualExpenses": "How much you need to spend per year, in today's euros, once financially independent. It is what you withdraw each year in retirement, less the pension or part-time work and plus taxes if you turn them on.",
         "currentSavings": "The money you already have invested.",
         "monthlySavings": "How much you invest per month until you reach FIRE. It is added once a year.",
         "annualReturn": "Average annual return after inflation. A global equity portfolio has returned around 5% real over the long run.",
@@ -400,7 +414,15 @@
         "withdrawalRate": "The percentage of your wealth you withdraw in your first year of retirement. It sets your FIRE number: at 4%, you need 25 times your annual spending.",
         "retirementYears": "How many years your money has to last once you retire. If you retire at 40, think 50 or more.",
         "model": "Random draws each year from the mean and volatility you set. Historical chains together real 10-year stretches ({from}–{to}), so it includes crises like 1929, 1973 or 2008 exactly as they happened.",
-        "stockShare": "How much of the portfolio is in stocks; the rest is in 10-year Treasury bonds. Rebalanced every year."
+        "stockShare": "How much of the portfolio is in stocks; the rest is in 10-year Treasury bonds. Rebalanced every year.",
+        "currentAge": "Places the pension and the part-time work in time.",
+        "statePensionMonthly": "The pension you expect, net and in today's euros, for each of the 14 yearly payments. It is indexed to the CPI, so it keeps its value in real terms. From the starting age it reduces what you withdraw from the portfolio. Leave it at 0 if you don't want to count on it.",
+        "statePensionAge": "From 2027, the ordinary retirement age is 67, or 65 if you have contributed for at least 38 years and 6 months.",
+        "partTimeMonthly": "Net monthly income from part-time work once retired (so-called Barista FIRE), in today's euros. It reduces what you withdraw from the portfolio until the age you set. Leave it at 0 if you don't plan to work.",
+        "partTimeUntilAge": "The age at which you stop that work: from that year the portfolio covers that spending again.",
+        "withdrawalGainShare": "Leave it at 0 to ignore taxes. Otherwise, enter how much of each euro you sell is gain (the rest is what you put in and is not taxed); one estimate is (current value − amount contributed) ÷ current value of your portfolio. That gain is taxed in the savings base: 19% up to €6,000, 21% up to €50,000, 23% up to €200,000, 27% up to €300,000 and 30% above. The portfolio pays your spending plus that tax, so the target rises.",
+        "guardrailCut": "Flexible spending: leave it at 0 for fixed spending. Otherwise, in every retirement year that starts with the portfolio further below its peak since you retired than you set below, you spend this percentage less. The pension and part-time work are not cut. It does not change when you retire and it improves the probability of success.",
+        "guardrailDrawdown": "How far the portfolio must have fallen from its peak (since you retired) for you to cut. With 20, you cut in the years that start more than 20% below it."
       },
       "model": "Return model",
       "models": {
@@ -412,7 +434,18 @@
       "sensitivityRate": "Withdrawal rate",
       "sensitivityTarget": "FIRE number",
       "historicalSource": "Historical data: Robert J. Shiller, “U.S. Stock Markets 1871-Present”, real returns from {from} to {to}. It is the US market, one of the best-performing in the world: the past does not guarantee the future.",
-      "recalculating": "Recalculating…"
+      "recalculating": "Recalculating…",
+      "planTitle": "Income and taxes in retirement",
+      "currentAge": "Current age",
+      "statePensionMonthly": "Net state pension (€/month, 14 payments)",
+      "statePensionAge": "Pension starting age",
+      "partTimeMonthly": "Part-time work (€/month, net)",
+      "partTimeUntilAge": "Part-time work until age",
+      "withdrawalGainShare": "Share of each withdrawal that is gain (%)",
+      "guardrailCut": "Spending cut after a fall (%)",
+      "guardrailDrawdown": "Fall from the peak that triggers the cut (%)",
+      "planNote": "With other income or taxes you retire as soon as your wealth covers that year’s target, which funds just the years until the pension. You retire earlier but with less margin: the larger the pension, the more the probability of success can fall. For more margin, lower the withdrawal rate or compare with waiting for the classic target.",
+      "classicSuccess": "Success if you wait for the classic target (spending ÷ rate)"
     },
     "hipoteca-fija": {
       "title": "Fixed-rate mortgage calculator",
@@ -1456,6 +1489,7 @@
       "cancel": "Cancel",
       "deleting": "Deleting…",
       "confirmDeleteWithSales": "It has recorded sales: deleting it also removes them from your capital gains report.",
+      "confirmDeleteWithTransfers": "It has transfers between funds: it cannot be deleted until you delete them from its trades (both sides go).",
       "asset": "Asset",
       "weight": "Weight",
       "gain": "Gain",
@@ -1516,6 +1550,8 @@
         }
       },
       "errorHasSales": "This position has recorded sales. To change the quantity or average price, edit its transactions instead, so the sale history is kept.",
+      "errorHasTransfers": "This position has recorded transfers. To change the quantity or average price, edit its transactions instead, so the transfer is kept.",
+      "errorTransfersFixCurrency": "This position has transfers between funds: its currency and type cannot change while they exist. Delete the transfers from its trades first.",
       "assetClass": "Asset class",
       "assetClassUnknown": "Unclassified",
       "assetClassHint": "Decides which tax return block its sales go in. If left unclassified, Sextante tries to work it out.",
@@ -1578,6 +1614,11 @@
       "kind": "Type",
       "kindBuy": "Buy",
       "kindSell": "Sell",
+      "kindTransferOut": "Transfer to {fund}",
+      "kindTransferIn": "Transfer from {fund}",
+      "anotherFund": "another fund",
+      "transferCarried": "Cost carried over: {price} per unit",
+      "transferLegHint": "A transfer cannot be edited: delete it (both sides go) and record it again.",
       "quantity": "Quantity",
       "feesShort": "Fees",
       "note": "Note",
@@ -1598,9 +1639,27 @@
       "save": "Save changes",
       "saving": "Saving…",
       "errorNotFound": "This trade no longer exists. Reload the page to see the current history.",
-      "errorNegative": "That sell would leave the position negative: you cannot sell more units than you hold on that date.",
+      "errorNegative": "That would leave the position negative on some date: no more units can leave than you hold then.",
       "errorOverflow": "The result of these trades exceeds the maximum a position can hold.",
-      "errorInvalid": "Check the trade details: some value is not valid."
+      "errorInvalid": "Check the trade details: some value is not valid.",
+      "errorTransferSame": "The destination fund must be different from the source fund.",
+      "errorTransferCurrency": "Both funds must be in the same currency.",
+      "errorTransferNotFund": "Transfers are only possible between fund positions.",
+      "errorTransferLeg": "A transfer cannot be edited: delete it and record it again.",
+      "errorTransferExists": "You already hold that fund: pick it in the list of destination funds.",
+      "transferTitle": "Record a transfer between funds",
+      "transferIntro": "A transfer between investment funds is not taxed in Spain (article 94 of the IRPF Law): the units you receive keep the acquisition date and value of the units that leave, and the gain is computed when you sell the destination fund.",
+      "transferExclusions": "It does not apply to ETFs or other listed funds, or if the money goes through your account: that is a sale.",
+      "transferTo": "Destination fund",
+      "transferNewFund": "A fund I do not hold yet",
+      "transferNewTicker": "ISIN or symbol of the destination fund",
+      "transferNewTickerHint": "It is created as a fund position, in the same currency and at the same broker as this one.",
+      "transferNewName": "Fund name (optional)",
+      "transferQuantity": "Units that leave",
+      "transferReceived": "Units received",
+      "transferFees": "Transfer fees ({currency})",
+      "transferFeesHint": "They are added to the acquisition value of the units received.",
+      "transferSubmit": "Record transfer"
     },
     "sale": {
       "title": "What if I sell?",
@@ -1611,6 +1670,7 @@
       "priceFrom": "Prefilled with the {date} quote.",
       "priceNotConvertible": "There is no {from}→{to} exchange rate, so nothing was prefilled: enter the price in {to}.",
       "noPrice": "There is no quote for this symbol yet: enter the price by hand.",
+      "inheritedUnavailable": "The full history could not be loaded: units received by transfer are computed at the carried cost and on the transfer date, not with their original dates and costs.",
       "fees": "Sale fees ({currency})",
       "incomplete": "Enter how many units you would sell and at what price.",
       "insufficient": "You cannot sell more than you hold: {available} units are available.",
@@ -1671,6 +1731,7 @@
       "unconverted": "Sales in {currencies} without an ECB exchange rate for the sale date: {count}. They are left out of the totals and the tax; the CSV lists them in their own currency.",
       "fxIncomplete": "Sales missing the ECB rate of a purchase (before 1999 or in a currency the ECB does not publish): {count}. Their exchange difference has not been calculated.",
       "fxCriterion": "Sales in another currency: as the Spanish tax authority states (DGT ruling V0152-26), the gain is calculated in that currency and converted at the ECB rate of the sale date. The exchange difference on the currency invested is a separate gain or loss, calculated assuming your broker converts to euros when you buy and when you sell; it is declared as a transfer of other assets (no official source sets the box). If you keep the currency in an account, that difference is not declared until you convert it.",
+      "transfersInterpretation": "Transfers between funds: the units received keep the date and cost of the units that left (art. 94 of the IRPF Law). For the two-month rule we apply criteria that are our own interpretation, with no tax agency ruling that settles them: a transfer received after a loss sale, within two months, defers that loss like a repurchase; a deferred loss travels with the transferred units until they are sold. If the transfer arrives before the loss sale, the units received are sold first by their original date and do not defer the loss, whereas a direct purchase that day would. Check it with your adviser.",
       "noSalesThisYear": "No sales recorded for this tax year.",
       "deferred": "Two-month rule: {amount} of losses from this year do not count because you bought back the same securities within two months before or after the sale. They will count when you sell the repurchased ones.",
       "integrated": "This year includes {amount} of losses the two-month rule had deferred, because you sold the repurchased securities.",
@@ -1713,10 +1774,11 @@
       "downloadIncome": "{year} payouts CSV"
     },
     "import": {
-      "link": "Import from Trade Republic",
+      "link": "Import from a broker",
       "back": "← Back to the portfolio",
-      "title": "Import from Trade Republic",
-      "subtitle": "Upload your Trade Republic transaction export and Sextante will create your positions and record every buy and sell with its date, so you can follow their evolution and prepare capital gains.",
+      "title": "Import trades from your broker",
+      "subtitle": "Upload the trade export from Trade Republic or DEGIRO and Sextante will create your positions and record every buy and sell with its date, so you can follow their evolution and prepare capital gains.",
+      "brokerLabel": "Broker",
       "howTo": {
         "title": "How to get the file",
         "step1": "In the Trade Republic app, open Profile.",
@@ -1734,6 +1796,26 @@
         "derivatives": "Derivatives (knock-outs, warrants and the like) are imported with their transactions, but Sextante does not track their price: they go to a separate section and do not count in the totals."
       },
       "privacy": "The file is processed only for this import and is not stored. Third-party data it contains (counterparties, IBANs, payment references) is discarded as it is read.",
+      "degiro": {
+        "fileLabel": "DEGIRO Transactions CSV file",
+        "privacy": "The file is processed only for this import and is not stored.",
+        "howTo": {
+          "title": "How to get the file",
+          "step1": "On the DEGIRO website, open Inbox and go to Transactions.",
+          "step2": "Choose the period since the account was opened.",
+          "step3": "Click Export and choose the CSV format.",
+          "step4": "Upload the file below.",
+          "fullHistory": "Always import the full history: if a buy is missing, a later sell would leave that position negative and it could not be imported. You can upload an overlapping period again: what is already imported is not duplicated."
+        },
+        "scope": {
+          "title": "What is imported and what is not",
+          "included": "Buys and sells of shares, ETFs and funds are imported, in euros or another supported currency (each position in the security's currency). The export works in Spanish or English, with a decimal comma or point.",
+          "fees": "The trade fee and the AutoFX fee are stored as costs, converted to the security's currency with the exchange rate of the row itself.",
+          "notYet": "Dividends, interest and cash movements are not imported: they are in another file (Account statement) that is not read yet.",
+          "assetClass": "The export does not say whether it is a share, an ETF or a fund: set it on each position so the tax return report puts it in the right box.",
+          "strict": "If any row cannot be read, nothing is imported and we tell you which one. A security Sextante cannot compute (another currency, a bond, a corporate event) is left out whole, with the reason: that way no position is left half done."
+        }
+      },
       "file": {
         "label": "Trade Republic CSV file",
         "hint": "Up to 2 MB. When you pick it, you will see a preview before anything is imported."
@@ -1742,6 +1824,8 @@
       "importing": "Importing…",
       "errorTooLarge": "The file is larger than 2 MB. Check that you picked the transaction export.",
       "errorNotTradeRepublic": "This file does not look like a Trade Republic transaction export. Check that you picked \"Transaction export\".",
+      "errorNotDegiro": "This file does not look like a DEGIRO Transactions export in Spanish or English. Check that you chose Transactions (not Account statement) and the CSV format.",
+      "errorInvalidRow": "Row {line} of the file cannot be read, so nothing was imported. Check that it is the unmodified Transactions export.",
       "errorEmpty": "The file contains no transactions.",
       "errorMalformed": "The file is not a valid CSV.",
       "errorTooManyRows": "The file has too many rows (the maximum is 20,000).",
@@ -1762,7 +1846,7 @@
         "colDuplicates": "Already imported",
         "colResulting": "Final quantity",
         "colAvgPrice": "Average price",
-        "avgPriceNote": "Average cost after importing, using the price each trade was executed at according to Trade Republic. Every buy and sell shows up afterwards in the position details.",
+        "avgPriceNote": "Average cost after importing, using the price each trade was executed at according to the broker. Every buy and sell shows up afterwards in the position details.",
         "closed": "Closed (0)",
         "action": {
           "create": "Created",
@@ -1771,6 +1855,12 @@
         "blocked": {
           "NEGATIVE_QUANTITY": "Sales exceed purchases: earlier history is missing. This position will not be imported.",
           "OVERFLOW": "The resulting quantity is too large. This position will not be imported.",
+          "CURRENCY_MISMATCH": "You already have this position at the same broker in another currency. This position will not be imported.",
+          "MIXED_CURRENCY": "It appears in two currencies in the file: each would need its own position. None of its trades will be imported.",
+          "UNSUPPORTED_CURRENCY": "It is in a currency Sextante does not support. None of its trades will be imported.",
+          "UNSUPPORTED_INSTRUMENT": "Its amount is not quantity × price (a bond quoted in %, an option): Sextante cannot compute it. None of its trades will be imported.",
+          "CORPORATE_ACTION": "It has a corporate event with units (rights, exchanges) that Sextante cannot apply. None of its trades will be imported.",
+          "UNCLEAR_EXCHANGE_RATE": "It is quoted in pence and its exchange rate reads neither per pound nor per penny. None of its trades will be imported.",
           "UNEXPECTED": "This position cannot be imported."
         },
         "confirm": "Import {count, plural, one {# transaction} other {# transactions}}",
@@ -1795,7 +1885,8 @@
         "migration_unbalanced": "Custody migrations without a pair",
         "bonus_issue_cancelled": "Cancelled bonus issues (they cancel out their issue)",
         "crypto": "Cryptocurrencies (not supported yet)",
-        "unsupported_currency": "Transactions in a currency other than the euro",
+        "unsupported_currency": "Transactions in an unsupported currency",
+        "corporate_action": "Corporate events with no price or cash (rights, exchanges)",
         "duplicate_row": "Repeated rows",
         "invalid_row": "Invalid rows",
         "unknown_type": "Unknown transaction types",
@@ -1815,6 +1906,12 @@
           "NEGATIVE_QUANTITY": "Sales exceed purchases: earlier history is missing.",
           "OVERFLOW": "The resulting quantity is too large.",
           "CONFLICT": "Another import of the same file ran at the same time. Import it again to complete it.",
+          "CURRENCY_MISMATCH": "You already have this position at the same broker in another currency.",
+          "MIXED_CURRENCY": "It appears in two currencies in the file.",
+          "UNSUPPORTED_CURRENCY": "Unsupported currency.",
+          "UNSUPPORTED_INSTRUMENT": "Its amount is not quantity × price (a bond, an option).",
+          "CORPORATE_ACTION": "It has a corporate event Sextante cannot apply.",
+          "UNCLEAR_EXCHANGE_RATE": "Unreadable pence exchange rate.",
           "UNEXPECTED": "Unexpected error. Please try again later."
         },
         "pricesNote": "Prices for the new positions may take a few minutes to appear.",
@@ -1852,6 +1949,7 @@
       "editPosition": "Edit position",
       "deletePosition": "Delete",
       "deleteError": "The position could not be deleted. Please try again.",
+      "deleteErrorHasTransfers": "Not deleted: this position has transfers between funds. Delete them first from its trades.",
       "viewIncome": "Payouts",
       "incomeLoading": "Loading payouts…",
       "incomeLoadError": "Payouts could not be loaded. Try again in a moment."

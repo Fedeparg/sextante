@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { LotAggregateError } from '../positions/lot-aggregate.js';
 import { ErrorTranslationFilter } from './error-translation.filter.js';
-import { findPgError, pgErrorToHttp } from './pg-error.js';
+import { findPgError, pgErrorToHttp, retryOnDeadlock } from './pg-error.js';
 
 /** postgres-js error wrapped the way Drizzle does it (`DrizzleQueryError` with `cause`). */
 function drizzleError(code: string, constraint?: string): Error {
@@ -123,5 +123,40 @@ describe('ErrorTranslationFilter (HTTP)', () => {
     const { status, body } = await get('other');
     expect(status).toBe(500);
     expect(JSON.stringify(body)).not.toContain('secret');
+  });
+});
+
+describe('retryOnDeadlock', () => {
+  const deadlock = () => Object.assign(new Error('failed query'), { cause: { code: '40P01' } });
+
+  it('runs the transaction again when Postgres aborts it as a deadlock victim', async () => {
+    let calls = 0;
+    const result = await retryOnDeadlock(() => {
+      calls += 1;
+      return calls < 3 ? Promise.reject(deadlock()) : Promise.resolve('done');
+    });
+
+    expect(result).toBe('done');
+    expect(calls).toBe(3);
+  });
+
+  it('gives up after the last attempt and never retries other errors', async () => {
+    let calls = 0;
+    await expect(
+      retryOnDeadlock(() => {
+        calls += 1;
+        return Promise.reject(deadlock());
+      }, 3),
+    ).rejects.toThrow('failed query');
+    expect(calls).toBe(3);
+
+    calls = 0;
+    await expect(
+      retryOnDeadlock(() => {
+        calls += 1;
+        return Promise.reject(new Error('other'));
+      }),
+    ).rejects.toThrow('other');
+    expect(calls).toBe(1);
   });
 });

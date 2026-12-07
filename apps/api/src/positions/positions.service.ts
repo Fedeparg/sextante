@@ -154,6 +154,19 @@ export class PositionsService {
       (dto.avgPrice !== undefined && !sameAmount(dto.avgPrice.toString(), current.avgPrice));
 
     const row = await this.db.transaction(async (tx) => {
+      // A transfer moved cost in this currency and between funds: neither may change under it.
+      const changesCurrency = dto.currency !== undefined && dto.currency !== current.currency;
+      const changesClass = dto.assetClass !== undefined && dto.assetClass !== current.assetClass;
+      if (changesCurrency || changesClass) {
+        // The row lock first: a transfer in progress holds it, so its legs are seen once it commits.
+        await tx.select({ id: positions.id }).from(positions).where(ownedPosition(userId, id)).for('no key update');
+        if ((await this.lots.transfersOf(tx, id)).length > 0) {
+          throw new ConflictException({
+            code: 'TRANSFERS_FIX_CURRENCY',
+            message: 'Esta posición tiene traspasos registrados: su divisa y su tipo no se pueden cambiar',
+          });
+        }
+      }
       const [updated] = await tx
         .update(positions)
         .set({
@@ -194,10 +207,53 @@ export class PositionsService {
     return toPositionResponse(row);
   }
 
-  /** Deletes one of the user's positions: 404 if it does not exist or belongs to another user. */
+  /**
+   * Deletes one of the user's positions: 404 if it does not exist or belongs to another user. A
+   * fund with transfers answers 409 `HAS_TRANSFERS`: deleting it would silently give the other fund
+   * its units back (or take the ones it received); the transfers are deleted first, from the lots.
+   */
   async remove(userId: string, id: string): Promise<void> {
-    const deleted = await this.db.delete(positions).where(ownedPosition(userId, id)).returning({ id: positions.id });
-    if (deleted.length === 0) throw positionNotFound();
+    await this.db.transaction(async (tx) => {
+      await findOwnedPosition(tx, userId, id);
+      // The row lock first (FOR UPDATE: it is deleted): a transfer in progress is seen once it commits.
+      await tx.select({ id: positions.id }).from(positions).where(ownedPosition(userId, id)).for('update');
+      if ((await this.lots.transfersOf(tx, id)).length > 0) throw hasTransfers();
+      const deleted = await tx.delete(positions).where(ownedPosition(userId, id)).returning({ id: positions.id });
+      if (deleted.length === 0) throw positionNotFound();
+    });
+  }
+
+  /**
+   * Creates an empty fund position inside the caller's transaction (the destination of a fund
+   * transfer the user does not hold yet): same ticker and broker rules as `create`, no lots and
+   * 0/0 until the caller's recompute. The caller emits `POSITION_CREATED_EVENT` after committing.
+   *
+   * @throws {ConflictException} `DUPLICATE` or `BROKER_REQUIRED`, as `create`.
+   */
+  async createEmptyFund(
+    tx: DatabaseOrTransaction,
+    userId: string,
+    input: { ticker: string; name?: string; broker?: string; currency: string },
+  ): Promise<Position> {
+    const ticker = this.normalizeTicker(input.ticker);
+    const broker = input.broker?.trim() ?? '';
+    // Inside the caller's transaction: a query on another connection could wait for it.
+    await this.assertCanUseTickerBroker(userId, ticker, broker, undefined, tx);
+    return firstItem(
+      await tx
+        .insert(positions)
+        .values({
+          userId,
+          ticker,
+          name: input.name || null,
+          quantity: '0',
+          avgPrice: '0',
+          broker: broker || null,
+          currency: input.currency,
+          assetClass: 'fund',
+        })
+        .returning(),
+    );
   }
 
   /** Re-reads the position after a lot recompute. */
@@ -217,9 +273,10 @@ export class PositionsService {
     ticker: string,
     broker: string,
     excludeId?: string,
+    db: DatabaseOrTransaction = this.db,
   ): Promise<void> {
     if (broker === '') {
-      if (await this.symbolExists(userId, ticker, excludeId)) {
+      if (await this.symbolExists(userId, ticker, excludeId, db)) {
         throw new ConflictException({
           code: 'BROKER_REQUIRED',
           message: 'Ya tienes este símbolo; indica un bróker para distinguirlo',
@@ -228,7 +285,7 @@ export class PositionsService {
       return;
     }
 
-    const [existing] = await this.db
+    const [existing] = await db
       .select()
       .from(positions)
       .where(and(...sameSymbol(userId, ticker, excludeId), brokerEquals(broker)))
@@ -242,8 +299,13 @@ export class PositionsService {
     }
   }
 
-  private async symbolExists(userId: string, ticker: string, excludeId?: string): Promise<boolean> {
-    const [row] = await this.db
+  private async symbolExists(
+    userId: string,
+    ticker: string,
+    excludeId: string | undefined,
+    db: DatabaseOrTransaction,
+  ): Promise<boolean> {
+    const [row] = await db
       .select({ id: positions.id })
       .from(positions)
       .where(and(...sameSymbol(userId, ticker, excludeId)))
@@ -262,4 +324,12 @@ function sameSymbol(userId: string, ticker: string, excludeId?: string): SQL[] {
   const conditions = [eq(positions.userId, userId), eq(positions.ticker, ticker)];
   if (excludeId) conditions.push(ne(positions.id, excludeId));
   return conditions;
+}
+
+/** 409 for a change that would break a fund transfer's other leg. */
+function hasTransfers(): ConflictException {
+  return new ConflictException({
+    code: 'HAS_TRANSFERS',
+    message: 'Esta posición tiene traspasos registrados: elimínalos antes de borrarla',
+  });
 }

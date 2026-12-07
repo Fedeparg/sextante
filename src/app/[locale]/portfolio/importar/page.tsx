@@ -4,7 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { privateMetadata } from "@/shared/seo/seo";
 import { requireSessionUser } from "@/shared/api/session";
 import { Link } from "@/i18n/navigation";
-import TradeRepublicImport from "@/features/portfolio/components/TradeRepublicImport";
+import BrokerImportChooser from "@/features/portfolio/components/BrokerImportChooser";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -32,7 +32,7 @@ export default async function ImportPage({ params }: Props) {
         <h1 className="mt-2 text-2xl font-semibold text-foreground">{t("title")}</h1>
         <p className="text-sm text-muted">{t("subtitle")}</p>
       </div>
-      <TradeRepublicImport />
+      <BrokerImportChooser />
     </div>
   );
 }

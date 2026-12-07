@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { todayUtc } from "@sextante/core/dates";
-import type { LotPayload, PositionLot, PositionLotKind } from "@sextante/core/portfolio/types";
+import type { LotPayload, PositionLot, TradeLotKind } from "@sextante/core/portfolio/types";
 import { validateLotForm } from "@/features/portfolio/model/form-validation";
 import Button from "@/shared/ui/Button";
 import ChoiceSelect from "@/shared/ui/ChoiceSelect";
@@ -13,11 +13,11 @@ import { inputClass } from "@/shared/ui/field-classes";
 import FormField from "@/shared/ui/FormField";
 import { listAll } from "@/shared/is-one-of";
 
-/** Every lot kind, in display order (`listAll` fails to compile if one is missing). */
-const LOT_KINDS = listAll<PositionLotKind>()(["buy", "sell"]);
+/** Every kind a lot can be created with, in display order (`listAll` fails to compile if one is missing). */
+const LOT_KINDS = listAll<TradeLotKind>()(["buy", "sell"]);
 
 type Props = {
-  /** Lot being edited, or `null` to create a new one. */
+  /** Lot being edited (never a fund transfer leg: those are not editable), or `null` to create one. */
   editing: PositionLot | null;
   /** Position currency: the lot's amounts are ALWAYS in it. */
   currency: string;
@@ -36,7 +36,7 @@ type Props = {
  */
 export default function PositionLotForm({ editing, currency, submitting, onSubmit, onCancelEdit }: Props) {
   const t = useTranslations("portfolio.lots");
-  const [kind, setKind] = useState<PositionLotKind>(editing?.kind ?? "buy");
+  const [kind, setKind] = useState<TradeLotKind>(editing?.kind === "sell" ? "sell" : "buy");
   const [tradedAt, setTradedAt] = useState(() => editing?.tradedAt ?? todayUtc());
   const [quantity, setQuantity] = useDecimalText(editing?.quantity);
   const [price, setPrice] = useDecimalText(editing?.price);

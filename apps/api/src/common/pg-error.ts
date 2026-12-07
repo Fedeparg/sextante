@@ -70,3 +70,18 @@ export function pgErrorToHttp(error: unknown): HttpException | null {
       return null;
   }
 }
+
+/**
+ * Runs a transaction again when Postgres aborts it as a deadlock victim (40P01): the other
+ * transaction has committed by then, so the retry sees its rows. Fund transfers lock two positions
+ * and recompute down a chain, so two opposite mutations (A → B and B → A) can deadlock.
+ */
+export async function retryOnDeadlock<T>(run: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= attempts || !isPgError(error, PG_DEADLOCK_DETECTED)) throw error;
+    }
+  }
+}

@@ -67,6 +67,7 @@ export function resolveBonusIssues(rows: readonly Row[], context: ImportContext)
       isin: row.symbol,
       name: row.name,
       assetClass: assetClassOf(row.assetClass),
+      currency: "EUR",
       kind: "buy",
       quantity: formatAmount(shares),
       price: "0",

@@ -112,6 +112,14 @@ const CASES: readonly Case[] = [
       volatility: 15,
       withdrawalRate: 4,
       retirementYears: 30,
+      currentAge: 40,
+      statePensionMonthly: 1200,
+      statePensionAge: 67,
+      partTimeMonthly: 600,
+      partTimeUntilAge: 55,
+      withdrawalGainShare: 50,
+      guardrailCut: 10,
+      guardrailDrawdown: 20,
     },
     // If no path reaches FIRE (e.g. a −100% return), survival has no answer: it is `NaN` on
     // purpose and the web app renders it as "—" (see `fire-montecarlo.test.ts`).
@@ -127,6 +135,12 @@ const CASES: readonly Case[] = [
       annualReturn: 6,
       withdrawalRate: 4,
       savingsGrowth: 2,
+      currentAge: 40,
+      statePensionMonthly: 1200,
+      statePensionAge: 67,
+      partTimeMonthly: 600,
+      partTimeUntilAge: 55,
+      withdrawalGainShare: 50,
     },
     // With an unreachable target the result is `null`, not a non-finite number.
   },

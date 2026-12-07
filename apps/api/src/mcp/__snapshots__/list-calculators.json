@@ -436,6 +436,42 @@
           "minimum": -100,
           "maximum": 100,
           "description": "Annual growth of the savings."
+        },
+        "currentAge": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "Current age; places the pension and the part-time income in time (default 35)."
+        },
+        "statePensionMonthly": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Net state pension per payment, in today's money (14 payments a year); from the pension age it reduces what is withdrawn from the portfolio."
+        },
+        "statePensionAge": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "Age at which the state pension starts (default 67)."
+        },
+        "partTimeMonthly": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Net monthly part-time ('barista') income once retired, in today's money (12 a year); until partTimeUntilAge it reduces what is withdrawn from the portfolio."
+        },
+        "partTimeUntilAge": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "Age at which the part-time income ends (default 67)."
+        },
+        "withdrawalGainShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "If above 0, withdrawals pay the Spanish savings-base IRPF (19-30%) on this % of each withdrawal (its capital-gain part) and the portfolio funds spending plus that tax."
         }
       },
       "required": [
@@ -503,6 +539,54 @@
           "minimum": 0,
           "maximum": 100,
           "description": "If given, uses historical returns with this % in stocks (the rest in bonds) instead of the lognormal model; annualReturn and volatility are ignored."
+        },
+        "currentAge": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "Current age; places the pension and the part-time income in time (default 35)."
+        },
+        "statePensionMonthly": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Net state pension per payment, in today's money (14 payments a year); from the pension age it reduces what is withdrawn from the portfolio."
+        },
+        "statePensionAge": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "Age at which the state pension starts (default 67)."
+        },
+        "partTimeMonthly": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Net monthly part-time ('barista') income once retired, in today's money (12 a year); until partTimeUntilAge it reduces what is withdrawn from the portfolio."
+        },
+        "partTimeUntilAge": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "Age at which the part-time income ends (default 67)."
+        },
+        "withdrawalGainShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "If above 0, withdrawals pay the Spanish savings-base IRPF (19-30%) on this % of each withdrawal (its capital-gain part) and the portfolio funds spending plus that tax."
+        },
+        "guardrailCut": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Flexible spending: cut spending by this % in retirement years that start more than guardrailDrawdown % below the highest wealth since retiring. Omitted or 0: fixed spending."
+        },
+        "guardrailDrawdown": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Drawdown from the peak since retiring that triggers the spending cut (default 20)."
         },
         "paths": {
           "description": "Number of simulated lifetimes (default 5000).",

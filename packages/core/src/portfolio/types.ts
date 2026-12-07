@@ -58,7 +58,12 @@ export type Position = {
   createdAt: string;
 };
 
-export type PositionLotKind = "buy" | "sell";
+/**
+ * `transfer_out` and `transfer_in` are the two legs of a fund transfer (traspaso, art. 94 LIRPF):
+ * units leave one fund and enter another without realising a gain. See `fiscal/fund-transfers.ts`.
+ */
+export const POSITION_LOT_KINDS = ["buy", "sell", "transfer_out", "transfer_in"] as const;
+export type PositionLotKind = (typeof POSITION_LOT_KINDS)[number];
 
 /**
  * Trade of a position (`GET /api/positions/:positionId/lots`). It has no currency of its own: its
@@ -79,12 +84,36 @@ export type PositionLot = {
   note: string | null;
   /** DB creation instant (ISO); breaks ties between same-day trades. */
   createdAt: string;
+  /** Fund transfer the lot is a leg of (the same id on both legs), or `null` for a buy or sell. */
+  transferId: string | null;
+  /** Position of the other leg of the transfer, or `null` for a buy or sell. */
+  counterpartPositionId: string | null;
 };
 
+/** Kinds a lot can be created with by hand; transfer legs are created in pairs (`TransferPayload`). */
+export type TradeLotKind = "buy" | "sell";
+
 export type LotPayload = {
-  kind: PositionLotKind;
+  kind: TradeLotKind;
   quantity: number;
   price: number;
+  fees: number;
+  tradedAt: string;
+  note?: string;
+};
+
+/**
+ * Body of `POST /api/positions/:positionId/transfers`: a fund transfer out of that position into
+ * an existing fund position or a new one (exactly one of the two).
+ */
+export type TransferPayload = (
+  | { toPositionId: string; newFund?: undefined }
+  | { toPositionId?: undefined; newFund: { ticker: string; name?: string; broker?: string } }
+) & {
+  /** Units that leave the source fund. */
+  quantity: number;
+  /** Units received in the destination fund. */
+  receivedQuantity: number;
   fees: number;
   tradedAt: string;
   note?: string;

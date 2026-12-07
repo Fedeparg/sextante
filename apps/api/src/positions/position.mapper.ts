@@ -27,7 +27,14 @@ export function toPositionResponse(row: Position): PositionResponse {
   };
 }
 
-export function toPositionLotResponse(row: PositionLot): PositionLotResponse {
+/**
+ * `counterpartPositionId` is the position of the other leg of a fund transfer; the lot reads join
+ * it in (`PositionLotsService`), and it is `null` for a buy or a sell.
+ */
+export function toPositionLotResponse(
+  row: PositionLot,
+  counterpartPositionId: string | null = null,
+): PositionLotResponse {
   return {
     id: row.id,
     positionId: row.positionId,
@@ -38,5 +45,8 @@ export function toPositionLotResponse(row: PositionLot): PositionLotResponse {
     tradedAt: row.tradedAt,
     note: row.note,
     createdAt: row.createdAt.toISOString(),
+    // Both legs share the out-leg's id as the transfer id.
+    transferId: row.kind === 'transfer_out' ? row.id : row.transferSourceLotId,
+    counterpartPositionId,
   };
 }
