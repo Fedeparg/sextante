@@ -72,9 +72,10 @@ jobs:
     #   runs (and holds the secrets) is the reviewed one on `main`, not a branch's copy. The
     #   commit to deploy is then checked against `main` and its CI result (first step).
     #   CAUTION: a branch can carry an edited copy of this file without these checks, and
-    #   anyone with write access can dispatch it. Nothing in the repository stops that. The
-    #   control that would is a `production` environment restricted to `main` holding the
-    #   secrets; it is NOT configured yet (owner action, see docs/DEPLOY.md §0).
+    #   anyone with write access can dispatch it. The `production` environment (below) is
+    #   what stops that: it only admits `main`, so a branch's copy that keeps it is refused,
+    #   and one that drops it cannot read the environment's secrets. That only holds for
+    #   secrets stored in the environment, not repository secrets (docs/DEPLOY.md §2).
     # - `workflow_run`: only if CI ended green on a `push` to `main` of THIS repository.
     #   `head_branch` alone is not enough: it is the branch name in the SOURCE repository,
     #   so a fork PR from a branch called `main` would pass it once CI is approved and
