@@ -64,17 +64,22 @@ jobs:
             nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
             nextjs-${{ runner.os }}-
 
-      - name: Typecheck
-        run: pnpm typecheck
+      # `@sextante/core` is built ONCE here. The checks below use the script variants that do
+      # not rebuild it (`typecheck:app`, `build:app`), so they can run side by side without
+      # writing `packages/core/dist` at the same time.
+      - name: Build @sextante/core
+        run: pnpm core:build
 
-      - name: Lint
-        run: pnpm lint
-
-      - name: Tests
-        run: pnpm test
-
-      - name: Build
-        run: pnpm build
+      # The checks run concurrently on the runner's cores instead of one after another, and
+      # all of them run to the end: one push reports every failure. Each check's log is a
+      # collapsible group in this step. The build stays after the typecheck (same order as
+      # before): `next build` generates `.next/types`, which `tsc` would otherwise pick up.
+      - name: Typecheck + build, lint, tests
+        run: >-
+          scripts/ci/parallel.sh
+          'Typecheck, then build=pnpm typecheck:app && pnpm build:app'
+          'Lint=pnpm lint'
+          'Tests=pnpm test'
 
   backend:
     name: Backend (NestJS)
@@ -124,17 +129,17 @@ jobs:
             exit 1
           fi
 
-      - name: Typecheck
-        run: pnpm --filter @sextante/api typecheck
-
-      - name: Lint
-        run: pnpm --filter @sextante/api lint
-
-      - name: Tests (ephemeral Postgres via Testcontainers)
-        run: pnpm --filter @sextante/api test
-
-      - name: Build
-        run: pnpm --filter @sextante/api build
+      # `@sextante/core` was built by the migration check above; the `:src` script variants
+      # skip rebuilding it, so the checks can run side by side (see the frontend job). The
+      # tests start an ephemeral Postgres via Testcontainers and run their files in parallel,
+      # one database per Vitest worker.
+      - name: Typecheck, lint, tests, build
+        run: >-
+          scripts/ci/parallel.sh
+          'Typecheck=pnpm --filter @sextante/api typecheck:src'
+          'Lint=pnpm --filter @sextante/api lint:src'
+          'Tests=pnpm --filter @sextante/api test'
+          'Build=pnpm --filter @sextante/api build:src'
 
   # Builds the images that get deployed (without publishing them): a broken Dockerfile or a
   # dependency that only fails inside the image shows up in the PR, not in the deployment.
