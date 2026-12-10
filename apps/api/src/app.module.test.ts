@@ -1,9 +1,10 @@
 import { NestFactory } from '@nestjs/core';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { afterAll, beforeAll, describe, expect, it, inject, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { POSITION_CREATED_EVENT } from './positions/position-events.js';
 import { PortfolioSnapshotsService } from './portfolio/portfolio-snapshots.service.js';
+import { testDatabaseUrl } from '../test/worker-db.js';
 
 /**
  * `AppModule` is imported lazily: `ConfigModule.forRoot({ validate })` validates the environment when
@@ -34,7 +35,7 @@ describe('AppModule (application startup)', () => {
   beforeAll(() => {
     // Minimal environment to start: the ephemeral Testcontainers DB and the JWT secret.
     // Set here, rather than inherited from the local `.env`, so the test behaves the same in CI.
-    process.env.DATABASE_URL = inject('databaseUrl');
+    process.env.DATABASE_URL = testDatabaseUrl();
     process.env.JWT_SECRET = 'test-secret-for-the-dependency-graph';
     process.env.EMAIL_TRANSPORT = 'dev';
     process.env.EMAIL_FROM = 'Sextante <no-reply@example.test>';

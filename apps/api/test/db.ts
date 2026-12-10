@@ -1,20 +1,20 @@
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { inject } from 'vitest';
 import { firstItem } from '@sextante/core/arrays';
 
 import * as schema from '../src/db/schema.js';
 import type { Database } from '../src/db/database.module.js';
+import { testDatabaseUrl } from './worker-db.js';
 
 /**
- * Connection to the test DB (the ephemeral PostgreSQL started in `global-setup.ts`).
+ * Connection to this worker's test DB (a clone of the migrated template, see `worker-db.ts`).
  * Each test file opens its own and closes it at the end. ONE connection by default: a test's
  * transactions are serialised. Concurrency tests ask for more (`max`) so that two transactions
  * really run at the same time.
  */
 export function createTestDb(options: { max?: number } = {}): { db: Database; close: () => Promise<void> } {
-  const client = postgres(inject('databaseUrl'), { max: options.max ?? 1 });
+  const client = postgres(testDatabaseUrl(), { max: options.max ?? 1 });
   const db = drizzle(client, { schema });
   return { db, close: () => client.end({ timeout: 5 }) };
 }
@@ -43,8 +43,8 @@ const quoteIdent = (name: string): string => `"${name.replaceAll('"', '""')}"`;
  * Empties every table holding domain data between tests to isolate them, in a single statement.
  * `CASCADE` resolves the foreign keys and `RESTART IDENTITY` leaves the DB as freshly migrated.
  *
- * It is ALL the tables on purpose, not just those hanging off `users`: the test files share a
- * single DB (`fileParallelism: false`), so a table without an FK to `users` (`oauth_clients`,
+ * It is ALL the tables on purpose, not just those hanging off `users`: the files a worker runs
+ * one after another share its DB, so a table without an FK to `users` (`oauth_clients`,
  * `instruments`, `instrument_prices`) would survive the `CASCADE` and leak state into the next
  * file.
  */

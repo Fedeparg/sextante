@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { firstItem } from '@sextante/core/arrays';
 import { SESSION_COOKIE } from '@sextante/core/contracts';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Database } from './db/database.module.js';
 import {
@@ -19,6 +19,7 @@ import {
 import { createHttpApp } from './http-app.js';
 import { createTestDb, insertUser, resetDb } from '../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../test/startup-jobs.js';
+import { testDatabaseUrl } from '../test/worker-db.js';
 
 /**
  * Authorization at the REST boundary, over HTTP against the full app. The service tests prove
@@ -143,7 +144,7 @@ describe('REST authorization (HTTP)', () => {
   });
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = inject('databaseUrl');
+    process.env.DATABASE_URL = testDatabaseUrl();
     process.env.JWT_SECRET = SECRET;
     process.env.EMAIL_TRANSPORT = 'dev';
     process.env.EMAIL_FROM = 'Sextante <no-reply@example.test>';

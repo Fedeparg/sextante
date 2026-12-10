@@ -9,13 +9,17 @@ import postgres from 'postgres';
 // `inject`). It is typed inline instead of importing `TestProject` from `vitest/node`
 // because the method is destructured here: typing it as the class would invite
 // passing it around detached and losing `this`.
-type Provide = (key: 'databaseUrl', value: string) => void;
+type Provide = (key: 'templateDatabaseUrl', value: string) => void;
 
 /**
  * Starts an ephemeral PostgreSQL (same major version as production) once for the
- * whole suite, applies the real migrations from `./drizzle` and publishes the
- * connection URL to the tests with `provide` (the workers read it with `inject`).
- * At the end, it stops and removes the container.
+ * whole suite, applies the real migrations from `./drizzle` to its database and
+ * publishes that database's URL to the workers with `provide`.
+ *
+ * That database is only a TEMPLATE: no test connects to it. Each Vitest worker
+ * clones it into its own database (`test/setup.ts`, `CREATE DATABASE … TEMPLATE`,
+ * a file-level copy that takes milliseconds), so the test files run in parallel
+ * without sharing tables. At the end, it stops and removes the container.
  */
 export default async function setup({ provide }: { provide: Provide }) {
   const container = await new PostgreSqlContainer('postgres:17.11-alpine').start();
@@ -27,10 +31,11 @@ export default async function setup({ provide }: { provide: Provide }) {
       migrationsFolder: resolve(import.meta.dirname, '../drizzle'),
     });
   } finally {
+    // Closed before any worker starts: Postgres refuses to copy a template that has sessions.
     await client.end({ timeout: 5 });
   }
 
-  provide('databaseUrl', url);
+  provide('templateDatabaseUrl', url);
 
   return async () => {
     await container.stop();
@@ -39,6 +44,6 @@ export default async function setup({ provide }: { provide: Provide }) {
 
 declare module 'vitest' {
   interface ProvidedContext {
-    databaseUrl: string;
+    templateDatabaseUrl: string;
   }
 }
