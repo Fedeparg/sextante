@@ -12,9 +12,10 @@ import { defineConfig } from 'vitest/config';
  * - The `@sextante/core` alias points at the package source, so the tests do
  *   not need it compiled to `dist/` first.
  * - `globalSetup` starts ONE ephemeral PostgreSQL (Testcontainers) for the whole
- *   suite and applies the migrations; the URL reaches the tests via `inject`.
- * - `fileParallelism: false`: the files share that single DB, so they run
- *   serially and each one cleans its tables (see `test/db.ts`).
+ *   suite and migrates a template database; the URL reaches the workers via `inject`.
+ * - Test files run in parallel: each worker clones the template into its own
+ *   database (`test/worker-db.ts`), and each file cleans its tables between tests
+ *   (`test/db.ts`). Files that run concurrently never share a database.
  */
 export default defineConfig({
   plugins: [
@@ -34,7 +35,6 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     setupFiles: [resolve(import.meta.dirname, 'test/setup.ts')],
     globalSetup: [resolve(import.meta.dirname, 'test/global-setup.ts')],
-    fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 120_000,
   },

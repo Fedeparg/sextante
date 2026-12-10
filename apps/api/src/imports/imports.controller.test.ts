@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { MAX_IMPORT_BYTES } from '@sextante/core/imports/limits';
 import { TRADE_REPUBLIC_HEADER } from '@sextante/core/imports/trade-republic';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SESSION_COOKIE } from '@sextante/core/contracts';
 import type { Database } from '../db/database.module.js';
@@ -11,6 +11,7 @@ import { createHttpApp } from '../http-app.js';
 import { positions } from '../db/schema.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
+import { testDatabaseUrl } from '../../test/worker-db.js';
 
 /**
  * `AppModule` is imported lazily: `ConfigModule.forRoot({ validate })` validates the environment
@@ -53,7 +54,7 @@ describe('ImportsController (HTTP)', () => {
   let userId: string;
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = inject('databaseUrl');
+    process.env.DATABASE_URL = testDatabaseUrl();
     process.env.JWT_SECRET = SECRET;
     process.env.EMAIL_TRANSPORT = 'dev';
     process.env.EMAIL_FROM = 'Sextante <no-reply@example.test>';

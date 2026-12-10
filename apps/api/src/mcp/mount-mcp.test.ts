@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SESSION_COOKIE } from '@sextante/core/contracts';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { firstItem, itemAt } from '@sextante/core/arrays';
 
 import type { Database } from '../db/database.module.js';
@@ -26,6 +26,7 @@ import {
 import { SCOPE_PORTFOLIO_READ, SCOPE_PORTFOLIO_WRITE } from '../oauth/oauth.constants.js';
 import { createTestDb, insertUser, resetDb } from '../../test/db.js';
 import { disableStartupBackfill, waitForStartupJobs } from '../../test/startup-jobs.js';
+import { testDatabaseUrl } from '../../test/worker-db.js';
 
 /**
  * `AppModule` is imported lazily: `ConfigModule.forRoot({ validate })` validates the environment when
@@ -115,7 +116,7 @@ describe('mountMcp (HTTP)', () => {
       .from(mcpAuditLog);
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = inject('databaseUrl');
+    process.env.DATABASE_URL = testDatabaseUrl();
     process.env.JWT_SECRET = JWT_SECRET;
     process.env.EMAIL_TRANSPORT = 'dev';
     process.env.EMAIL_FROM = 'Sextante <no-reply@example.test>';

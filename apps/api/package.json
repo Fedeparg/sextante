@@ -9,13 +9,16 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "build": "pnpm --filter @sextante/core build && nest build -p tsconfig.build.json",
+    "build": "pnpm --filter @sextante/core build && pnpm build:src",
+    "build:src": "nest build -p tsconfig.build.json",
     "dev": "pnpm --filter @sextante/core build && nest start --watch",
     "start": "node dist/main.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "pnpm --filter @sextante/core build && eslint \"src/**/*.ts\" \"test/**/*.ts\"",
-    "typecheck": "pnpm --filter @sextante/core build && tsc --noEmit",
+    "lint": "pnpm --filter @sextante/core build && pnpm lint:src",
+    "lint:src": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
+    "typecheck": "pnpm --filter @sextante/core build && pnpm typecheck:src",
+    "typecheck:src": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
