@@ -44,14 +44,25 @@ RUN pnpm --filter @sextante/core build
 # renders its emails with it), and @sextante/core is copied in (its `dist/` + package.json)
 # instead of linked. Development keeps the default (symlinked workspace packages): the
 # setting is not written to pnpm-workspace.yaml.
+#
+# Then the files Node never loads are dropped from it, about half of its size (~160 → ~80 MB):
+# TypeScript sources and declarations (`.ts`/`.mts`/`.cts`, which covers `.d.ts`; Node refuses to
+# run TypeScript from node_modules anyway), source maps (only read with --enable-source-maps,
+# which the image does not use) and Markdown docs. Licence files are kept, whatever their
+# extension. Same step as the deploy, so the dropped files never reach a layer.
 FROM deps AS prod-deps
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm --config.inject-workspace-packages=true --filter @sextante/api deploy --prod /app/deploy
+    pnpm --config.inject-workspace-packages=true --filter @sextante/api deploy --prod /app/deploy \
+    && find /app/deploy/node_modules -type f \
+       \( -name '*.ts' -o -name '*.mts' -o -name '*.cts' -o -name '*.map' -o -name '*.tsbuildinfo' \
+          -o \( -name '*.md' ! -iname 'licen[cs]e*' \) \) -delete
 
 # ---- Build ----
+# `build:src` and not `build`: @sextante/core is already compiled above, and `build` would
+# compile it again before every API build.
 FROM deps AS build
 COPY apps/api ./apps/api
-RUN pnpm --filter @sextante/api build
+RUN pnpm --filter @sextante/api build:src
 
 # ---- Runtime ----
 FROM node:24.22.1-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS runtime

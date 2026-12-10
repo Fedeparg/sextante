@@ -64,6 +64,14 @@ const nextConfig: NextConfig = {
   // Self-contained output (server.js + minimal node_modules) for the production
   // Docker image. See docker/web.Dockerfile.
   output: "standalone",
+  // No `next/image` anywhere (the OG images use `next/og`, which does not need sharp), so the
+  // /_next/image optimiser is off, and sharp + libvips (~19 MB, only that optimiser loads them)
+  // stay out of the standalone output and the production image. If `next/image` is ever
+  // needed, remove both settings.
+  images: { unoptimized: true },
+  outputFileTracingExcludes: {
+    "*": ["node_modules/.pnpm/sharp@*/**", "node_modules/.pnpm/@img+*/**"],
+  },
   // No `X-Powered-By: Next.js`: do not advertise the framework (or make its CVEs easy to look up).
   poweredByHeader: false,
   async headers() {
