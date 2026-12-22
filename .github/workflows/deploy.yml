@@ -1,42 +1,38 @@
-# Continuous deployment to production (self-hosted runner).
+# Continuous deployment to production: publish the images, the server pulls them.
 #
-# Triggered when the `ci` workflow COMPLETES SUCCESSFULLY on `main`, not on the
-# direct push. It used to hang off `push: [main]` and ran IN PARALLEL with `ci`, so a
-# commit that broke typecheck/lint/tests/build still reached production: the quality
-# gate existed but did not govern the deployment. With `workflow_run` the order is
-# real (ci → deploy) and only a green commit gets deployed.
+# Triggered when the `ci` workflow COMPLETES SUCCESSFULLY on `main`. This job runs on a
+# GitHub-hosted runner: it builds the api, web and backup images of the commit CI validated,
+# pushes them to GHCR tagged with its SHA and then moves the tag `production` onto them. A
+# small script on the server (cron, outbound only) pulls `production` and, when it changed,
+# deploys it with a compose file that lives on the server, waits for the healthchecks and
+# rolls back on failure (docs/DEPLOY.md). Nothing on the server listens for GitHub, there
+# is no self-hosted runner and no container holds the Docker socket.
 #
-# Three details make the gate impossible to skip:
+# The gate is the same as when this job deployed on a self-hosted runner:
 #   1. `conclusion == 'success'` AND `head_branch == 'main'` are required, plus a `push`
 #      event from this repository (see the job's `if`). Without them, a green CI on a PR
-#      branch, or on a fork's `main`, would trigger a production deployment.
+#      branch, or on a fork's `main`, would move `production`.
 #   2. The checkout uses the CI run's `head_sha`, not the branch tip: if new commits
-#      landed while CI was running, EXACTLY what was validated gets deployed.
-#   3. `workflow_dispatch` is kept as a manual escape hatch (redeploy without touching
-#      code, or go back to a given commit with `ref`), but only for commits that are
-#      on `main` AND passed `ci` on a push to `main` (step "Check the manual target").
-#      It can no longer deploy an arbitrary branch or an unvalidated commit.
+#      landed while CI was running, EXACTLY what was validated gets published.
+#   3. `workflow_dispatch` is kept as a manual escape hatch (republish, or go back to a
+#      given commit with `ref`), but only for commits that are on `main` AND passed `ci`
+#      on a push to `main` (step "Check the manual target"). If that commit's images are
+#      already in GHCR they are reused, not rebuilt, so going back is a retag (`rebuild`
+#      builds them again, e.g. after changing a NEXT_PUBLIC_* variable).
 #
-# Deployment safety:
-#   - The job only succeeds once `api` and `web` report healthy (a crash loop fails it).
-#   - Each deployed image is tagged with its SHA, and the image the healthy running
-#     container had before the deploy is kept as `:previous`. Rollback without rebuilding:
-#     retag `:previous` as `:latest` and restart api, then web (docs/DEPLOY.md, "Rolling
-#     back"), or run this workflow by hand with `ref` set to the commit to go back to.
-#   - If the commit brings new migrations, a `pg_dump` is taken before applying them, in
-#     the runner's persistent directory (host: /mnt/user/web/runner-sextante/predeploy).
+# What reaches production:
+#   - Only the `production` tag is deployed. SHA tags are pushed first and `production` is
+#     moved on the three images only after all of them built, so a failed build never moves
+#     it. The server also waits until the three `production` images carry the same revision.
+#   - NEXT_PUBLIC_* values are inlined by `next build`, so they are build arguments here
+#     (the environment's variables); runtime secrets never leave the server (they are in a
+#     root-only env file there, not in GitHub).
+#   - Labels the server reads: the revision, a hash of apps/api/drizzle (it takes a
+#     pg_dump before deploying an api image whose migrations differ from the running one)
+#     and a hash of docker-compose.prod.yml (it warns when its own copy is out of date).
 #
-# The runner must have the `sextante` label (see docs/DEPLOY.md) so it does not
-# collide with other runners that only have `self-hosted`.
-#
-# ⚠️ SECURITY: if this repository is public, a self-hosted runner is dangerous.
-# On a `pull_request` event GitHub runs the workflows FROM THE PR BRANCH, so
-# anyone can open a PR from a fork with their own workflow requesting
-# `runs-on: [self-hosted, sextante]` and run code on the server. Read the warning
-# at the top of docs/DEPLOY.md before making the repository public.
-#
-# Secrets are injected from GitHub Secrets, materialised into an ephemeral .env
-# (mode 600) and deleted at the end. They stay out of the repo and the logs.
+# This job ends green once `production` moved, not once the server deployed it: the
+# server reports the deployment (and any rollback) through its own notifications.
 
 name: deploy
 
@@ -50,9 +46,14 @@ on:
         description: SHA on main that passed CI (empty = the tip of main)
         required: false
         default: ''
+      rebuild:
+        description: Build the images again even if this commit was already published
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
-  # One deployment at a time; never cancel one halfway.
+  # One publication at a time; never cancel one halfway.
   group: deploy-prod
   cancel-in-progress: false
 
@@ -60,26 +61,21 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
+  publish:
     # Three conditions, all required:
     #
-    # - `github.repository`: run only in this repository. A fork or any other copy has no
-    #   `[self-hosted, sextante]` runner, so without this guard the job there would stay
-    #   queued forever. CAUTION: this is NOT a security control (a PR from a fork can bring
-    #   its own workflow without this `if`); what keeps other copies harmless is that they
-    #   have no registered runner.
+    # - `github.repository`: run only in this repository, not in forks or other copies.
     # - `workflow_dispatch`: only when launched from `main`, so the workflow definition that
-    #   runs (and holds the secrets) is the reviewed one on `main`, not a branch's copy. The
-    #   commit to deploy is then checked against `main` and its CI result (first step).
-    #   CAUTION: a branch can carry an edited copy of this file without these checks, and
-    #   anyone with write access can dispatch it. The `production` environment (below) is
-    #   what stops that: it only admits `main`, so a branch's copy that keeps it is refused,
-    #   and one that drops it cannot read the environment's secrets. That only holds for
-    #   secrets stored in the environment, not repository secrets (docs/DEPLOY.md §2).
+    #   runs is the reviewed one on `main`, not a branch's copy. The commit to publish is
+    #   then checked against `main` and its CI result (first step). CAUTION: a branch can
+    #   carry an edited copy of this file without these checks, and anyone with write access
+    #   can dispatch it. The `production` environment (below) only admits `main`, so a
+    #   branch's copy that keeps it is refused; one that drops it still gets a token that can
+    #   push packages. That is the same trust as merging to `main`, which writers can do.
     # - `workflow_run`: only if CI ended green on a `push` to `main` of THIS repository.
     #   `head_branch` alone is not enough: it is the branch name in the SOURCE repository,
     #   so a fork PR from a branch called `main` would pass it once CI is approved and
-    #   deploy the attacker's `head_sha` on the server. Requiring `event == 'push'` and
+    #   publish the attacker's `head_sha` as `production`. Requiring `event == 'push'` and
     #   `head_repository == github.repository` rules out PRs and forks.
     if: >-
       github.repository == 'Fedeparg/sextante' &&
@@ -88,19 +84,18 @@ jobs:
         github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.head_branch == 'main'))
-    # Deployment environment `production`: only `main` may deploy (branch policy set in
-    # the repo settings). Secrets/variables stored in the environment are visible only to
-    # this job; repo-level ones are still visible to it too.
+    # Deployment environment `production`: only `main` may use it (branch policy set in the
+    # repo settings). The NEXT_PUBLIC_* build arguments are its variables.
     environment: production
-    # BOTH labels: only matches the Sextante runner, not other runners.
-    runs-on: [self-hosted, sextante]
-    # A normal deploy takes a few minutes; the default (360 min on self-hosted) would hold the
-    # runner and the `deploy-prod` concurrency group for hours if a build or pull hung.
+    runs-on: ubuntu-latest
+    # The three builds take a few minutes; a hung build must not hold the concurrency group.
     timeout-minutes: 30
     permissions:
       contents: read
       # To look up the CI result of a manually requested commit.
       actions: read
+      # To push the images to GHCR.
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,19 +104,17 @@ jobs:
           # take the branch tip, which may already be a later, unvalidated commit.
           # By hand, the given `ref` (e.g. the SHA to roll back to).
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.ref || github.ref }}
-          # Full history: needed to tell whether there are new migrations since the deployed
-          # commit (step "Back up the database before migrating") and whether a manual target
-          # is on `main`.
+          # Full history: needed to tell whether a manual target is on `main`.
           fetch-depth: 0
           # No later step talks to GitHub through git: do not leave the job token in
-          # .git/config on the runner.
+          # .git/config.
           persist-credentials: false
 
       # Manual runs only: the requested commit must be on `main` and must have passed `ci` on a
-      # push to `main`, the same bar as the automatic path. Rolling back to an earlier commit of
-      # `main` still works; deploying a branch, a tag off `main` or an untested commit does not.
-      # Trade-off: if CI itself is broken there is no "deploy anyway" button any more; fix CI or
-      # follow the manual procedure in docs/DEPLOY.md on the server.
+      # push to `main`, the same bar as the automatic path. Going back to an earlier commit of
+      # `main` still works; publishing a branch, a tag off `main` or an untested commit does not.
+      # Trade-off: if CI itself is broken there is no "deploy anyway" button; fix CI or follow
+      # the manual procedure in docs/DEPLOY.md on the server.
       - name: Check the manual target
         if: github.event_name == 'workflow_dispatch'
         shell: bash
@@ -143,195 +136,133 @@ jobs:
           fi
           echo "$sha is on main and passed ci."
 
-      - name: Materialise the production .env (ephemeral)
-        env:
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          OPENFIGI_API_KEY: ${{ secrets.OPENFIGI_API_KEY }}
-          REVALIDATE_TOKEN: ${{ secrets.REVALIDATE_TOKEN }}
-          BACKUP_GPG_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE }}
-          RCLONE_CONF_BASE64: ${{ secrets.RCLONE_CONF_BASE64 }}
-          # Stripe SECRET key (donations): goes through Secrets, consumed by `api`.
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-          # Public donations switch (a Variable, not a Secret): "1" = show.
-          NEXT_PUBLIC_DONATIONS_ENABLED: ${{ vars.NEXT_PUBLIC_DONATIONS_ENABLED }}
-          # Self-hosted analytics (Umami): its Postgres and the dashboard secret. The site
-          # ID is public (a Variable): empty until the site is created in the dashboard.
-          ANALYTICS_DB_PASSWORD: ${{ secrets.ANALYTICS_DB_PASSWORD }}
-          ANALYTICS_APP_SECRET: ${{ secrets.ANALYTICS_APP_SECRET }}
-          NEXT_PUBLIC_ANALYTICS_WEBSITE_ID: ${{ vars.NEXT_PUBLIC_ANALYTICS_WEBSITE_ID }}
+      - name: Image names and labels
+        id: meta
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
           {
-            # Static settings: a QUOTED heredoc, so nothing in it is expanded or executed
-            # (an unquoted one runs any backtick or $(...) with every secret in scope).
-            cat <<'EOF'
-          NODE_ENV=production
-          APP_URL=https://sextante.fpardo.net
-          # Canonical public URL: baked in by the web build (SEO, sitemap, robots).
-          NEXT_PUBLIC_SITE_URL=https://sextante.fpardo.net
-          COOKIE_SECURE=true
-          EMAIL_TRANSPORT=resend
-          EMAIL_FROM=Sextante <no-reply@send.fpardo.net>
-          WEB_PORT=8790
-          RCLONE_REMOTE=gdrive:sextante-backups
-          BACKUP_RETENTION_DAYS=7
-          EOF
-            # Secrets and variables: written verbatim with printf, read from the step's
-            # environment (never interpolated into the script, so they stay out of the logs).
-            # One trailing line terminator (a secret pasted or piped with its newline) is
-            # dropped, as the old heredoc effectively did. A line break INSIDE a value would
-            # inject extra .env lines: refuse it.
-            for name in POSTGRES_PASSWORD JWT_SECRET RESEND_API_KEY OPENFIGI_API_KEY \
-              REVALIDATE_TOKEN BACKUP_GPG_PASSPHRASE RCLONE_CONF_BASE64 STRIPE_SECRET_KEY \
-              NEXT_PUBLIC_DONATIONS_ENABLED ANALYTICS_DB_PASSWORD ANALYTICS_APP_SECRET \
-              NEXT_PUBLIC_ANALYTICS_WEBSITE_ID; do
-              value="${!name}"
-              value="${value%$'\n'}"
-              value="${value%$'\r'}"
-              if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
-                echo "::error::$name contains a line break; refusing to write the .env." >&2
-                exit 1
-              fi
-              printf '%s=%s\n' "$name" "$value"
-            done
-          } > .env
+            echo "sha=$(git rev-parse HEAD)"
+            # GHCR repository names must be lowercase.
+            echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/sextante"
+            # Git tree/blob hashes: they change exactly when a migration or the production
+            # compose file changes.
+            echo "migrations=$(git rev-parse HEAD:apps/api/drizzle)"
+            echo "compose=$(git rev-parse HEAD:docker-compose.prod.yml)"
+          } >>"$GITHUB_OUTPUT"
 
-      # `:previous` is the image of the container that is running AND healthy now, not
-      # `:latest`: after a failed deploy `:latest` is the broken build while the old container
-      # may still be serving, and tagging `:latest` would lose the last good image. With no
-      # healthy container (first deploy, or the service is down) the old `:previous` is kept.
-      - name: Keep the previous images
-        run: |
-          for service in api web; do
-            id="$(docker compose -f docker-compose.prod.yml --env-file .env ps -q "$service")"
-            if [ -n "$id" ] && [ "$(docker inspect --format '{{.State.Health.Status}}' "$id")" = healthy ]; then
-              docker image tag "$(docker inspect --format '{{.Image}}' "$id")" "sextante-$service:previous"
-            else
-              echo "$service: no healthy container, keeping the existing :previous (if any)."
-            fi
-          done
-
-      # Every image is built BEFORE any container is touched, while the old stack keeps serving.
-      # A failed build stops the deployment here, with production untouched.
-      - name: Build the images
-        run: docker compose -f docker-compose.prod.yml --env-file .env build
-
-      # If the commit brings migrations compared with the deployed one (the SHA the running
-      # image was tagged with), take a quick database dump before `migrate` applies them. It
-      # runs after the build, so it is taken right before the migration, not a build earlier.
-      # With no known SHA (the first deployment with this step) it always runs. The runner
-      # container is ephemeral: only /tmp/github-runner survives (it is a host mount).
-      # The last 5 dumps are kept.
-      - name: Back up the database before migrating
-        run: |
-          set -euo pipefail
-          current="$(git rev-parse HEAD)"
-          deployed="$(docker images sextante-api --format '{{.Tag}}' | grep -E '^[0-9a-f]{40}$' | head -n 1 || true)"
-          if [ -n "$deployed" ] && git cat-file -e "$deployed^{commit}" 2>/dev/null \
-            && git diff --quiet "$deployed" "$current" -- apps/api/drizzle; then
-            echo "No new migrations since $deployed: no dump needed."
-            exit 0
-          fi
-          if ! docker compose -f docker-compose.prod.yml --env-file .env ps --status running postgres | grep -q postgres; then
-            echo "Postgres is not running (first deployment): nothing to dump."
-            exit 0
-          fi
-          # The dump holds personal data: readable by root only.
-          umask 077
-          dir=/tmp/github-runner/predeploy
-          mkdir -p "$dir"
-          docker compose -f docker-compose.prod.yml --env-file .env exec -T postgres \
-            sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$dir/pre-migrate-$current.dump"
-          ls -1t "$dir"/pre-migrate-*.dump | tail -n +6 | xargs -r rm -f
-          echo "Dump at $dir/pre-migrate-$current.dump ($(du -h "$dir/pre-migrate-$current.dump" | cut -f1))"
-
-      # Two phases, so the public site is only down while `web` itself restarts. A single
-      # `up` stops the old `web` as soon as it starts recreating, and starts the new one only
-      # after `migrate` has run and the new `api` has turned healthy (measured: ~7 s of 502).
-      #   1. Every service but `web` (`migrate` runs, then `api` is recreated). The old `web`
-      #      keeps serving pages meanwhile; only its /api calls fail while `api` restarts.
-      #   2. Once `api` is healthy, `web` alone (`--no-deps`: its dependencies were just
-      #      converged), which is down for its own restart only (measured: under 1 s).
-      # If `api` never gets healthy, the job fails before touching `web`: the previous `web`
-      # stays up and the job goes red, as before.
-      - name: Start every service but web
+      - name: Log in to GHCR
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+
+      # A manual run for a commit that was already published (going back to it) reuses its
+      # images, unless `rebuild` is ticked: a rebuild could pick up different base layers or
+      # dependencies.
+      - name: Reuse already published images
+        id: existing
+        shell: bash
+        env:
+          PREFIX: ${{ steps.meta.outputs.prefix }}
+          SHA: ${{ steps.meta.outputs.sha }}
+          REBUILD: ${{ inputs.rebuild && 'true' || 'false' }}
         run: |
           set -euo pipefail
-          compose() { docker compose -f docker-compose.prod.yml --env-file .env "$@"; }
-          # Two assignments, so a `config` error fails the step instead of leaving the list
-          # empty (`up` with no services would start web too).
-          all="$(compose config --services)"
-          services="$(grep -vx web <<<"$all")"
-          # Service names are plain identifiers: the word splitting is intended.
-          # shellcheck disable=SC2086
-          compose up -d --no-build --remove-orphans $services
-          id="$(compose ps -q api)"
-          status=unknown
-          for _ in $(seq 1 36); do
-            status="$(docker inspect --format '{{.State.Health.Status}}' "$id")"
-            [ "$status" = healthy ] && break
-            sleep 5
-          done
-          echo "api: $status"
-          if [ "$status" != healthy ]; then
-            compose logs --tail 50 api
-            exit 1
-          fi
-
-      - name: Recreate web
-        run: >-
-          docker compose -f docker-compose.prod.yml --env-file .env
-          up -d --no-build --no-deps web
-
-      # `up -d` returns as soon as the containers start: without this step a deployment whose
-      # web crash-loops (or whose api fell over after turning healthy) would end green. Polls the
-      # Docker healthchecks (not `up --wait`, which also waits on the one-shot `migrate` service).
-      - name: Wait for api and web to be healthy
-        run: |
-          set -euo pipefail
-          for service in api web; do
-            id="$(docker compose -f docker-compose.prod.yml --env-file .env ps -q "$service")"
-            status=unknown
-            for _ in $(seq 1 36); do
-              status="$(docker inspect --format '{{.State.Health.Status}}' "$id")"
-              [ "$status" = healthy ] && break
-              sleep 5
-            done
-            echo "$service: $status"
-            if [ "$status" != healthy ]; then
-              docker compose -f docker-compose.prod.yml --env-file .env logs --tail 50 "$service"
-              exit 1
+          reuse="$([ "$REBUILD" = true ] && echo false || echo true)"
+          for image in api web backup; do
+            if ! docker buildx imagetools inspect "$PREFIX-$image:$SHA" >/dev/null 2>&1; then
+              reuse=false
             fi
           done
+          echo "reuse=$reuse" >>"$GITHUB_OUTPUT"
+          echo "Reusing the published images of $SHA: $reuse"
 
-      - name: Tag the images with the deployed SHA
+      - name: Set up Buildx
+        if: steps.existing.outputs.reuse != 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Single-platform manifests (the server is amd64) without attestations, so the tag
+      # points at a plain image manifest. Same cache scopes as the `docker` job in ci.yml.
+      - name: Build and push api
+        if: steps.existing.outputs.reuse != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: true
+          tags: ${{ steps.meta.outputs.prefix }}-api:${{ steps.meta.outputs.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.sha }}
+            sextante.migrations=${{ steps.meta.outputs.migrations }}
+            sextante.compose=${{ steps.meta.outputs.compose }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build and push web
+        if: steps.existing.outputs.reuse != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/web.Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: true
+          tags: ${{ steps.meta.outputs.prefix }}-web:${{ steps.meta.outputs.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.sha }}
+          # Inlined by `next build` (see docker/web.Dockerfile and docker-compose.prod.yml).
+          # The internal URLs are Compose service names on the server's network.
+          build-args: |
+            API_URL=http://api:3001
+            NEXT_PUBLIC_SITE_URL=https://sextante.fpardo.net
+            NEXT_PUBLIC_DONATIONS_ENABLED=${{ vars.NEXT_PUBLIC_DONATIONS_ENABLED }}
+            ANALYTICS_URL=http://analytics:3000
+            NEXT_PUBLIC_ANALYTICS_WEBSITE_ID=${{ vars.NEXT_PUBLIC_ANALYTICS_WEBSITE_ID }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Build and push backup
+        if: steps.existing.outputs.reuse != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/backup.Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: true
+          tags: ${{ steps.meta.outputs.prefix }}-backup:${{ steps.meta.outputs.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.sha }}
+          cache-from: type=gha,scope=backup
+          cache-to: type=gha,mode=max,scope=backup
+
+      # Last, and only once all three exist: point `production` at them. A registry-side
+      # retag (no pull or push of layers).
+      - name: Move the production tag
+        shell: bash
+        env:
+          PREFIX: ${{ steps.meta.outputs.prefix }}
+          SHA: ${{ steps.meta.outputs.sha }}
         run: |
-          sha="$(git rev-parse HEAD)"
-          for image in sextante-api sextante-web; do
-            docker image tag "$image:latest" "$image:$sha"
-            # Only the current SHA tag: the image it replaced stays as `:previous`.
-            docker images "$image" --format '{{.Tag}}' | grep -E '^[0-9a-f]{40}$' | grep -v "^$sha$" \
-              | xargs -r -I{} docker image rm "$image:{}"
+          set -euo pipefail
+          for image in api web backup; do
+            docker buildx imagetools create --tag "$PREFIX-$image:production" "$PREFIX-$image:$SHA"
           done
+          {
+            echo "### \`production\` → \`$SHA\`"
+            echo
+            echo "The server pulls it within a few minutes and reports the deployment (or a rollback) itself."
+          } >>"$GITHUB_STEP_SUMMARY"
 
-      # `if: always()`: also after a failed deployment, or the cache grows without bound.
-      - name: Prune dangling images
+      - name: Log out of GHCR
         if: always()
-        run: docker image prune -f
-
-      # `compose build` leaves each deployment's layers in the BuildKit cache (~4 GB with
-      # node_modules and the Next build), and `image prune` does not touch it: without this
-      # it grew unbounded on the NAS disk. The most recently used entries are kept up to the
-      # cap, so the next build keeps reusing the dependency layers.
-      - name: Cap the build cache
-        if: always()
-        run: docker builder prune -f --max-used-space 8GB
-
-      - name: Delete the ephemeral .env
-        if: always()
-        run: rm -f .env
+        run: docker logout ghcr.io
