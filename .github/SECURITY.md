@@ -47,7 +47,7 @@ In scope:
   user's positions
 - Data access in the API (`apps/api/src/positions/`, `portfolio/`, `account/`)
 - Security headers and CSP (`next.config.ts`)
-- The deployment and backup tooling (`docker-compose.prod.yml`, `scripts/backup/`)
+- The deployment tooling (`docker-compose.prod.yml`, `.github/workflows/`)
 
 Out of scope:
 

@@ -1,7 +1,7 @@
 # Continuous deployment to production: publish the images, the server pulls them.
 #
 # Triggered when the `ci` workflow COMPLETES SUCCESSFULLY on `main`. This job runs on a
-# GitHub-hosted runner: it builds the api, web and backup images of the commit CI validated,
+# GitHub-hosted runner: it builds the api and web images of the commit CI validated,
 # pushes them to GHCR tagged with its SHA and then moves the tag `production` onto them. A
 # small script on the server (cron, outbound only) pulls `production` and, when it changed,
 # deploys it with a compose file that lives on the server, waits for the healthchecks and
@@ -170,7 +170,7 @@ jobs:
         run: |
           set -euo pipefail
           reuse="$([ "$REBUILD" = true ] && echo false || echo true)"
-          for image in api web backup; do
+          for image in api web; do
             if ! docker buildx imagetools inspect "$PREFIX-$image:$SHA" >/dev/null 2>&1; then
               reuse=false
             fi
@@ -183,7 +183,7 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       # Single-platform manifests (the server is amd64) without attestations, so the tag
-      # points at a plain image manifest. api and backup share their cache scopes with the
+      # points at a plain image manifest. api shares its cache scope with the
       # `docker` job in ci.yml (same build arguments).
       - name: Build and push api
         if: steps.existing.outputs.reuse != 'true'
@@ -236,24 +236,7 @@ jobs:
             type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web-production
 
-      - name: Build and push backup
-        if: steps.existing.outputs.reuse != 'true'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: docker/backup.Dockerfile
-          platforms: linux/amd64
-          provenance: false
-          sbom: false
-          push: true
-          tags: ${{ steps.meta.outputs.prefix }}-backup:${{ steps.meta.outputs.sha }}
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ steps.meta.outputs.sha }}
-          cache-from: type=gha,scope=backup
-          cache-to: type=gha,mode=max,scope=backup
-
-      # Last, and only once all three exist: point `production` at them. A registry-side
+      # Last, and only once both exist: point `production` at them. A registry-side
       # retag (no pull or push of layers).
       - name: Move the production tag
         shell: bash
@@ -262,7 +245,7 @@ jobs:
           SHA: ${{ steps.meta.outputs.sha }}
         run: |
           set -euo pipefail
-          for image in api web backup; do
+          for image in api web; do
             docker buildx imagetools create --tag "$PREFIX-$image:production" "$PREFIX-$image:$SHA"
           done
           {
