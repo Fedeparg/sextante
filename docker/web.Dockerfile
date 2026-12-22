@@ -10,7 +10,7 @@
 # ---- Common base ----
 # Exact Node patch (same in the runtime stage): the deploy runs `compose build` without
 # `--pull`, so a floating `24-slim` would keep the cached base and never get runtime fixes.
-FROM node:24.22.1-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS base
+FROM node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS base
 ENV CI=true
 RUN corepack enable
 # No `pnpm` command may run in this stage: without a package.json in sight, corepack
@@ -86,7 +86,7 @@ COPY src ./src
 RUN pnpm build
 
 # ---- Runtime ----
-FROM node:24.22.1-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS runtime
+FROM node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 # The server listens on 0.0.0.0:3000 by default (Next standalone).
