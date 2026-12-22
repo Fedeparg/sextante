@@ -135,7 +135,7 @@ Day-to-day commands (each package is checked on its own; CI runs all of them):
 | `pnpm build` | `pnpm --filter @sextante/api build` |
 
 Backend details (modules, migrations, tests): [`apps/api/README.md`](apps/api/README.md).
-Self-hosting with Docker Compose, secrets, encrypted backups and analytics:
+Self-hosting with Docker Compose, secrets and analytics:
 [`docs/DEPLOY.md`](docs/DEPLOY.md). What was built and what was decided not to build:
 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

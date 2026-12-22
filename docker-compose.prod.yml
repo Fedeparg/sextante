@@ -170,7 +170,6 @@ services:
       start_period: 2m
       start_interval: 5s
 
-  # Encrypted backups: pg_dump -> gzip -> gpg (AES256) -> rclone (Google Drive).
   # Self-hosted analytics (Umami): cookieless, no third parties. A database SEPARATE from
   # Sextante's: that way neither the GDPR export/deletion nor the app backups mix it with
   # user data, and losing it compromises nothing (it holds aggregated metrics).
@@ -215,29 +214,6 @@ services:
       - '${ANALYTICS_PORT:-8791}:3000'
     depends_on:
       analytics-db:
-        condition: service_healthy
-
-  # Takes a backup on start and then a daily one (cron). Encryption happens BEFORE
-  # the data leaves the server. See scripts/backup/ and docs/DEPLOY.md.
-  backup:
-    image: sextante-backup:latest
-    build:
-      context: .
-      dockerfile: docker/backup.Dockerfile
-    restart: unless-stopped
-    environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_USER: ${POSTGRES_USER:-sextante}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-sextante}
-      BACKUP_GPG_PASSPHRASE: ${BACKUP_GPG_PASSPHRASE:?set BACKUP_GPG_PASSPHRASE in the .env}
-      RCLONE_CONF_BASE64: ${RCLONE_CONF_BASE64:?set RCLONE_CONF_BASE64 in the .env}
-      RCLONE_REMOTE: ${RCLONE_REMOTE:-gdrive:sextante-backups}
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
-      BACKUP_CRON: ${BACKUP_CRON:-0 4 * * *}
-      TZ: Europe/Madrid
-    depends_on:
-      postgres:
         condition: service_healthy
 
 volumes:

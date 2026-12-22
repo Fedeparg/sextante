@@ -48,7 +48,7 @@ updates:
     cooldown:
       default-days: 5
 
-  # docker/web.Dockerfile and docker/backup.Dockerfile (Dependabot reads any file in the
+  # docker/web.Dockerfile (Dependabot reads any file in the
   # directory whose name contains "dockerfile"; it does not walk subdirectories).
   - package-ecosystem: docker
     directory: /docker
@@ -62,8 +62,7 @@ updates:
       - dependency-name: node
         versions: ['>= 25']
       # A Postgres major cannot start on the existing data directory: it needs a planned
-      # dump/restore or pg_upgrade of the production volume (and pg_dump in the backup image
-      # must match the server). Never take it from a Dependabot PR. Raise the bound by hand
+      # dump/restore or pg_upgrade of the production volume. Never take it from a Dependabot PR. Raise the bound by hand
       # as part of a planned upgrade.
       - dependency-name: postgres
         versions: ['>= 18']

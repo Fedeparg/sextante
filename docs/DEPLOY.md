@@ -3,7 +3,7 @@
 Continuous deployment with a **quality gate**, and **pull-based**: a push to `main`
 runs `ci.yml` (typecheck, lint, tests and build of both packages) and **only if CI
 ends green** does it trigger `.github/workflows/deploy.yml`. That job runs on a
-GitHub-hosted runner: it builds the `api`, `web` and `backup` images, pushes them to
+GitHub-hosted runner: it builds the `api` and `web` images, pushes them to
 GHCR (GitHub Container Registry) tagged with the commit SHA and then moves the tag
 **`production`** onto them. On the server, a small script run by cron pulls
 `production` and, when it changed, deploys it with `docker compose`, waits for the
@@ -16,7 +16,7 @@ published and nothing else.
 
 ```
 push to main ─▶ ci (GitHub runners) ─▶ green? ─▶ deploy (GitHub runner)
-                                                  ├─ build api, web, backup
+                                                  ├─ build api, web
                                                   ├─ push ghcr.io/<owner>/sextante-*:<sha>
                                                   └─ move :production onto them
 server (cron, outbound only) ─▶ pull :production ─▶ changed? ─▶ docker compose up, in two phases
@@ -25,8 +25,7 @@ server (cron, outbound only) ─▶ pull :production ─▶ changed? ─▶ dock
                                         ├─ api  (NestJS, internal network only)
                                         ├─ web  (Next, port WEB_PORT) ◀─ reverse proxy (TLS)
                                         ├─ analytics-db (volume sextante_analytics_pgdata)
-                                        ├─ analytics (Umami; dashboard on ANALYTICS_PORT, local network only)
-                                        └─ backup (pg_dump → gpg → rclone, daily cron; see §6)
+                                        └─ analytics (Umami; dashboard on ANALYTICS_PORT, local network only)
 ```
 
 **Why pull-based.** GitHub never reaches the server, and nothing on the server runs
@@ -43,8 +42,8 @@ read images from GHCR, and the runtime secrets never leave it.
 The server keeps three files outside any checkout, readable by root only:
 
 - **The compose file.** `docker-compose.prod.yml` with each `build:` replaced by the
-  local image the deployer tags (`sextante-api:latest`, `sextante-web:latest`,
-  `sextante-backup:latest`, with `pull_policy: never`). Everything else stays identical
+  local image the deployer tags (`sextante-api:latest` and `sextante-web:latest`,
+  with `pull_policy: never`). Everything else stays identical
   (project name `sextante`, services, healthchecks, ports, volume names), so switching to
   it does not move any data. It is **never** read from the repository: a change to
   `docker-compose.prod.yml` reaches production only when someone copies it to the server.
@@ -53,12 +52,12 @@ The server keeps three files outside any checkout, readable by root only:
 - **The env file** with the variables of §2, secrets included (mode 600).
 - **The deploy script**, run as root every few minutes (cron or a systemd timer), under a
   lock so two runs never overlap. Each run:
-  1. Pulls `ghcr.io/<owner>/sextante-{api,web,backup}:production`. If they are the images it
-     already handled, it stops there. It also waits until the three carry the same
-     revision label (CI moves the three tags one after the other).
+  1. Pulls `ghcr.io/<owner>/sextante-{api,web}:production`. If they are the images it
+     already handled, it stops there. It also waits until both carry the same
+     revision label (CI moves the two tags one after the other).
   2. Compares each image with the one its container runs, ignoring labels (layers and
      run config). Only the services whose image really changed are restarted: a commit
-     that only touches the frontend does not restart the API or the backup service.
+     that only touches the frontend does not restart the API.
   3. Tags the image of each running, healthy container as `:previous` (not `:latest`,
      which after a failed deployment is the broken one).
   4. If the api image changes and its migrations differ from the running one's (a label
@@ -66,12 +65,10 @@ The server keeps three files outside any checkout, readable by root only:
      takes a `pg_dump -Fc` into its state directory first (root only, last 5 kept). If
      the dump fails, nothing is deployed.
   5. Deploys in two phases (see Operations) and waits up to 3 minutes for `api` and `web`
-     to report healthy. It also checks that the backup container stays up.
+     to report healthy.
   6. On success, tags the images with the revision's SHA and prunes this project's
      dangling images. On failure, it puts the `:previous` images back, runs the same two
-     phases again, and does not retry that revision until `production` moves. If only the
-     new backup image fails to stay up, it restores the previous backup image and keeps
-     the new `api` and `web`.
+     phases again, and does not retry that revision until `production` moves.
   7. Reports the outcome (deployed, rolled back, cannot pull, configuration rejected)
      through the server's notification system, and keeps a log in its state directory.
      The GitHub job only says that `production` moved, not that the server deployed it.
@@ -82,7 +79,7 @@ The server keeps three files outside any checkout, readable by root only:
   kept with the server's own configuration, not in this repository; this section is what
   any replacement has to do.
 
-**Reading the images.** New GHCR packages are private. Either make the three packages
+**Reading the images.** New GHCR packages are private. Either make both packages
 public (they contain nothing that is not in this public repository: the runtime stages
 only, with the public `NEXT_PUBLIC_*` values), or run `docker login ghcr.io` once on the
 server with a classic personal access token that has only `read:packages`.
@@ -101,15 +98,13 @@ literally, without expanding `$`.
 | `RESEND_API_KEY` | Resend API key (sends the magic link) | Resend dashboard |
 | `OPENFIGI_API_KEY` | ISIN/ticker → symbol resolution | OpenFIGI account |
 | `REVALIDATE_TOKEN` | On-demand wiki revalidation | `openssl rand -base64 32` |
-| `BACKUP_GPG_PASSPHRASE` | Encrypts backups (AES256) before uploading them | `openssl rand -base64 32` |
-| `RCLONE_CONF_BASE64` | rclone config (access to the target Drive), base64-encoded | See §6 |
 | `STRIPE_SECRET_KEY` | Donations; consumed by `api`. Empty/missing = donations disabled | Stripe dashboard → Developers → API keys |
 | `ANALYTICS_DB_PASSWORD` | Password of the analytics (Umami) Postgres (hex, same reason) | `openssl rand -hex 24` |
 | `ANALYTICS_APP_SECRET` | Signs Umami dashboard sessions and visit IDs | `openssl rand -base64 48` |
 
 **Non-secret runtime values**, in the same env file: `APP_URL`, `EMAIL_FROM`,
 `WEB_PORT`, `ANALYTICS_PORT`, `COOKIE_SECURE=true`, `EMAIL_TRANSPORT=resend`,
-`RCLONE_REMOTE`, `BACKUP_RETENTION_DAYS`, and the optional tuning variables of the `api`
+and the optional tuning variables of the `api`
 service in `docker-compose.prod.yml`.
 
 > `APP_URL` must be the exact public origin users browse from. The API rejects
@@ -129,10 +124,7 @@ policy only allows `main`. `NEXT_PUBLIC_DONATIONS_ENABLED=1` turns on the donati
 tracker is not loaded. Changing one of them takes a new build: run the `deploy` workflow
 by hand with *rebuild* ticked (a plain manual run reuses the commit's published images).
 
-> ⚠️ Also keep `BACKUP_GPG_PASSPHRASE` **outside** the server (a password
-> manager). Without it the backups are unrecoverable — it is what makes them
-> unreadable at the destination, but also to you if you lose it. The same goes for the
-> rest of the env file: keep a copy of it in the password manager.
+> ⚠️ Keep a copy of the env file **outside** the server (a password manager).
 
 > `JWT_SECRET` must be **fixed and stable**: changing it invalidates every
 > session. Set it once.
@@ -212,78 +204,23 @@ domain (§5) resolves.
 > it to Compose's `sextante` network and proxy to `http://web:3000`, you can (and
 > should) change it to `127.0.0.1:${WEB_PORT}:3000`.
 
-## 6. Encrypted backups
+## 6. Backups
 
-The `backup` service (see `docker-compose.prod.yml` + `scripts/backup/`) runs
-`pg_dump → gzip → gpg (AES256) → rclone` to the configured destination: one backup
-**on start** and then **one daily** (04:00 Europe/Madrid by default), with rotation
-(deletes those older than 7 days, configurable with `BACKUP_RETENTION_DAYS`).
-**Encryption happens on the server**, so only a `.gpg` that is unreadable without
-`BACKUP_GPG_PASSPHRASE` lands at the destination (this is what closes the GDPR
-"sub-processor" issue: the storage provider never sees personal data in the clear).
-
-### Connecting the destination (rclone) — done ONCE
-
-`rclone` needs an OAuth token for the destination. You generate it on a machine
-with a browser and put it in the server's env file. Example with Google Drive:
-
-1. **Install rclone**: https://rclone.org/install/ (macOS: `brew install rclone`).
-2. **Configure the remote** with the same name you use in `RCLONE_REMOTE`:
-   ```sh
-   rclone config
-   # n) New remote
-   # name> gdrive
-   # Storage> drive            (Google Drive)
-   # client_id>                (empty; or use your own, see note)
-   # client_secret>            (empty)
-   # scope> 3                  (only files created by rclone) or 1 (full access)
-   # Edit advanced config> n
-   # Use auto config> y        -> opens the browser to authorise
-   # Configure as Shared Drive> n
-   # y) Yes this is OK
-   ```
-3. **Create the target folder** (it must match `RCLONE_REMOTE`):
-   ```sh
-   rclone mkdir gdrive:sextante-backups
-   rclone lsd gdrive:
-   ```
-4. **Export the config as base64** and use it as `RCLONE_CONF_BASE64` (§2):
-   ```sh
-   base64 -i "$(rclone config file | tail -1)" | tr -d '\n' | pbcopy   # macOS
-   # Linux: base64 -w0 "$(rclone config file | tail -1)"
-   ```
-5. Also create `BACKUP_GPG_PASSPHRASE` (`openssl rand -base64 32`) and store it in
-   your password manager (without it nothing can be restored).
-
-> **Note (your own client_id):** with rclone's default `client_id`, Google applies
-> shared quota limits. That is enough for daily backups; for robustness, create
-> your own OAuth client:
-> https://rclone.org/drive/#making-your-own-client-id.
-
-### Restoring a backup
+There are **no scheduled backups**: nothing copies the database on a timer or off the
+server. The only copies are the dumps the deployer takes before a migration (see
+Operations) and whatever you take by hand:
 
 ```sh
-# 1) Download the .gpg from the destination
-rclone copy gdrive:sextante-backups/sextante-YYYYMMDD-HHMMSSZ.sql.gz.gpg .
-
-# 2) Restore (DESTRUCTIVE; asks for confirmation by typing "RESTAURAR").
-#    Pass the credentials through the environment, NOT on the command line, so they
-#    stay out of the shell history and are not visible in `ps`.
-read -rs BACKUP_GPG_PASSPHRASE; export BACKUP_GPG_PASSPHRASE
-read -rs PGPASSWORD; export PGPASSWORD
-./scripts/backup/restore.sh sextante-YYYYMMDD-HHMMSSZ.sql.gz.gpg
+# in the server's compose directory
+docker compose exec -T postgres pg_dump -U sextante -d sextante -Fc > sextante.dump
 ```
-
-> **Test the restore** every now and then (ideally against a scratch DB). A
-> backup that has never been restored is not a backup you can trust.
 
 ---
 
 ## 7. Analytics (Umami)
 
 Self-hosted, cookieless analytics. Umami runs in its own container with **its own
-Postgres** (it does not mix with user data and is not part of the §6 backups: it
-holds aggregated metrics and losing them compromises nothing). From the public
+Postgres** (it does not mix with user data and it holds aggregated metrics and losing them compromises nothing). From the public
 origin only `/stats/script.js` and `/stats/api/send` exist, which `web` forwards to
 `http://analytics:3000` over the internal network; the CSP stays `'self'`.
 
@@ -356,8 +293,8 @@ too.
 - **Database copy before migrating:** if a deployment brings an api image whose
   migrations differ from the running one's, the deployer takes a `pg_dump -Fc` first, in
   its state directory on the server (readable by root only), and keeps the last 5 dumps.
-  Restore one with `pg_restore --clean --if-exists -d sextante`. It complements the
-  nightly encrypted backups (§6); it does not replace them.
+  Restore one with `pg_restore --clean --if-exists -d sextante`. These are the only
+  automatic copies (§6).
 - **Changing `docker-compose.prod.yml`.** Production does not read it: copy the change to
   the server's compose file (and update the hash it records) before or right after the
   commit reaches `production`. A new required variable goes into the env file first; until
@@ -404,11 +341,6 @@ too.
     ```
     Between changing it in the database and deploying, the API cannot reconnect, so do it
     in one sitting.
-  - `BACKUP_GPG_PASSPHRASE`: only backups taken after the change use the new one. **Keep
-    the old passphrase** (in your password manager) until every backup encrypted with it
-    has rotated out (`BACKUP_RETENTION_DAYS`, 7 by default), or you cannot restore them.
-  - `RCLONE_CONF_BASE64`: re-authorise rclone (§6), revoke the old token in the Google
-    account, then update the env file.
   - `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `OPENFIGI_API_KEY`: create the new key in the
     provider's dashboard, update the env file, `deploy.sh force`, check that login emails, a donation
     checkout and price resolution still work, and only then delete the old key. For

@@ -28,7 +28,7 @@ Where Sextante is today, what's next, and what it deliberately won't do.
 | **Remote MCP server**: 23 tools over Streamable HTTP: the portfolio, its realised gains by tax year, the tax-return report, dividends and interest, breakdown and FIRE goal progress, saved scenarios and **every calculator** (through two generic tools), running the same `@sextante/core` code as the web. OAuth 2.1, per-tool scope step-up, per-token rate limit | ✅ Live |
 | **GDPR tooling**: data export, account deletion with cascade, connected-app revocation | ✅ Live |
 | **SEO**: canonical URLs, hreflang, sitemap, JSON-LD, dynamic OG images | ✅ Live |
-| **Ops**: CI-gated deploy, Dockerized rootless containers, encrypted off-site Postgres backups verified as restorable before upload | ✅ Live |
+| **Ops**: CI-gated deploy, Dockerized rootless containers | ✅ Live |
 | **Property-based tests**: `fast-check` invariants over the projection engine, Monte Carlo, IRPF in every region, FIFO lot walking and number formatting, with a fixed seed | ✅ Live |
 | **Accessibility**: labelled fields, keyboard- and touch-reachable tooltips, charts exposed as images with a screen-reader data table | ✅ Live |
 
