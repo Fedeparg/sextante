@@ -4,12 +4,13 @@
 #
 # Encryption happens BEFORE the data leaves the server: only a .gpg that is unreadable
 # without the passphrase lands in Google Drive (this closes the GDPR "sub-processor" issue).
-# The variables are injected by the entrypoint in /usr/local/bin/backup-env.sh.
+# The variables are injected by the entrypoint in $HOME/backup-env.sh (the container runs as
+# a non-root user, so nothing is written outside $HOME and /tmp).
 set -eu
 # ash (alpine) supports pipefail: if pg_dump fails, the pipe fails (no empty .gpg).
 set -o pipefail 2>/dev/null || true
 
-. /usr/local/bin/backup-env.sh
+. "${BACKUP_ENV:-${HOME}/backup-env.sh}"
 
 TS=$(date -u +%Y%m%d-%H%M%SZ)
 FILE="sextante-${TS}.sql.gz.gpg"

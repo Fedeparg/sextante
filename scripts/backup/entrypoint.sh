@@ -10,13 +10,17 @@ if [ -z "${RCLONE_CONF_BASE64:-}" ]; then
   echo "[backup] ERROR: RCLONE_CONF_BASE64 is missing (rclone config)" >&2
   exit 1
 fi
-mkdir -p /root/.config/rclone
-echo "${RCLONE_CONF_BASE64}" | base64 -d > /root/.config/rclone/rclone.conf
-chmod 600 /root/.config/rclone/rclone.conf
+# The container runs as a non-root user: everything lives under $HOME (a tmpfs in Compose).
+: "${HOME:?HOME must be set}"
+export GNUPGHOME="${GNUPGHOME:-${HOME}/.gnupg}"
+umask 077
+mkdir -p "${HOME}/.config/rclone" "${GNUPGHOME}"
+echo "${RCLONE_CONF_BASE64}" | base64 -d > "${HOME}/.config/rclone/rclone.conf"
+chmod 600 "${HOME}/.config/rclone/rclone.conf"
 
 # 2) Dumps the required environment to a file (cron does not inherit the container's env).
-umask 077
-cat > /usr/local/bin/backup-env.sh <<EOF
+BACKUP_ENV="${HOME}/backup-env.sh"
+cat > "${BACKUP_ENV}" <<EOF
 export POSTGRES_HOST='${POSTGRES_HOST:-postgres}'
 export POSTGRES_USER='${POSTGRES_USER:-sextante}'
 export POSTGRES_DB='${POSTGRES_DB:-sextante}'
@@ -31,7 +35,9 @@ EOF
 echo "[backup] initial backup on start…"
 /usr/local/bin/backup.sh || echo "[backup] WARN: the initial backup failed — check the config"
 
-# 4) Daily cron (04:00 Europe/Madrid by default).
-echo "${BACKUP_CRON:-0 4 * * *} /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1" > /etc/crontabs/root
-echo "[backup] crond running (cron: ${BACKUP_CRON:-0 4 * * *}, TZ: ${TZ:-UTC})"
-exec crond -f -l 8
+# 4) Daily cron (04:00 Europe/Madrid by default) with supercronic: it runs as non-root and
+#    sends the job output to stdout, so `docker logs` shows every scheduled run.
+CRONTAB="${HOME}/crontab"
+echo "${BACKUP_CRON:-0 4 * * *} /usr/local/bin/backup.sh" > "${CRONTAB}"
+echo "[backup] supercronic running (cron: ${BACKUP_CRON:-0 4 * * *}, TZ: ${TZ:-UTC})"
+exec supercronic "${CRONTAB}"

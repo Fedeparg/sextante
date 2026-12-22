@@ -234,6 +234,18 @@ services:
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
       BACKUP_CRON: ${BACKUP_CRON:-0 4 * * *}
       TZ: Europe/Madrid
+    # The image runs as uid 70 (non-root). Nothing needs to persist: the rootfs is read-only
+    # and the working dirs are tmpfs. The tmpfs on /var/lib/postgresql/data also stops
+    # Docker from creating a useless anonymous volume (inherited VOLUME of the postgres image).
+    read_only: true
+    tmpfs:
+      - /tmp:uid=70,gid=70,mode=1777,size=2g
+      - /backup:uid=70,gid=70,mode=700,size=16m
+      - /var/lib/postgresql/data:uid=70,gid=70,mode=700,size=1m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    init: true
     depends_on:
       postgres:
         condition: service_healthy
