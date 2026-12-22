@@ -11,13 +11,15 @@
 #   - `name: sextante` namespaces the project, network and containers and avoids collisions.
 #   - Its own named volume (sextante_pgdata). Internal ports, not host ones.
 #
-# Usage by hand:
+# Usage by hand (builds the images locally):
 #   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
-# The GitHub Actions runner builds first and then starts `web` last, once `api` is healthy,
-# to keep the public site's downtime to `web`'s own restart (see .github/workflows/deploy.yml).
 #
-# Secrets arrive via the .env that the workflow materialises from GitHub
-# Secrets. Expected variables: see docs/DEPLOY.md §2.
+# Production does NOT read this file. CI builds the images on GitHub, publishes them to
+# GHCR (.github/workflows/deploy.yml), and a deployer on the server pulls them and runs its
+# own copy of this file, with `image:` instead of `build:` and the secrets in a root-only
+# env file there. It starts `web` last, once `api` is healthy, to keep the public site's
+# downtime to `web`'s own restart. A change here reaches production only when it is copied
+# to the server (docs/DEPLOY.md §1). Expected variables: see docs/DEPLOY.md §2.
 
 name: sextante
 
