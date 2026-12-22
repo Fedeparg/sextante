@@ -78,7 +78,9 @@ The server keeps three files outside any checkout, readable by root only:
 
   By hand, as root: `deploy.sh status`, `deploy.sh force` (deploy `production` now, e.g.
   after editing the env file, or to retry a revision that failed) and
-  `deploy.sh rollback` (see "Rolling back").
+  `deploy.sh rollback` (see "Rolling back"). The script and the server's compose file are
+  kept with the server's own configuration, not in this repository; this section is what
+  any replacement has to do.
 
 **Reading the images.** New GHCR packages are private. Either make the three packages
 public (they contain nothing that is not in this public repository: the runtime stages
