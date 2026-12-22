@@ -1,9 +1,9 @@
 # Continuous integration: quality gate BEFORE merging/deploying.
 #
-# Runs on every push and pull request, on GitHub-hosted runners (not on the
-# self-hosted production one): typecheck, lint, tests and build of BOTH packages
-# (frontend and API). The backend tests spin up an ephemeral PostgreSQL with
-# Testcontainers, which uses the Docker preinstalled on `ubuntu-latest` runners.
+# Runs on every push and pull request, on GitHub-hosted runners: typecheck, lint,
+# tests and build of BOTH packages (frontend and API). The backend tests spin up an
+# ephemeral PostgreSQL with Testcontainers, which uses the Docker preinstalled on
+# `ubuntu-latest` runners.
 #
 # For this to be a real gate, mark these checks as required in the `main` branch
 # protection (Settings → Branches → Branch protection), since that is a repository
@@ -156,7 +156,7 @@ jobs:
           - image: web
             dockerfile: docker/web.Dockerfile
           # Deployed too (the nightly encrypted backups): a broken backup Dockerfile or a
-          # package that no longer installs must fail here, not on the production runner.
+          # package that no longer installs must fail here, in the PR, not in the deploy job.
           - image: backup
             dockerfile: docker/backup.Dockerfile
     steps:
